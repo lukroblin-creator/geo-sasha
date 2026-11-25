@@ -1997,7 +1997,345 @@ select:focus-visible {
   inset: auto;
   order: 1;
   flex: 0 0 auto;
+  margin-left: auto;
   pointer-events: auto;
+}
+
+.map-control-button.map-measurement-toggle {
+  color: #ffd166;
+}
+
+.map-control-button.map-measurement-toggle.is-active {
+  border-color: #ffd166;
+  background: #493d25;
+  box-shadow: 0 0 0 2px rgb(255 209 102 / 18%);
+}
+
+.map-control-button.map-measurement-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.map-measurement-panel {
+  position: absolute;
+  z-index: 7;
+  top: 58px;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  align-items: stretch;
+  transform: translateX(-50%);
+  overflow: visible;
+  border: 1px solid rgb(139 169 194 / 58%);
+  border-radius: 12px;
+  background: rgb(15 27 39 / 94%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 28%);
+  color: #e0eaf3;
+  backdrop-filter: blur(12px);
+  font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  pointer-events: auto;
+}
+
+.has-map-measurement .maplibregl-canvas {
+  cursor: crosshair;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.map-measurement-main {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(260px, 1fr) auto;
+}
+
+.map-measurement-coordinates {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto auto;
+  border-right: 1px solid rgb(139 169 194 / 35%);
+}
+
+.map-measurement-coordinate-card {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 8px 11px;
+}
+
+.map-measurement-point-summary {
+  position: relative;
+}
+
+.map-measurement-coordinate-card + .map-measurement-coordinate-card {
+  border-top: 1px solid rgb(139 169 194 / 24%);
+}
+
+.map-measurement-coordinate-card > span,
+.map-measurement-distance > div > span,
+.map-measurement-area > div > span {
+  color: #9eb2c4;
+  font: 600 9px/1.2 Inter, sans-serif;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.map-measurement-coordinate-card strong {
+  overflow: hidden;
+  color: #f2f7fb;
+  font-size: 10px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-measurement-point-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-measurement-point-line strong:first-child,
+.map-measurement-point-line strong:last-child {
+  min-width: 0;
+}
+
+.map-measurement-expand,
+.map-measurement-selection-length button {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid #40566a;
+  border-radius: 5px;
+  background: #1b2937;
+  color: #e0eaf3;
+  cursor: pointer;
+}
+
+.map-measurement-points-list {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 5px);
+  left: 0;
+  display: grid;
+  width: min(470px, calc(100vw - 36px));
+  max-height: 34vh;
+  gap: 5px;
+  overflow: auto;
+  margin: 0;
+  padding: 9px 12px 9px 30px;
+  border: 1px solid #405a70;
+  border-radius: 9px;
+  background: rgb(15 27 39 / 97%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 28%);
+}
+
+.map-measurement-points-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.map-measurement-distance,
+.map-measurement-area {
+  display: flex;
+  min-width: 130px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+}
+
+.map-measurement-distance {
+  border-right: 1px solid rgb(139 169 194 / 35%);
+}
+
+.map-measurement-distance > div,
+.map-measurement-area > div {
+  display: grid;
+  gap: 4px;
+}
+
+.map-measurement-distance > div > strong,
+.map-measurement-area > div > strong,
+.map-measurement-selection-length > strong {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-measurement-unit-label select {
+  max-width: 76px;
+  padding: 2px 18px 2px 5px;
+  border: 1px solid #40566a;
+  border-radius: 5px;
+  background: #1b2937;
+  color: #e0eaf3;
+  font: inherit;
+}
+
+.map-measurement-selection-length {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-measurement-selection-length > strong {
+  font-size: 9px;
+  white-space: normal;
+}
+
+.map-measurement-clear {
+  padding: 2px 5px;
+  border: 0;
+  background: transparent;
+  color: #afc2d2;
+  font: 9px Inter, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-measurement-clear:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.map-measurement-panel :is(button, select):focus-visible {
+  outline: 2px solid #a9c6de;
+  outline-offset: 2px;
+}
+
+html[data-skin='minimal'] #root .map-control-button.map-measurement-toggle {
+  color: #8c541c;
+}
+
+html[data-skin='minimal'] #root .map-control-button.map-measurement-toggle.is-active {
+  border-color: #8c541c;
+  background: #f1e4cc;
+}
+
+html[data-skin='minimal'] #root .map-measurement-panel,
+html[data-skin='minimal'] #root .map-measurement-points-list {
+  border-color: #d5ccbd;
+  background: rgb(255 253 248 / 97%);
+  color: #39352e;
+}
+
+html[data-skin='minimal'] #root .map-measurement-coordinate-card strong,
+html[data-skin='minimal'] #root .map-measurement-distance > div > strong,
+html[data-skin='minimal'] #root .map-measurement-area > div > strong,
+html[data-skin='minimal'] #root .map-measurement-selection-length > strong {
+  color: #29261f;
+}
+
+html[data-skin='minimal'] #root .map-measurement-panel :is(button, select) {
+  border-color: #d5ccbd;
+  background: #fffdf8;
+  color: #39352e;
+}
+
+html[data-skin='matrix'] #root .map-control-button.map-measurement-toggle,
+html[data-skin='matrix'] #root .map-measurement-panel,
+html[data-skin='matrix'] #root .map-measurement-points-list {
+  border-color: #176b34;
+  border-radius: 0;
+  background: rgb(1 10 4 / 96%);
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] #root .map-control-button.map-measurement-toggle.is-active {
+  background: #12351d;
+}
+
+html[data-skin='matrix'] #root .map-measurement-panel :is(button, select) {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #010803;
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] #root .map-measurement-panel strong {
+  color: #d0ffda;
+}
+
+@media (max-width: 720px) {
+  .map-measurement-panel {
+    max-width: calc(100% - 20px);
+  }
+
+  .map-measurement-main {
+    grid-template-columns: minmax(170px, 1fr) auto;
+  }
+
+  .map-measurement-distance,
+  .map-measurement-area {
+    min-width: 105px;
+    padding: 8px;
+  }
+
+  .map-measurement-coordinate-card {
+    padding: 7px;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-measurement-panel {
+    top: 96px;
+    left: 10px;
+    display: flex;
+    width: calc(100% - 20px);
+    max-width: none;
+    max-height: 45%;
+    flex-direction: column;
+    overflow: auto;
+    transform: none;
+  }
+
+  .map-measurement-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-measurement-distance {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgb(139 169 194 / 35%);
+    border-right: 0;
+  }
+
+  .map-measurement-area {
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgb(139 169 194 / 35%);
+    padding: 7px 10px;
+  }
+
+  .map-measurement-coordinate-card strong {
+    font-size: 9px;
+  }
+
+  .map-measurement-point-line {
+    flex-wrap: wrap;
+  }
 }
 
 .map-help {
@@ -2105,6 +2443,35 @@ select:focus-visible {
   color: #bac8d6;
   font-size: 11px;
   line-height: 1.5;
+}
+
+.map-help-shortcuts {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-help-shortcuts li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: #bac8d6;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.map-help-shortcuts kbd {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid #40566a;
+  border-radius: 5px;
+  background: #1b2937;
+  color: #eef5fb;
+  font: 10px 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  white-space: nowrap;
 }
 
 html[data-skin='minimal'] #root .map-help-trigger {
@@ -6878,8 +7245,8 @@ html[data-skin='matrix']
   color: #aaffbf;
 }
 
-body.map-magnifier-pointer-locked,
-body.map-magnifier-pointer-locked * {
+body.map-magnifier-active,
+body.map-magnifier-active * {
   cursor: none !important;
 }
 

@@ -40,6 +40,7 @@ type UseWorldMapCountrySelectionOptions = {
   setHoveredCountry: Dispatch<SetStateAction<HoveredCountry>>
   onShiftKeyDown: (pointer: { x: number; y: number }) => void
   onShiftKeyUp: () => void
+  suppressNearbyTerritoryShortcut?: boolean
 }
 
 type WorldMapCountrySelectionController = {
@@ -59,7 +60,8 @@ export function useWorldMapCountrySelection({
   countryClickHandlerRef,
   setHoveredCountry,
   onShiftKeyDown,
-  onShiftKeyUp
+  onShiftKeyUp,
+  suppressNearbyTerritoryShortcut = false
 }: UseWorldMapCountrySelectionOptions): WorldMapCountrySelectionController {
   const { bindings, hasActiveBinding } = useKeyboardShortcuts()
   const [pointerIsOverMap, setPointerIsOverMap] = useState(false)
@@ -254,6 +256,11 @@ export function useWorldMapCountrySelection({
         event,
         bindings['map.cycleNearbyTerritories']
       )
+      if (isNearbyTerritoryShortcut && suppressNearbyTerritoryShortcut && pointer) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
       if (isNearbyTerritoryShortcut && pointer) {
         const target = event.target instanceof Element ? event.target : null
         if (
@@ -370,6 +377,7 @@ export function useWorldMapCountrySelection({
     perspectiveCorrectionEnabled,
     searchIsOpen,
     searchQuery,
+    suppressNearbyTerritoryShortcut,
     updateHoveredFeature,
     setHoveredCountry
   ])

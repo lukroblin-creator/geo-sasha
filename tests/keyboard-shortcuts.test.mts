@@ -77,3 +77,25 @@ test('les touches Entrée et les modificateurs seuls respectent la combinaison e
     )
   )
 })
+
+test('les raccourcis par défaut de la règle reconnaissent les touches et combinaisons maintenues', () => {
+  const bindings: Array<[KeyboardShortcutBinding, ReturnType<typeof stroke>]> = [
+    [{ key: 'm', modifiers: [] }, stroke('KeyM', 'm')],
+    [{ key: 'Alt', modifiers: [] }, stroke('AltLeft', 'Alt')],
+    [{ key: 'Alt', modifiers: ['Control'] }, stroke('AltLeft', 'Alt', ['Control'])],
+    [{ key: 'Meta', modifiers: [] }, stroke('MetaLeft', 'Meta')],
+    [{ key: 'Backspace', modifiers: [] }, stroke('Backspace', 'Backspace')]
+  ]
+
+  for (const [binding, event] of bindings) {
+    assert.ok(shortcutMatchesKey(binding, event.code, event.key, eventModifiers(event)))
+  }
+  assert.ok(
+    !shortcutMatchesKey(
+      { key: 'Alt', modifiers: ['Control'] },
+      'AltLeft',
+      'Alt',
+      ['Alt']
+    )
+  )
+})

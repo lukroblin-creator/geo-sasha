@@ -218,6 +218,11 @@ export function parseComparatorTextQuery(
       const token = tokens[cursor]
       if (!token || token.value === ')' || (stopAtLogical && isLogical(token))) break
       if (token.value === '(') break
+      if (
+        !token.quoted &&
+        ['<', '>', '<=', '>=', '=', '!=', '≠'].includes(token.value)
+      )
+        break
       values.push(token.value)
       cursor += 1
     }
@@ -339,7 +344,14 @@ export function parseComparatorTextQuery(
       const firstValue = tokens[cursor]?.value ?? ''
       if (parseNumber(firstValue) === null) return null
       cursor += 1
-      if (isLogical(tokens[cursor])) cursor += 1
+      // A range is one criterion. Accept the natural “et / and / y” connector,
+      // but never consume “ou” as if it joined the two bounds.
+      if (
+        tokens[cursor] &&
+        isLogical(tokens[cursor]) &&
+        andWords.has(normalize(tokens[cursor]?.value ?? ''))
+      )
+        cursor += 1
       const upperValue = tokens[cursor]?.value ?? ''
       if (parseNumber(upperValue) === null) return null
       cursor += 1
@@ -545,7 +557,10 @@ export function getComparatorQuerySuggestions(
   const replacementStart =
     clauseStartIndex >= 0 ? (tokensBeforeCurrent[clauseStartIndex]?.end ?? 0) : 0
   const clauseTokensWithPrefix = tokensBeforeCurrent.slice(clauseStartIndex + 1)
-  const sourceClausePrefix = query.slice(0, replacementStart)
+  const sourceClausePrefix =
+    clauseStartIndex >= 0
+      ? `${query.slice(0, replacementStart)} `
+      : query.slice(0, replacementStart)
   const hasNegationPrefix = notWords.has(normalize(clauseTokensWithPrefix[0]?.value ?? ''))
   const clauseTokens = hasNegationPrefix ? clauseTokensWithPrefix.slice(1) : clauseTokensWithPrefix
   const clausePrefix = hasNegationPrefix
@@ -636,7 +651,7 @@ export function getComparatorQuerySuggestions(
   }
 
   const operatorIndex = remaining.findIndex(
-    (_, index) => comparisonOperatorLength(remaining, index) > 0
+    (token, index) => !token.quoted && comparisonOperatorLength(remaining, index) > 0
   )
   const operatorLength = operatorIndex >= 0 ? comparisonOperatorLength(remaining, operatorIndex) : 0
   if (
@@ -648,14 +663,14 @@ export function getComparatorQuerySuggestions(
       { label: 'pas', insertion: `${clausePrefix}${target.label.toLocaleLowerCase()} n'est pas ` }
     ]
   }
-  if (operatorIndex < 0 || operatorIndex + operatorLength >= remaining.length) {
+  if (operatorIndex >= 0) {
     const operation = remaining[operatorIndex]?.value
     const isImplicitBelongs =
       clauseTokens.length === 1 && belongsWords.has(normalize(clauseTokens[0]?.value ?? ''))
     const valueTarget = isImplicitBelongs ? targets.find((item) => item.id === 'continent') : target
     const operationWord = normalize(operation ?? '')
     const afterOperation = remaining.slice(operatorIndex + operatorLength)
-    const hasFlagDirection = afterOperation.some((token) =>
+    const flagDirectionIndex = afterOperation.findIndex((token) =>
       [
         'horizontale',
         'horizontales',
@@ -671,12 +686,34 @@ export function getComparatorQuerySuggestions(
         'diagonales'
       ].includes(normalize(token.value))
     )
+    const operationIsRange = ['entre', 'between'].includes(operationWord)
+    const operationIsFlagRatio =
+      target.kind === 'flag' &&
+      ['proportion', 'proportions', 'proporciones', 'ratio'].includes(operationWord)
+    const operationIsFlagBands =
+      target.kind === 'flag' &&
+      ['bandes', 'bands', 'franjas', 'rayures', 'stripes'].includes(operationWord)
+    const rangeValues = afterOperation.filter(
+      (token) =>
+        !andWords.has(normalize(token.value)) &&
+        !['entre', 'between'].includes(normalize(token.value))
+    )
+    const needsAnotherRangeValue =
+      (operationIsRange || operationIsFlagRatio) && rangeValues.length < 2
+    const needsBandCount = operationIsFlagBands && flagDirectionIndex >= 0
+    const needsInitialValue = afterOperation.length === 0
+    if (
+      operatorIndex + operatorLength < remaining.length &&
+      !needsAnotherRangeValue &&
+      !needsBandCount &&
+      !needsInitialValue
+    )
+      return []
     const options =
       valueTarget?.kind === 'number'
         ? [...(valuesByTarget.get(valueTarget.id) ?? []), '1000', '1000000', '1000000000']
-        : target.kind === 'flag' &&
-            ['bandes', 'bands', 'franjas', 'rayures', 'stripes'].includes(operationWord)
-          ? hasFlagDirection
+        : operationIsFlagBands
+          ? needsBandCount
             ? (valuesByTarget.get('flag-band-count') ?? [])
             : [
                 'horizontales',
@@ -700,7 +737,6 @@ export function getComparatorQuerySuggestions(
         const base = isImplicitBelongs
           ? `${clausePrefix}appartient`
           : `${clausePrefix}${target.label.toLocaleLowerCase()} ${remaining
-              .slice(0, operatorIndex + operatorLength)
               .map((item) => item.value)
               .join(' ')}`
         return { label: value, insertion: `${base} ${formatted} ` }

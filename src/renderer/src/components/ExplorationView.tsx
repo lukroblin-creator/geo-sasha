@@ -963,6 +963,7 @@ export function ExplorationView({
               showLabels={showLabels}
               showMarineLabels={showMarineLabels}
               showMarineBorders={showMarineBorders}
+              measurementToolAvailable
               globeMode={globeMode}
               onToggleGlobeMode={onToggleGlobeMode}
               allowCameraOrbit

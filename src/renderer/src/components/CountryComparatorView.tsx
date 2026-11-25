@@ -171,11 +171,80 @@ const simpleFilterRegions: Record<'union' | 'intersection', ComparatorFilterRegi
   intersection: ['both']
 }
 
-const filterTargets: FilterTarget[] = [
-  ...compareFields.map((field) => ({
+const additionalNumericFilterTargets: FilterTarget[] = [
+  {
+    id: 'populationDensity',
+    field: 'population',
+    label: 'Densité de population',
+    kind: 'number',
+    unit: 'hab./km²'
+  },
+  {
+    id: 'territoryCount',
+    field: 'territories',
+    label: 'Nombre de territoires associés',
+    kind: 'number'
+  },
+  {
+    id: 'currencyEuroRate',
+    field: 'currencies',
+    label: 'Conversion des devises en euros',
+    kind: 'number',
+    unit: 'EUR / unité'
+  },
+  {
+    id: 'cityPopulation',
+    field: 'cities',
+    label: 'Population des grandes villes',
+    kind: 'number',
+    unit: 'hab.'
+  },
+  {
+    id: 'highestPointElevation',
+    field: 'highestPoint',
+    label: 'Altitude du point culminant',
+    kind: 'number',
+    unit: 'm'
+  },
+  {
+    id: 'mountainElevation',
+    field: 'mountains',
+    label: 'Altitude des sommets recensés',
+    kind: 'number',
+    unit: 'm'
+  },
+  {
+    id: 'lowestPointElevation',
+    field: 'lowestPoint',
+    label: 'Altitude du point le plus bas',
+    kind: 'number',
+    unit: 'm'
+  },
+  {
+    id: 'musicRank',
+    field: 'music',
+    label: 'Classement musical',
+    kind: 'number'
+  },
+  {
+    id: 'musicSharePercent',
+    field: 'music',
+    label: 'Part d’écoute musicale',
+    kind: 'number',
+    unit: '%'
+  }
+]
+
+const filterTextTargetLabels: Partial<Record<CompareFieldId, string>> = {
+  highestPoint: 'Nom du point culminant',
+  lowestPoint: 'Nom du point le plus bas'
+}
+
+const filterTargets: FilterTarget[] = compareFields.flatMap((field) => [
+  {
     id: field.id,
     field: field.id,
-    label: field.label,
+    label: filterTextTargetLabels[field.id] ?? field.label,
     kind: (field.id === 'flag'
       ? 'flag'
       : field.numeric || field.id === 'salary'
@@ -191,56 +260,9 @@ const filterTargets: FilterTarget[] = [
             : field.id === 'salary'
               ? 'EUR / mois'
               : undefined
-  })),
-  {
-    id: 'highestPointElevation',
-    field: 'highestPoint',
-    label: 'Altitude du point culminant',
-    kind: 'number',
-    unit: 'm'
   },
-  {
-    id: 'lowestPointElevation',
-    field: 'lowestPoint',
-    label: 'Altitude du point le plus bas',
-    kind: 'number',
-    unit: 'm'
-  },
-  {
-    id: 'territoryCount',
-    field: 'territories',
-    label: 'Nombre de territoires associés',
-    kind: 'number'
-  },
-  {
-    id: 'cityPopulation',
-    field: 'cities',
-    label: 'Population des grandes villes',
-    kind: 'number',
-    unit: 'hab.'
-  },
-  {
-    id: 'mountainElevation',
-    field: 'mountains',
-    label: 'Altitude des sommets recensés',
-    kind: 'number',
-    unit: 'm'
-  },
-  {
-    id: 'currencyEuroRate',
-    field: 'currencies',
-    label: 'Conversion des devises en euros',
-    kind: 'number',
-    unit: 'EUR / unité'
-  },
-  {
-    id: 'resourceMeasures',
-    field: 'resources',
-    label: 'Indicateurs chiffrés des ressources et industries',
-    kind: 'number'
-  },
-  { id: 'musicMeasures', field: 'music', label: 'Classement et audience musicale', kind: 'number' }
-]
+  ...additionalNumericFilterTargets.filter((target) => target.field === field.id)
+])
 
 const numericOperators: { id: NumericOperator; label: string }[] = [
   { id: 'lt', label: 'inférieur à' },
@@ -628,21 +650,15 @@ export function CountryComparatorView({
 
   const getNumericFilterValues = (country: CompareCountry, targetId: string): number[] => {
     const details = country.details
-    const addNumberText = (
-      value: number | string | LocalizedResourceText | null | undefined
-    ): number[] => {
-      if (typeof value === 'number') return Number.isFinite(value) ? [value] : []
-      const text = typeof value === 'string' ? value : value ? localizedResourceText(value) : ''
-      return (text.match(/-?\d+(?:[.,]\d+)?/g) ?? [])
-        .map((match) => Number(match.replace(',', '.')))
-        .filter(Number.isFinite)
-    }
-
     if (targetId === 'area') return details.metrics ? [details.metrics.areaKm2] : []
     if (targetId === 'perimeter') return details.metrics ? [details.metrics.perimeterKm] : []
     if (targetId === 'northSouth') return details.metrics ? [details.metrics.northSouthKm] : []
     if (targetId === 'eastWest') return details.metrics ? [details.metrics.eastWestKm] : []
     if (targetId === 'population') return details.population === null ? [] : [details.population]
+    if (targetId === 'populationDensity') {
+      const area = details.metrics?.areaKm2
+      return details.population !== null && area && area > 0 ? [details.population / area] : []
+    }
     if (targetId === 'salary') {
       const earnings = details.medianMonthlyEarnings
       return earnings?.euroPerUnit === null || !earnings
@@ -668,41 +684,16 @@ export function CountryComparatorView({
       return (details.culture?.currencies ?? []).flatMap((currency) =>
         currency.euroPerUnit == null ? [] : [currency.euroPerUnit]
       )
-    if (targetId === 'resourceMeasures') {
-      return details.resources.flatMap((industry) => {
-        const research = industry.research
-        const context = industry.industrialContext
-        return [
-          ...(research?.worldRank
-            ? [
-                research.worldRank.position,
-                research.worldRank.total ?? 0,
-                research.worldRank.year,
-                ...addNumberText(research.worldRank.share)
-              ]
-            : []),
-          ...(context?.manufacturingRank
-            ? [
-                context.manufacturingRank.position,
-                context.manufacturingRank.total,
-                context.manufacturingRank.year
-              ]
-            : []),
-          ...(context?.indicators?.flatMap((indicator) => addNumberText(indicator.value)) ?? [])
-        ].filter((value) => value > 0)
-      })
-    }
-    if (targetId === 'musicMeasures') {
+    if (targetId === 'musicRank' || targetId === 'musicSharePercent') {
       const music = details.profileFacts?.music
-      return music
-        ? [
-            music.rank,
-            music.year,
-            music.sharePercent,
-            music.secondRank,
-            music.secondSharePercent
-          ].filter((value): value is number => value !== null && value !== undefined)
-        : []
+      if (!music) return []
+      return targetId === 'musicRank'
+        ? [music.rank, music.secondRank].filter(
+            (value): value is number => value !== null && value !== undefined
+          )
+        : [music.sharePercent, music.secondSharePercent].filter(
+            (value): value is number => value !== null && value !== undefined
+          )
     }
     return []
   }
@@ -3003,7 +2994,7 @@ export function CountryComparatorView({
                         if (event.pointerType !== 'mouse') return
 
                         const bounds = list.getBoundingClientRect()
-                        const edgeZoneRatio = 0.75
+                        const edgeZoneRatio = 0.375
                         const edgeZoneHeight = bounds.height * edgeZoneRatio
                         const topPenetration = Math.max(
                           0,
@@ -3034,7 +3025,10 @@ export function CountryComparatorView({
                         const edgeBoost = Math.max(0, (penetration - 0.85) / 0.15)
                         const linesPerSecond = 2 * penetration ** 2 + edgeBoost ** 2
                         textSuggestionsScrollSpeedRef.current =
-                          scrollDirection * suggestionRowHeight * linesPerSecond
+                          scrollDirection *
+                          suggestionRowHeight *
+                          linesPerSecond *
+                          (scrollDirection > 0 ? 1.5 : 1)
 
                         const isAtScrollEdge = (target: HTMLElement, speed: number): boolean =>
                           speed < 0

@@ -33,3 +33,8 @@ sous licence CC BY 4.0 ; World Atlas conserve cette attribution dans son registr
 des sources et dans l'application. Les étiquettes détaillées apparaissent
 seulement à partir du niveau de zoom défini pour chaque île. Cette sélection vise
 les îles principales et archipels nommés, pas chaque rocher ou îlet.
+
+`mapMeasurement.ts` fournit les distances de grand cercle, le périmètre d’un
+tracé, l’aire sphérique d’un polygone et les conversions d’unités utilisées par
+l’outil de mesure de l’Exploration. Les segments rendus sont séparés au passage
+de l’antiméridien ; les points restent stockés en longitude et latitude.

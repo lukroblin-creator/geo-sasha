@@ -23,6 +23,7 @@ import type {
   LineString,
   MultiLineString,
   Point,
+  Polygon,
   Position
 } from 'geojson'
 
@@ -48,15 +49,32 @@ import type { MarineLabelProperties } from '../data/geography/marineLabelAnchors
 import marineLabelData from '../data/geography/marineLabels.json'
 import { createMarineBoundaryAtProgress } from '../data/geography/marineBoundaryAnimation'
 import { prepareMarineRegions } from '../data/geography/marineRegions'
+import {
+  appendMeasurementPoint,
+  getMeasurementClickIntent,
+  getMeasurementPointIndexesInRect,
+  getMeasurementRangeSelection,
+  pathLengthMeters,
+  selectedPolygonAreaSquareMeters,
+  selectedPathLengthMeters,
+  sphericalPolygonAreaSquareMeters,
+  splitLineAtAntimeridian,
+  toggleSelectedMeasurementPoint,
+  type AreaUnit,
+  type DistanceUnit,
+  type GeographicCoordinate
+} from '../data/geography/mapMeasurement'
 import { defaultMapLayerOpacities, defaultMapLayerOrder } from '../data/geography/mapLayerManager'
 import type { MapProximityResult } from '../data/quiz/mapProximity'
 import { MapFlagOverlay } from './MapFlagOverlay'
 import { MapMagnifier } from './MapMagnifier'
+import { MapMeasurementPanel } from './MapMeasurementPanel'
 import { MapResourceOverlay } from './MapResourceOverlay'
 import { WorldMapCameraControls } from './WorldMapCameraControls'
 import { getResourceIndustryFactsForMapFeature } from '../data/geography/resources'
 import {
   formatShortcutBinding,
+  useHeldKeyboardShortcut,
   useKeyboardShortcut,
   useKeyboardShortcuts
 } from '../data/keyboardShortcuts'
@@ -229,6 +247,7 @@ type WorldMapProps = {
   showLabels: boolean
   showMarineLabels?: boolean
   showMarineBorders?: boolean
+  measurementToolAvailable?: boolean
   globeMode?: boolean
   onToggleGlobeMode: () => void
   allowCameraOrbit?: boolean
@@ -365,6 +384,76 @@ type WorkerResponse = {
 
 type MarineBoundaryProperties = { marineId: string }
 type MarineOutlineProperties = MarineBoundaryProperties & { minZoom: number }
+type MeasurementLineProperties = { role: 'path' | 'selected' | 'preview' }
+type MeasurementPointProperties = {
+  pointIndex: number
+  label: string
+  selected: boolean
+  first: boolean
+  snapped: boolean
+}
+
+function createMeasurementLineData(
+  points: readonly GeographicCoordinate[],
+  cursor: GeographicCoordinate | null,
+  closed: boolean,
+  selectedIndexes: readonly number[]
+): FeatureCollection<MultiLineString, MeasurementLineProperties> {
+  const features: FeatureCollection<MultiLineString, MeasurementLineProperties>['features'] = []
+  const orderedSelected = [...new Set(selectedIndexes)]
+    .filter((index) => index >= 0 && index < points.length)
+    .sort((first, second) => first - second)
+  const addLine = (coordinates: GeographicCoordinate[], role: MeasurementLineProperties['role']): void => {
+    for (const segment of splitLineAtAntimeridian(coordinates)) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'MultiLineString', coordinates: [segment] },
+        properties: { role }
+      })
+    }
+  }
+  for (let index = 1; index < points.length; index += 1) {
+    addLine([points[index - 1], points[index]], 'path')
+  }
+  if (closed && points.length > 2) {
+    addLine([points[points.length - 1], points[0]], 'path')
+  } else if (points.length > 0 && cursor) {
+    addLine([points[points.length - 1], cursor], 'preview')
+  }
+  if (orderedSelected.length === 2) {
+    addLine([points[orderedSelected[0]], points[orderedSelected[1]]], 'selected')
+  } else if (orderedSelected.length >= 3) {
+    for (let index = 0; index < orderedSelected.length; index += 1) {
+      addLine(
+        [points[orderedSelected[index]], points[orderedSelected[(index + 1) % orderedSelected.length]]],
+        'selected'
+      )
+    }
+  }
+  return { type: 'FeatureCollection', features }
+}
+
+function createMeasurementPointData(
+  points: readonly GeographicCoordinate[],
+  selectedIndexes: readonly number[],
+  snapActive: boolean
+): FeatureCollection<Point, MeasurementPointProperties> {
+  const selected = new Set(selectedIndexes)
+  return {
+    type: 'FeatureCollection',
+    features: points.map((coordinate, pointIndex) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: coordinate },
+      properties: {
+        pointIndex,
+        label: String(pointIndex + 1),
+        selected: selected.has(pointIndex),
+        first: pointIndex === 0,
+        snapped: pointIndex === 0 && snapActive
+      }
+    }))
+  }
+}
 
 const marineRegions = prepareMarineRegions(
   marineLabelData as unknown as Parameters<typeof prepareMarineRegions>[0]
@@ -775,6 +864,7 @@ function WorldMap({
   showLabels,
   showMarineLabels = false,
   showMarineBorders = false,
+  measurementToolAvailable = false,
   globeMode = false,
   onToggleGlobeMode,
   allowCameraOrbit = false,
@@ -966,7 +1056,75 @@ function WorldMap({
   const maskedRasterUrlSetRef = useRef(new Set<string>())
   const maskedRasterGenerationRef = useRef(0)
   const [mapInstance, setMapInstance] = useState<MapLibreMap | null>(null)
+  const [measurementActive, setMeasurementActive] = useState(false)
+  const [measurementPoints, setMeasurementPoints] = useState<GeographicCoordinate[]>([])
+  const [measurementCursor, setMeasurementCursor] = useState<GeographicCoordinate | null>(null)
+  const measurementPointerPointRef = useRef<MapMagnifierPoint | null>(null)
+  const [measurementClosed, setMeasurementClosed] = useState(false)
+  const [measurementSnapActive, setMeasurementSnapActive] = useState(false)
+  const [selectedMeasurementPoints, setSelectedMeasurementPoints] = useState<number[]>([])
+  const [measurementPointerDragActive, setMeasurementPointerDragActive] = useState(false)
+  const [measurementBoxSelectActive, setMeasurementBoxSelectActive] = useState(false)
+  const [measurementBoxScreenRect, setMeasurementBoxScreenRect] = useState<{
+    left: number
+    top: number
+    right: number
+    bottom: number
+  } | null>(null)
+  const measurementLastSelectedIndexRef = useRef<number | null>(null)
+  const measurementRangeGestureHandledRef = useRef(false)
+  const measurementPointSelectHeldRef = useRef(false)
+  const measurementRangeSelectHeldRef = useRef(false)
+  const measurementBoxSelectHeldRef = useRef(false)
+  const measurementDragRef = useRef<{
+    startClientX: number
+    startClientY: number
+    points: Array<{ index: number; screen: MapLibrePoint }>
+    moved: boolean
+  } | null>(null)
+  const measurementDragDidMoveRef = useRef(false)
+  const measurementBoxDragRef = useRef<{
+    startClientX: number
+    startClientY: number
+    startPoint: MapMagnifierPoint
+    currentPoint: MapMagnifierPoint
+    moved: boolean
+  } | null>(null)
+  const measurementBoxDidMoveRef = useRef(false)
+  const [measurementDistanceUnit, setMeasurementDistanceUnit] = useState<DistanceUnit>('km')
+  const [measurementAreaUnit, setMeasurementAreaUnit] = useState<AreaUnit>('km2')
   const [mapHelpOpen, setMapHelpOpen] = useState(false)
+  const isMeasurementActive = measurementToolAvailable && measurementActive
+  useHeldKeyboardShortcut(
+    'map.measurement.selectPoint',
+    () => {
+      measurementPointSelectHeldRef.current = true
+    },
+    () => {
+      measurementPointSelectHeldRef.current = false
+    },
+    isMeasurementActive
+  )
+  useHeldKeyboardShortcut(
+    'map.measurement.extendSelection',
+    () => {
+      measurementRangeSelectHeldRef.current = true
+    },
+    () => {
+      measurementRangeSelectHeldRef.current = false
+    },
+    isMeasurementActive
+  )
+  useHeldKeyboardShortcut(
+    'map.measurement.boxSelection',
+    () => {
+      measurementBoxSelectHeldRef.current = true
+    },
+    () => {
+      measurementBoxSelectHeldRef.current = false
+    },
+    isMeasurementActive
+  )
   const mapHelpRef = useRef<HTMLDivElement>(null)
   const [mapMagnifier, setMapMagnifier] = useState<ActiveMapMagnifier | null>(null)
   const mapMagnifierRef = useRef<ActiveMapMagnifier | null>(null)
@@ -1045,6 +1203,106 @@ function WorldMap({
   const pointerCoordinates =
     pointerCoordinatesForMap?.map === mapInstance ? pointerCoordinatesForMap.coordinates : null
   const [optionKeyPressed, setOptionKeyPressed] = useState(false)
+  const measurementDistance =
+    measurementPoints.length >= 2 ? pathLengthMeters(measurementPoints, measurementClosed) : null
+  const measurementSelectionDistance =
+    selectedMeasurementPoints.length >= 2
+      ? selectedPathLengthMeters(measurementPoints, selectedMeasurementPoints)
+      : null
+  const measurementArea =
+    measurementClosed && measurementPoints.length >= 3
+      ? sphericalPolygonAreaSquareMeters(measurementPoints)
+      : null
+  const measurementSelectionArea =
+    selectedMeasurementPoints.length >= 3
+      ? selectedPolygonAreaSquareMeters(measurementPoints, selectedMeasurementPoints)
+      : null
+  const updateMeasurementCursor = useCallback(
+    (
+      coordinate: GeographicCoordinate,
+      screenPoint: MapMagnifierPoint,
+      map = mapInstance
+    ): void => {
+      measurementPointerPointRef.current = screenPoint
+      if (!isMeasurementActive || !map || measurementClosed || measurementPoints.length < 3) {
+        setMeasurementSnapActive(false)
+        setMeasurementCursor((current) =>
+          current &&
+          current[0].toFixed(6) === coordinate[0].toFixed(6) &&
+          current[1].toFixed(6) === coordinate[1].toFixed(6)
+            ? current
+            : coordinate
+        )
+        return
+      }
+      const firstPoint = map.project(measurementPoints[0])
+      if (Math.hypot(firstPoint.x - screenPoint.x, firstPoint.y - screenPoint.y) <= 16) {
+        setMeasurementSnapActive(true)
+        setMeasurementCursor(measurementPoints[0])
+      } else {
+        setMeasurementSnapActive(false)
+        setMeasurementCursor((current) =>
+          current &&
+          current[0].toFixed(6) === coordinate[0].toFixed(6) &&
+          current[1].toFixed(6) === coordinate[1].toFixed(6)
+            ? current
+            : coordinate
+        )
+      }
+    },
+    [
+      isMeasurementActive,
+      mapInstance,
+      measurementClosed,
+      measurementPoints,
+      setMeasurementCursor,
+      setMeasurementSnapActive
+    ]
+  )
+  const measurementLineData = useMemo(
+    () =>
+      createMeasurementLineData(
+        measurementPoints,
+        measurementCursor,
+        measurementClosed,
+        selectedMeasurementPoints
+      ),
+    [measurementClosed, measurementCursor, measurementPoints, selectedMeasurementPoints]
+  )
+  const measurementPointData = useMemo(
+    () =>
+      createMeasurementPointData(
+        measurementPoints,
+        selectedMeasurementPoints,
+        measurementSnapActive
+      ),
+    [measurementPoints, measurementSnapActive, selectedMeasurementPoints]
+  )
+  const measurementBoxData = useMemo<FeatureCollection<Polygon> | null>(() => {
+    if (!measurementBoxScreenRect || !mapInstance) return null
+    const { left, top, right, bottom } = measurementBoxScreenRect
+    const coordinates = [
+      [left, top],
+      [right, top],
+      [right, bottom],
+      [left, bottom],
+      [left, top]
+    ].map(([x, y]) => {
+      const location = mapInstance.unproject([x, y])
+      return [location.lng, location.lat] as GeographicCoordinate
+    })
+    return {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coordinates] }, properties: {} }]
+    }
+  }, [mapInstance, measurementBoxScreenRect])
+  const formatMeasurementNumber = useCallback(
+    (value: number): string =>
+      value.toLocaleString(language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US', {
+        maximumFractionDigits: value < 10 ? 3 : 1
+      }),
+    [language]
+  )
   useEffect(() => {
     if (!mapHelpOpen) return
     const closeMapHelpOutside = (event: PointerEvent): void => {
@@ -1120,6 +1378,9 @@ function WorldMap({
       // Clamping the loupe center near the viewport edges made the two drift apart.
       const position = pointer
       const center = mapInstance.unproject([position.x, position.y])
+      if (isMeasurementActive) {
+        updateMeasurementCursor([center.lng, center.lat], position, mapInstance)
+      }
       magnifierPointerRef.current = pointer
       try {
         const pointerLockRequest = canvas.requestPointerLock()
@@ -1136,7 +1397,13 @@ function WorldMap({
         zoom: getMapMagnifierZoom(mapInstance.getZoom())
       })
     },
-    [mapInstance, perspectiveCorrectionEnabled, setActiveMapMagnifier]
+    [
+      isMeasurementActive,
+      mapInstance,
+      perspectiveCorrectionEnabled,
+      setActiveMapMagnifier,
+      updateMeasurementCursor
+    ]
   )
   const handleMagnifierShiftKeyUp = useCallback((): void => {
     setActiveMapMagnifier(null)
@@ -1336,7 +1603,8 @@ function WorldMap({
     countryClickHandlerRef,
     setHoveredCountry,
     onShiftKeyDown: handleMagnifierShiftKeyDown,
-    onShiftKeyUp: handleMagnifierShiftKeyUp
+    onShiftKeyUp: handleMagnifierShiftKeyUp,
+    suppressNearbyTerritoryShortcut: isMeasurementActive
   })
   useEffect(() => {
     if (!mapMagnifier || !mapInstance) return
@@ -1385,6 +1653,9 @@ function WorldMap({
           }
           const point = currentMagnifier.position
           const center = mapInstance.unproject([point.x, point.y])
+          if (isMeasurementActive) {
+            updateMeasurementCursor([center.lng, center.lat], point, mapInstance)
+          }
           magnifierMapRef.current?.jumpTo({
             center: [center.lng, center.lat],
             zoom: currentMagnifier.zoom,
@@ -1422,7 +1693,13 @@ function WorldMap({
       document.removeEventListener('pointermove', handleLockedPointerMove, true)
       document.removeEventListener('mousemove', handleUnlockedMouseMove, true)
     }
-  }, [clearKeyboardPreselection, handleCountryHover, mapInstance])
+  }, [
+    clearKeyboardPreselection,
+    handleCountryHover,
+    isMeasurementActive,
+    mapInstance,
+    updateMeasurementCursor
+  ])
   useEffect(() => {
     if (!mapInstance) return
     const selectMagnifierTarget = (event: MouseEvent): void => {
@@ -1752,7 +2029,18 @@ function WorldMap({
         ...(opacityMaskPlacement
           ? ['opacity-mask-placement-preview-fill', 'opacity-mask-placement-preview-outline']
           : []),
-        'small-country-selection-highlight'
+        'small-country-selection-highlight',
+        ...(isMeasurementActive
+          ? [
+              'measurement-box-selection-fill',
+              'measurement-box-selection-outline',
+              'measurement-path-line',
+              'measurement-selected-line',
+              'measurement-preview-line',
+              'measurement-point-circles',
+              'measurement-point-labels'
+            ]
+          : [])
       ].filter((id, index, ids) => ids.indexOf(id) === index && mapInstance.getLayer(id))
       const desiredIds = new Set(desiredLayerIds)
       const currentLayerIds = styleLayers
@@ -1794,7 +2082,8 @@ function WorldMap({
     showTopography,
     opacityMaskCollections,
     showWrongAnswerFeedback,
-    opacityMaskPlacement
+    opacityMaskPlacement,
+    isMeasurementActive
   ])
 
   useEffect(() => {
@@ -3431,8 +3720,6 @@ function WorldMap({
             : alpha2BySourceId.get(normalizeSourceFeatureId(sourceFeatureId))
       const canCompare = alpha2 && countryCatalog.some((country) => country.alpha2 === alpha2)
       if (canCompare) {
-        const accepted = onCountrySelected?.(sourceFeatureId, displayName, entityId)
-        if (accepted === false) return
         const nextSelection: ComparisonMapSelection = {
           alpha2,
           sourceFeatureId,
@@ -3562,8 +3849,289 @@ function WorldMap({
     }, 500)
   }
 
+  const toggleMeasurementTool = useCallback((): void => {
+    setMeasurementActive((active) => {
+      const next = !active
+      if (next && mapInstance && magnifierPointerRef.current) {
+        const point = magnifierPointerRef.current
+        const coordinate = mapInstance.unproject([point.x, point.y])
+        updateMeasurementCursor([coordinate.lng, coordinate.lat], point)
+      }
+      return next
+    })
+  }, [mapInstance, updateMeasurementCursor])
+  useKeyboardShortcut('map.toggleMeasurement', toggleMeasurementTool, measurementToolAvailable)
+
+  const handleMeasurementClick = (event: MapLayerMouseEvent): void => {
+    if (!isMeasurementActive || !mapInstance) return
+    if (measurementRangeGestureHandledRef.current) {
+      measurementRangeGestureHandledRef.current = false
+      return
+    }
+    if (measurementBoxDidMoveRef.current) {
+      measurementBoxDidMoveRef.current = false
+      return
+    }
+    if (measurementDragDidMoveRef.current) {
+      measurementDragDidMoveRef.current = false
+      measurementDragRef.current = null
+      return
+    }
+    const screenPoint = { x: event.point.x, y: event.point.y }
+    const coordinate: GeographicCoordinate = [event.lngLat.lng, event.lngLat.lat]
+    updateMeasurementCursor(coordinate, screenPoint)
+    const firstPointScreen = measurementPoints[0] && mapInstance.project(measurementPoints[0])
+    const snappedToFirstPoint =
+      measurementPoints.length >= 3 &&
+      Boolean(
+        firstPointScreen &&
+        Math.hypot(firstPointScreen.x - screenPoint.x, firstPointScreen.y - screenPoint.y) <= 16
+      )
+    let nearestPointIndex = -1
+    let nearestPointDistance = Number.POSITIVE_INFINITY
+    measurementPoints.forEach((point, index) => {
+      const projected = mapInstance.project(point)
+      const distance = Math.hypot(projected.x - screenPoint.x, projected.y - screenPoint.y)
+      if (distance <= 16 && distance < nearestPointDistance) {
+        nearestPointIndex = index
+        nearestPointDistance = distance
+      }
+    })
+    const hasNearestPoint = nearestPointIndex >= 0
+    const nativeEvent = event.originalEvent
+    const rangeSelect = hasNearestPoint && measurementRangeSelectHeldRef.current
+    const clickIntent = getMeasurementClickIntent(
+      measurementPoints.length,
+      measurementClosed,
+      measurementPointSelectHeldRef.current || nativeEvent.altKey,
+      snappedToFirstPoint
+    )
+
+    if (rangeSelect) {
+      const index = nearestPointIndex
+      setSelectedMeasurementPoints((current) =>
+        getMeasurementRangeSelection(current, measurementLastSelectedIndexRef.current, index)
+      )
+      measurementLastSelectedIndexRef.current = index
+      return
+    }
+
+    if (clickIntent === 'select-point') {
+      if (hasNearestPoint) {
+        const index = nearestPointIndex
+        setSelectedMeasurementPoints((current) => {
+          const next = toggleSelectedMeasurementPoint(current, index)
+          measurementLastSelectedIndexRef.current = next.includes(index) ? index : next.at(-1) ?? null
+          return next
+        })
+      }
+      return
+    }
+
+    if (clickIntent === 'ignore') return
+    if (clickIntent === 'close-polygon') {
+      setMeasurementClosed(true)
+      setMeasurementCursor(measurementPoints[0])
+      setMeasurementSnapActive(false)
+      setSelectedMeasurementPoints([])
+      measurementLastSelectedIndexRef.current = null
+      return
+    }
+    setMeasurementPoints((current) => appendMeasurementPoint(current, coordinate))
+    setSelectedMeasurementPoints([])
+    measurementLastSelectedIndexRef.current = null
+  }
+
+  const handleMeasurementMouseDown = (event: MapLayerMouseEvent): void => {
+    if (!isMeasurementActive || !mapInstance || event.originalEvent.button !== 0) return
+    if (measurementRangeSelectHeldRef.current) {
+      let nearestPointIndex = -1
+      let nearestPointDistance = Number.POSITIVE_INFINITY
+      measurementPoints.forEach((coordinate, index) => {
+        const point = mapInstance.project(coordinate)
+        const distance = Math.hypot(point.x - event.point.x, point.y - event.point.y)
+        if (distance <= 16 && distance < nearestPointDistance) {
+          nearestPointIndex = index
+          nearestPointDistance = distance
+        }
+      })
+      if (nearestPointIndex >= 0) {
+        event.originalEvent.preventDefault()
+        event.originalEvent.stopPropagation()
+        const targetIndex = nearestPointIndex
+        setSelectedMeasurementPoints((current) =>
+          getMeasurementRangeSelection(current, measurementLastSelectedIndexRef.current, targetIndex)
+        )
+        measurementLastSelectedIndexRef.current = targetIndex
+        measurementRangeGestureHandledRef.current = true
+        window.setTimeout(() => {
+          measurementRangeGestureHandledRef.current = false
+        }, 0)
+        return
+      }
+    }
+    if (measurementBoxSelectHeldRef.current) {
+      event.originalEvent.preventDefault()
+      event.originalEvent.stopPropagation()
+      const point = { x: event.point.x, y: event.point.y }
+      measurementBoxDragRef.current = {
+        startClientX: event.originalEvent.clientX,
+        startClientY: event.originalEvent.clientY,
+        startPoint: point,
+        currentPoint: point,
+        moved: false
+      }
+      measurementBoxDidMoveRef.current = false
+      setMeasurementBoxScreenRect({ left: point.x, top: point.y, right: point.x, bottom: point.y })
+      setMeasurementBoxSelectActive(true)
+      return
+    }
+    handlePerspectiveMouseDown(event)
+    const selected = new Set(selectedMeasurementPoints)
+    if (
+      selected.size === 0 ||
+      event.originalEvent.altKey ||
+      measurementPointSelectHeldRef.current ||
+      measurementRangeSelectHeldRef.current
+    )
+      return
+    const clicked = measurementPoints
+      .map((coordinate, index) => ({ index, screen: mapInstance.project(coordinate) }))
+      .filter(({ index, screen }) =>
+        selected.has(index) && Math.hypot(screen.x - event.point.x, screen.y - event.point.y) <= 16
+      )
+      .sort((first, second) =>
+        Math.hypot(first.screen.x - event.point.x, first.screen.y - event.point.y) -
+        Math.hypot(second.screen.x - event.point.x, second.screen.y - event.point.y)
+      )[0]
+    if (!clicked) return
+    event.originalEvent.preventDefault()
+    event.originalEvent.stopPropagation()
+    measurementDragRef.current = {
+      startClientX: event.originalEvent.clientX,
+      startClientY: event.originalEvent.clientY,
+      points: [...selected].map((index) => ({ index, screen: mapInstance.project(measurementPoints[index]) })),
+      moved: false
+    }
+    measurementDragDidMoveRef.current = false
+    setMeasurementPointerDragActive(true)
+  }
+
+  useEffect(() => {
+    if (!measurementPointerDragActive || !mapInstance) return
+    const move = (event: PointerEvent): void => {
+      const drag = measurementDragRef.current
+      const canvas = mapInstance.getCanvas().getBoundingClientRect()
+      if (!drag) return
+      const deltaX = event.clientX - drag.startClientX
+      const deltaY = event.clientY - drag.startClientY
+      if (Math.hypot(deltaX, deltaY) > 2) drag.moved = true
+      if (drag.moved) measurementDragDidMoveRef.current = true
+      if (!drag.moved) return
+      const moved = new globalThis.Map<number, GeographicCoordinate>()
+      for (const point of drag.points) {
+        const location = mapInstance.unproject([point.screen.x + deltaX, point.screen.y + deltaY])
+        moved.set(point.index, [location.lng, location.lat])
+      }
+      setMeasurementPoints((current) => current.map((coordinate, index) => moved.get(index) ?? coordinate))
+      const cursor = mapInstance.unproject([event.clientX - canvas.left, event.clientY - canvas.top])
+      setMeasurementCursor([cursor.lng, cursor.lat])
+    }
+    const finish = (): void => {
+      measurementDragRef.current = null
+      setMeasurementPointerDragActive(false)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', finish, { once: true })
+    window.addEventListener('pointercancel', finish, { once: true })
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+    }
+  }, [mapInstance, measurementPointerDragActive])
+
+  useEffect(() => {
+    if (!measurementBoxSelectActive || !mapInstance) return
+    const move = (event: PointerEvent): void => {
+      const drag = measurementBoxDragRef.current
+      if (!drag) return
+      const canvas = mapInstance.getCanvas().getBoundingClientRect()
+      const currentPoint = { x: event.clientX - canvas.left, y: event.clientY - canvas.top }
+      drag.currentPoint = currentPoint
+      if (Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) > 3) {
+        drag.moved = true
+        measurementBoxDidMoveRef.current = true
+      }
+      setMeasurementBoxScreenRect({
+        left: Math.min(drag.startPoint.x, currentPoint.x),
+        top: Math.min(drag.startPoint.y, currentPoint.y),
+        right: Math.max(drag.startPoint.x, currentPoint.x),
+        bottom: Math.max(drag.startPoint.y, currentPoint.y)
+      })
+    }
+    const finish = (): void => {
+      const drag = measurementBoxDragRef.current
+      if (drag?.moved) {
+        const left = Math.min(drag.startPoint.x, drag.currentPoint.x)
+        const right = Math.max(drag.startPoint.x, drag.currentPoint.x)
+        const top = Math.min(drag.startPoint.y, drag.currentPoint.y)
+        const bottom = Math.max(drag.startPoint.y, drag.currentPoint.y)
+        const selected = getMeasurementPointIndexesInRect(
+          measurementPoints.map((point) => {
+            const screenPoint = mapInstance.project(point)
+            return { x: screenPoint.x, y: screenPoint.y }
+          }),
+          { left, top, right, bottom }
+        )
+        setSelectedMeasurementPoints(selected)
+        measurementLastSelectedIndexRef.current = selected.at(-1) ?? null
+      }
+      measurementBoxDragRef.current = null
+      setMeasurementBoxScreenRect(null)
+      setMeasurementBoxSelectActive(false)
+      window.setTimeout(() => {
+        measurementBoxDidMoveRef.current = false
+      }, 0)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', finish, { once: true })
+    window.addEventListener('pointercancel', finish, { once: true })
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+    }
+  }, [mapInstance, measurementBoxSelectActive, measurementPoints])
+
+  const deleteSelectedMeasurementPoints = useCallback(
+    (event: KeyboardEvent): void => {
+      const target = event.target
+      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (!isMeasurementActive || selectedMeasurementPoints.length === 0) return
+      event.preventDefault()
+      const selected = new Set(selectedMeasurementPoints)
+      setMeasurementPoints((current) => current.filter((_, index) => !selected.has(index)))
+      setSelectedMeasurementPoints([])
+      measurementLastSelectedIndexRef.current = null
+      setMeasurementClosed((closed) => closed && measurementPoints.length - selected.size >= 3)
+    },
+    [isMeasurementActive, measurementPoints.length, selectedMeasurementPoints]
+  )
+  useKeyboardShortcut(
+    'map.measurement.deleteSelection',
+    deleteSelectedMeasurementPoints,
+    isMeasurementActive && selectedMeasurementPoints.length > 0
+  )
+
   const handleWorldMapMouseMove = (event: MapLayerMouseEvent): void => {
     if (mapMagnifierRef.current) return
+    if (isMeasurementActive) {
+      updateMeasurementCursor([event.lngLat.lng, event.lngLat.lat], {
+        x: event.point.x,
+        y: event.point.y
+      })
+    }
     handleMarineLabelHover(event.point)
     magnifierPointerRef.current = { x: event.point.x, y: event.point.y }
     handleCountryHover(event)
@@ -3572,6 +4140,10 @@ function WorldMap({
   const handleWorldMapClick = (event: MapLayerMouseEvent): void => {
     const active = mapMagnifierRef.current
     if (!active || !mapInstance) {
+      if (isMeasurementActive) {
+        handleMeasurementClick(event)
+        return
+      }
       handleCountryClick(event)
       return
     }
@@ -3586,7 +4158,8 @@ function WorldMap({
       lngLat: center,
       features: feature ? [feature] : []
     })
-    handleCountryClick(magnifierEvent)
+    if (isMeasurementActive) handleMeasurementClick(magnifierEvent)
+    else handleCountryClick(magnifierEvent)
   }
 
   useEffect(() => {
@@ -4265,7 +4838,7 @@ function WorldMap({
 
   return (
     <div
-      className={`world-map-shell${mapMagnifier ? ' has-map-magnifier' : ''}${perspectiveCorrectionEnabled ? ' perspective-correction-active' : ''}${cameraOrbitMode ? ' camera-orbit-mode' : ''}${cameraOrbitMode && cameraPanMode ? ' camera-pan-mode' : ''}${perspectiveAdjusting ? ' is-adjusting-perspective' : ''}${drawingTool ? ' has-drawing-tool' : ''}${opacityMaskPlacement ? ` is-placing-opacity-mask mask-placement-${opacityMaskPlacementKind ?? 'circle'}` : ''}${opacityMaskPlacementPreview ? ' has-opacity-mask-preview' : ''}${hoveredCountry && !drawingTool && !perspectiveCorrectionEnabled && !opacityMaskPlacement ? ' has-country-hover' : ''}`}
+      className={`world-map-shell${mapMagnifier ? ' has-map-magnifier' : ''}${isMeasurementActive ? ' has-map-measurement' : ''}${perspectiveCorrectionEnabled ? ' perspective-correction-active' : ''}${cameraOrbitMode ? ' camera-orbit-mode' : ''}${cameraOrbitMode && cameraPanMode ? ' camera-pan-mode' : ''}${perspectiveAdjusting ? ' is-adjusting-perspective' : ''}${drawingTool ? ' has-drawing-tool' : ''}${opacityMaskPlacement ? ` is-placing-opacity-mask mask-placement-${opacityMaskPlacementKind ?? 'circle'}` : ''}${opacityMaskPlacementPreview ? ' has-opacity-mask-preview' : ''}${hoveredCountry && !drawingTool && !perspectiveCorrectionEnabled && !opacityMaskPlacement ? ' has-country-hover' : ''}`}
     >
       <Map
         ref={mapRef}
@@ -4285,6 +4858,17 @@ function WorldMap({
           setResourceOverlayRevision((current) => current + 1)
         }}
         onMove={(event) => {
+          if (isMeasurementActive && measurementPointerPointRef.current && !mapMagnifierRef.current) {
+            const cursor = event.target.unproject([
+              measurementPointerPointRef.current.x,
+              measurementPointerPointRef.current.y
+            ])
+            updateMeasurementCursor(
+              [cursor.lng, cursor.lat],
+              measurementPointerPointRef.current,
+              event.target
+            )
+          }
           if (mapMagnifierRef.current) return
           if (cameraOrbitMode) {
             const map = mapRef.current?.getMap()
@@ -4369,9 +4953,13 @@ function WorldMap({
           setResourceOverlayRevision((current) => current + 1)
         }}
         onMouseMove={handleWorldMapMouseMove}
-        onMouseDown={handlePerspectiveMouseDown}
+        onMouseDown={handleMeasurementMouseDown}
         onMouseLeave={() => {
           if (mapMagnifierRef.current) return
+          if (isMeasurementActive) {
+            setMeasurementCursor(null)
+            setMeasurementSnapActive(false)
+          }
           clearMarineBoundaryHover()
           handleCountryLeave()
         }}
@@ -4383,7 +4971,13 @@ function WorldMap({
         minZoom={0}
         maxZoom={12}
         mapStyle={mapStyle}
-        dragPan={!mapMagnifier && !perspectiveCorrectionEnabled && (!cameraOrbitMode || cameraPanMode)}
+        dragPan={
+          !measurementPointerDragActive &&
+          !measurementBoxSelectActive &&
+          !mapMagnifier &&
+          !perspectiveCorrectionEnabled &&
+          (!cameraOrbitMode || cameraPanMode)
+        }
         scrollZoom={!mapMagnifier && !perspectiveCorrectionEnabled && !cameraOrbitMode}
         doubleClickZoom={!perspectiveCorrectionEnabled}
         keyboard={!perspectiveCorrectionEnabled}
@@ -5352,6 +5946,102 @@ function WorldMap({
                 </Marker>
               ))
             })}
+        {isMeasurementActive && (
+          <>
+            {measurementBoxData && (
+              <Source id="measurement-box-selection" type="geojson" data={measurementBoxData}>
+                <Layer
+                  id="measurement-box-selection-fill"
+                  type="fill"
+                  paint={{
+                    'fill-color': isMatrixSkin ? '#00eaff' : isMinimalSkin ? '#b33124' : '#65a9ff',
+                    'fill-opacity': 0.12
+                  }}
+                />
+                <Layer
+                  id="measurement-box-selection-outline"
+                  type="line"
+                  paint={{
+                    'line-color': isMatrixSkin ? '#00eaff' : isMinimalSkin ? '#b33124' : '#65a9ff',
+                    'line-width': 1.5,
+                    'line-opacity': 0.8
+                  }}
+                />
+              </Source>
+            )}
+            <Source id="measurement-lines" type="geojson" data={measurementLineData}>
+              <Layer
+                id="measurement-path-line"
+                type="line"
+                filter={['==', ['get', 'role'], 'path'] as FilterSpecification}
+                layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                paint={{
+                  'line-color': isMatrixSkin ? '#66ff91' : isMinimalSkin ? '#8c541c' : '#ffd166',
+                  'line-width': 2.5,
+                  'line-opacity': 0.95
+                }}
+              />
+              <Layer
+                id="measurement-selected-line"
+                type="line"
+                filter={['==', ['get', 'role'], 'selected'] as FilterSpecification}
+                layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                paint={{
+                  'line-color': isMatrixSkin ? '#00eaff' : isMinimalSkin ? '#b33124' : '#ff7b54',
+                  'line-width': 5,
+                  'line-opacity': 0.95
+                }}
+              />
+              <Layer
+                id="measurement-preview-line"
+                type="line"
+                filter={['==', ['get', 'role'], 'preview'] as FilterSpecification}
+                layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                paint={{
+                  'line-color': isMatrixSkin ? '#66ff91' : isMinimalSkin ? '#8c541c' : '#ffd166',
+                  'line-width': 2,
+                  'line-opacity': 0.8,
+                  'line-dasharray': [1.5, 1.5]
+                }}
+              />
+            </Source>
+            <Source id="measurement-points" type="geojson" data={measurementPointData}>
+              <Layer
+                id="measurement-point-circles"
+                type="circle"
+                paint={{
+                  'circle-radius': ['case', ['get', 'selected'], 8, ['get', 'snapped'], 10, 6],
+                  'circle-color': [
+                    'case',
+                    ['get', 'selected'],
+                    isMatrixSkin ? '#00eaff' : '#ff7b54',
+                    ['get', 'first'],
+                    isMatrixSkin ? '#66ff91' : '#ffffff',
+                    isMinimalSkin ? '#8c541c' : '#ffd166'
+                  ],
+                  'circle-stroke-color': ['case', ['get', 'snapped'], '#ff7b54', isMatrixSkin ? '#010803' : isMinimalSkin ? '#fffdf8' : '#17212b'],
+                  'circle-stroke-width': ['case', ['get', 'snapped'], 3, 2]
+                }}
+              />
+              <Layer
+                id="measurement-point-labels"
+                type="symbol"
+                layout={{
+                  'text-field': ['get', 'label'],
+                  'text-font': ['Open Sans Bold'],
+                  'text-size': 11,
+                  'text-offset': [0, -1.25],
+                  'text-allow-overlap': true
+                }}
+                paint={{
+                  'text-color': isMinimalSkin ? '#33291f' : '#ffffff',
+                  'text-halo-color': isMatrixSkin ? '#010803' : '#17212b',
+                  'text-halo-width': 1.5
+                }}
+              />
+            </Source>
+          </>
+        )}
       </Map>
 
       {cameraOrbitMode && (
@@ -5545,6 +6235,22 @@ function WorldMap({
 
       <div className="map-top-toolbar">
       <div className="map-controls world-map-controls" aria-label={t('Contrôles de la carte')}>
+        {measurementToolAvailable && (
+          <button
+            className={`map-control-button map-measurement-toggle${measurementActive ? ' is-active' : ''}`}
+            data-shortcut-action="map.toggleMeasurement"
+            type="button"
+            title={t(measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces')}
+            aria-label={t(measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces')}
+            aria-pressed={measurementActive}
+            onClick={toggleMeasurementTool}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 17.5 17.5 3.5l3 3-14 14z" />
+              <path d="m13.5 7.5 3 3m-6 0 2 2m-5 1 3 3m-6-1 2 2" />
+            </svg>
+          </button>
+        )}
         <button
           className="map-control-button map-projection-control"
           type="button"
@@ -5694,6 +6400,43 @@ function WorldMap({
                 )}
               </p>
             </article>
+            {measurementToolAvailable && (
+              <article>
+                <h3>{t('Mesurer une distance ou une surface')}</h3>
+                <p>
+                  {t(
+                    'Active la règle puis clique sur la carte pour placer les points. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire. Maintiens Option et clique sur des points pour sélectionner des segments ; reclique avec Option pour les retirer de la sélection.'
+                  )}
+                </p>
+              </article>
+            )}
+            {measurementToolAvailable && (
+              <article>
+                <h3>{t('Raccourcis de la règle')}</h3>
+                <ul className="map-help-shortcuts">
+                  <li>
+                    <span>{t('Activer ou désactiver la règle')}</span>
+                    <kbd>{formatShortcutBinding(bindings['map.toggleMeasurement'])}</kbd>
+                  </li>
+                  <li>
+                    <span>{t('Sélectionner ou désélectionner un point par clic')}</span>
+                    <kbd>{formatShortcutBinding(bindings['map.measurement.selectPoint'])}</kbd>
+                  </li>
+                  <li>
+                    <span>{t('Étendre la sélection jusqu’au point cliqué')}</span>
+                    <kbd>{formatShortcutBinding(bindings['map.measurement.extendSelection'])}</kbd>
+                  </li>
+                  <li>
+                    <span>{t('Sélectionner les points dans un rectangle')}</span>
+                    <kbd>{formatShortcutBinding(bindings['map.measurement.boxSelection'])}</kbd>
+                  </li>
+                  <li>
+                    <span>{t('Supprimer les points sélectionnés')}</span>
+                    <kbd>{formatShortcutBinding(bindings['map.measurement.deleteSelection'])}</kbd>
+                  </li>
+                </ul>
+              </article>
+            )}
             <article>
               <h3>{t('Petits pays et îles')}</h3>
               <p>
@@ -5706,7 +6449,9 @@ function WorldMap({
               <h3>{t('Navigation au clavier')}</h3>
               <p>
                 {t(
-                  'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.'
+                  isMeasurementActive
+                    ? 'Avec la règle active, maintiens Option et clique sur les points pour les sélectionner ou désélectionner. Deux points sélectionnés mesurent la distance directe ; à partir de trois, la mesure donne leur périmètre. Ctrl + Option étend la sélection jusqu’au point cliqué. Maintiens Commande et fais glisser pour tracer un rectangle de sélection. Fais glisser un point sélectionné pour le déplacer, ou pour déplacer ensemble tous les points sélectionnés ; Delete les supprime. Le parcours des petits territoires reprend quand la règle est désactivée.'
+                    : 'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.'
                 )}
               </p>
             </article>
@@ -5852,6 +6597,35 @@ function WorldMap({
         )}
       </div>
       </div>
+      {isMeasurementActive && (
+        <MapMeasurementPanel
+          cursor={measurementCursor}
+          points={measurementPoints}
+          distanceMeters={measurementDistance}
+          selectedDistanceMeters={measurementSelectionDistance}
+          areaSquareMeters={measurementArea}
+          selectedAreaSquareMeters={measurementSelectionArea}
+          selectedPointIndexes={selectedMeasurementPoints}
+          distanceUnit={measurementDistanceUnit}
+          areaUnit={measurementAreaUnit}
+          onDistanceUnitChange={setMeasurementDistanceUnit}
+          onAreaUnitChange={setMeasurementAreaUnit}
+          onClearSelection={() => {
+            setSelectedMeasurementPoints([])
+            measurementLastSelectedIndexRef.current = null
+          }}
+          onClearPath={() => {
+            setMeasurementPoints([])
+            setMeasurementClosed(false)
+            setSelectedMeasurementPoints([])
+            measurementLastSelectedIndexRef.current = null
+            setMeasurementCursor(null)
+          }}
+          formatCoordinate={formatMapCoordinate}
+          formatNumber={formatMeasurementNumber}
+          translate={t}
+        />
+      )}
       {mapMagnifier && (
         <MapMagnifier
           center={mapMagnifier.center}

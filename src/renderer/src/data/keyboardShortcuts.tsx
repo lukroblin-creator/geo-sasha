@@ -88,6 +88,44 @@ export const keyboardShortcutActions = [
     trigger: 'hold'
   },
   {
+    id: 'map.toggleMeasurement',
+    category: 'Mesure cartographique',
+    label: 'Activer ou désactiver la règle de mesure',
+    key: 'm',
+    modifiers: []
+  },
+  {
+    id: 'map.measurement.selectPoint',
+    category: 'Mesure cartographique',
+    label: 'Sélectionner des points avec Option + clic',
+    key: 'Alt',
+    modifiers: [],
+    trigger: 'hold'
+  },
+  {
+    id: 'map.measurement.extendSelection',
+    category: 'Mesure cartographique',
+    label: 'Étendre la sélection avec Ctrl + Option + clic',
+    key: 'Alt',
+    modifiers: ['Control'],
+    trigger: 'hold'
+  },
+  {
+    id: 'map.measurement.boxSelection',
+    category: 'Mesure cartographique',
+    label: 'Tracer un rectangle de sélection avec Commande',
+    key: 'Meta',
+    modifiers: [],
+    trigger: 'hold'
+  },
+  {
+    id: 'map.measurement.deleteSelection',
+    category: 'Mesure cartographique',
+    label: 'Supprimer les points sélectionnés',
+    key: 'Backspace',
+    modifiers: []
+  },
+  {
     id: 'map.cycleNearbyTerritories',
     category: 'Carte et caméra',
     label: 'Parcourir les petits territoires proches',
@@ -261,6 +299,11 @@ function shortcutContexts(id: KeyboardShortcutActionId): readonly ShortcutContex
 }
 
 function shareContext(a: KeyboardShortcutActionId, b: KeyboardShortcutActionId): boolean {
+  if (
+    (a === 'map.measurement.selectPoint' && b === 'map.cycleNearbyTerritories') ||
+    (b === 'map.measurement.selectPoint' && a === 'map.cycleNearbyTerritories')
+  )
+    return false
   const contexts = shortcutContexts(a)
   return shortcutContexts(b).some((context) => contexts.includes(context))
 }
@@ -363,6 +406,10 @@ export function formatShortcutBinding(
       ? 'Échap'
       : binding.key === 'Enter'
         ? 'Entrée'
+        : binding.key === 'Backspace'
+          ? '⌫'
+          : binding.key === 'Delete'
+            ? '⌦'
         : binding.key === 'Space'
           ? 'Espace'
           : binding.key === 'Alt'

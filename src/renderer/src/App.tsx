@@ -3165,6 +3165,7 @@ function App(): React.JSX.Element {
                   ) : null
                 }
                 onCountrySelected={handleCountrySelected}
+                onCompareCountries={openCountryComparator}
                 onMapClick={isQuizRunning ? handleQuizMapClick : undefined}
                 onCountryDeselected={() => setSelectedMapCountry(null)}
               />
