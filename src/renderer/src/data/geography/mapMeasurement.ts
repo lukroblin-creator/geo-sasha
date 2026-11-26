@@ -6,6 +6,14 @@ export type MeasurementClickIntent = 'select-point' | 'add-point' | 'close-polyg
 export type MeasurementScreenPoint = { x: number; y: number }
 export type MeasurementScreenRect = { left: number; top: number; right: number; bottom: number }
 
+export function isMeasurementRangeSelectionGesture(
+  controlHeld: boolean,
+  optionHeld: boolean,
+  shortcutHeld = false
+): boolean {
+  return shortcutHeld || (controlHeld && optionHeld)
+}
+
 export const distanceUnits: readonly {
   id: DistanceUnit
   label: string
@@ -92,11 +100,16 @@ export function getMeasurementRangeSelection(
   lastSelectedPointIndex: number | null,
   targetPointIndex: number
 ): number[] {
-  if (lastSelectedPointIndex === null) return toggleSelectedMeasurementPoint(selectedPointIndexes, targetPointIndex)
+  if (lastSelectedPointIndex === null)
+    return toggleSelectedMeasurementPoint(selectedPointIndexes, targetPointIndex)
   const start = Math.min(lastSelectedPointIndex, targetPointIndex)
   const end = Math.max(lastSelectedPointIndex, targetPointIndex)
-  return [...new Set([...selectedPointIndexes, ...Array.from({ length: end - start + 1 }, (_, i) => start + i)])]
-    .sort((first, second) => first - second)
+  return [
+    ...new Set([
+      ...selectedPointIndexes,
+      ...Array.from({ length: end - start + 1 }, (_, i) => start + i)
+    ])
+  ].sort((first, second) => first - second)
 }
 
 export function getMeasurementPointIndexesInRect(
@@ -153,6 +166,16 @@ export function toggleSelectedMeasurementPoint(
   if (selected.has(pointIndex)) selected.delete(pointIndex)
   else selected.add(pointIndex)
   return [...selected].sort((first, second) => first - second)
+}
+
+export function selectMeasurementPoint(
+  selectedPointIndexes: readonly number[],
+  pointIndex: number,
+  addToSelection = false
+): number[] {
+  return addToSelection
+    ? toggleSelectedMeasurementPoint(selectedPointIndexes, pointIndex)
+    : [pointIndex]
 }
 
 export function getMeasurementClickIntent(

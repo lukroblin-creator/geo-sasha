@@ -410,13 +410,13 @@ export function formatShortcutBinding(
           ? '⌫'
           : binding.key === 'Delete'
             ? '⌦'
-        : binding.key === 'Space'
-          ? 'Espace'
-          : binding.key === 'Alt'
-            ? '⌥'
-          : binding.key === 'Shift'
-            ? '⇧'
-            : binding.key.toLocaleUpperCase()
+            : binding.key === 'Space'
+              ? 'Espace'
+              : binding.key === 'Alt'
+                ? '⌥'
+                : binding.key === 'Shift'
+                  ? '⇧'
+                  : binding.key.toLocaleUpperCase()
   )
   return parts.join(' + ')
 }

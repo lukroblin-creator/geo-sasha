@@ -38,6 +38,7 @@ import {
   type SupplementalQuizFactSettings
 } from '../data/quiz/quizTypes'
 import type { MapProximityResult } from '../data/quiz/mapProximity'
+import type { SimpleQuizChoice } from '../data/quiz/simpleQuiz'
 
 type QuizPanelFrameProps<Question> = {
   heading?: string
@@ -521,6 +522,10 @@ type CountryQuizPanelProps = {
   selectedMapAnswerAlpha2s: string[]
   selectedMapCountry: SelectedMapCountry
   mapProximity: MapProximityResult | null
+  simpleChoices?: SimpleQuizChoice[]
+  simpleChoicesVisible?: boolean
+  onRevealSimpleChoices?: () => void
+  onSelectSimpleChoice?: (alpha2: string) => void
   showPanelActions?: boolean
   onAnswer: (outcomes: Record<string, boolean>) => void
   onMultiAnswer: (
@@ -620,6 +625,10 @@ function CountryQuizAnswerForm({
   selectedMapAnswerAlpha2s,
   selectedMapCountry,
   mapProximity,
+  simpleChoices,
+  simpleChoicesVisible,
+  onRevealSimpleChoices,
+  onSelectSimpleChoice,
   countryIsHighlighted,
   onMultiAnswer,
   onAnswer
@@ -631,6 +640,10 @@ function CountryQuizAnswerForm({
   selectedMapAnswerAlpha2s: string[]
   selectedMapCountry: SelectedMapCountry
   mapProximity: MapProximityResult | null
+  simpleChoices?: SimpleQuizChoice[]
+  simpleChoicesVisible?: boolean
+  onRevealSimpleChoices?: () => void
+  onSelectSimpleChoice?: (alpha2: string) => void
   countryIsHighlighted: boolean
   onMultiAnswer: CountryQuizPanelProps['onMultiAnswer']
   onAnswer: CountryQuizPanelProps['onAnswer']
@@ -1174,6 +1187,53 @@ function CountryQuizAnswerForm({
         </div>
       )}
 
+      {simpleChoices && onSelectSimpleChoice && (
+        <div className="simple-quiz-answer-choices">
+          {simpleChoicesVisible ? (
+            <div
+              className="simple-quiz-answer-choice-grid"
+              role="group"
+              aria-label={t('Propositions de réponse')}
+            >
+              {simpleChoices.map((choice) => {
+                const choiceFeatureId = countryCatalog.find(
+                  (country) => country.alpha2 === choice.alpha2
+                )?.sourceFeatureId
+                const isSelected =
+                  session.answerResults.countryOnMap !== null &&
+                  session.answerResults.countryOnMap !== undefined &&
+                  selectedMapCountry?.sourceFeatureId === choiceFeatureId
+                return (
+                  <button
+                    key={choice.alpha2}
+                    type="button"
+                    disabled={session.answerCorrect === true || session.answerRevealed}
+                    className={
+                      isSelected
+                        ? session.answerResults.countryOnMap
+                          ? 'is-correct'
+                          : 'is-incorrect'
+                        : undefined
+                    }
+                    onClick={() => onSelectSimpleChoice(choice.alpha2)}
+                  >
+                    {choice.name}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <button
+              className="simple-quiz-reveal-choices"
+              type="button"
+              onClick={onRevealSimpleChoices}
+            >
+              {t('Afficher les propositions')}
+            </button>
+          )}
+        </div>
+      )}
+
       {answers.countryName && multiCountryAnswer && (
         <div
           className={`country-answer-field${session.answerResults.countryName === true ? ' is-correct' : session.answerResults.countryName === false ? ' is-incorrect' : ''}`}
@@ -1614,6 +1674,10 @@ export function CountryQuizPanel({
   selectedMapAnswerAlpha2s,
   selectedMapCountry,
   mapProximity,
+  simpleChoices,
+  simpleChoicesVisible = false,
+  onRevealSimpleChoices,
+  onSelectSimpleChoice,
   showPanelActions = true,
   onAnswer,
   onMultiAnswer,
@@ -1663,6 +1727,10 @@ export function CountryQuizPanel({
         selectedMapAnswerAlpha2s={selectedMapAnswerAlpha2s}
         selectedMapCountry={selectedMapCountry}
         mapProximity={mapProximity}
+        simpleChoices={simpleChoices}
+        simpleChoicesVisible={simpleChoicesVisible}
+        onRevealSimpleChoices={onRevealSimpleChoices}
+        onSelectSimpleChoice={onSelectSimpleChoice}
         countryIsHighlighted={clues.countryOnMap}
         onMultiAnswer={onMultiAnswer}
         onAnswer={onAnswer}

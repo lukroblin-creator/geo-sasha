@@ -9,7 +9,9 @@ import {
   getMeasurementPointIndexesInRect,
   getMeasurementRangeSelection,
   geodesicDistanceMeters,
+  isMeasurementRangeSelectionGesture,
   pathLengthMeters,
+  selectMeasurementPoint,
   selectedPolygonAreaSquareMeters,
   selectedPathLengthMeters,
   sphericalPolygonAreaSquareMeters,
@@ -71,7 +73,10 @@ test('une aire rectangulaire reste petite lorsqu’elle traverse l’antiméridi
   const area = sphericalPolygonAreaSquareMeters(points)
   assert.ok(area > 20_000_000_000 && area < 30_000_000_000)
   assert.equal(selectedPolygonAreaSquareMeters(points, [0, 1, 2, 3]), area)
-  assert.equal(selectedPolygonAreaSquareMeters(points, [0, 2, 3]), sphericalPolygonAreaSquareMeters([points[0], points[2], points[3]]))
+  assert.equal(
+    selectedPolygonAreaSquareMeters(points, [0, 2, 3]),
+    sphericalPolygonAreaSquareMeters([points[0], points[2], points[3]])
+  )
   assert.equal(selectedPolygonAreaSquareMeters(points, [0, 3]), 0)
 })
 
@@ -90,7 +95,10 @@ test('la longueur sélectionnée mesure directement deux points et le périmètr
     [2, 0],
     [3, 0]
   ]
-  assert.equal(selectedPathLengthMeters(points, [1, 3]), geodesicDistanceMeters(points[1], points[3]))
+  assert.equal(
+    selectedPathLengthMeters(points, [1, 3]),
+    geodesicDistanceMeters(points[1], points[3])
+  )
   const selectedPerimeter =
     geodesicDistanceMeters(points[1], points[2]) +
     geodesicDistanceMeters(points[2], points[3]) +
@@ -103,10 +111,22 @@ test('la sélection par plage ajoute tous les points entre la dernière sélecti
   assert.deepEqual(getMeasurementRangeSelection([1, 3], 3, 1), [1, 2, 3])
 })
 
+test('Ctrl + Option active la sélection par plage quel que soit l’ordre des modificateurs', (): void => {
+  assert.equal(isMeasurementRangeSelectionGesture(true, true), true)
+  assert.equal(isMeasurementRangeSelectionGesture(false, true), false)
+  assert.equal(isMeasurementRangeSelectionGesture(true, false), false)
+  assert.equal(isMeasurementRangeSelectionGesture(false, false, true), true)
+})
+
 test('la sélection rectangulaire retient seulement les points à l’intérieur ou sur le bord', (): void => {
   assert.deepEqual(
     getMeasurementPointIndexesInRect(
-      [{ x: 10, y: 10 }, { x: 50, y: 50 }, { x: 100, y: 50 }, { x: 101, y: 50 }],
+      [
+        { x: 10, y: 10 },
+        { x: 50, y: 50 },
+        { x: 100, y: 50 },
+        { x: 101, y: 50 }
+      ],
       { left: 10, top: 10, right: 100, bottom: 50 }
     ),
     [0, 1, 2]
@@ -132,4 +152,11 @@ test('la sélection des points est basculable et les lignes affichées sont coup
       ]
     ]
   )
+})
+
+test('le clic simple isole un point et Option-clic ajoute ou retire des points sélectionnés', (): void => {
+  assert.deepEqual(selectMeasurementPoint([], 2), [2])
+  assert.deepEqual(selectMeasurementPoint([1], 2), [2])
+  assert.deepEqual(selectMeasurementPoint([1], 2, true), [1, 2])
+  assert.deepEqual(selectMeasurementPoint([1, 2], 2, true), [1])
 })

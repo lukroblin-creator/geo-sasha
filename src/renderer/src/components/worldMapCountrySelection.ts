@@ -273,9 +273,7 @@ function estimateGeometryAreaKm2(geometry: Geometry): number | null {
       else if (longitudeDelta < -Math.PI) longitudeDelta += Math.PI * 2
       sum +=
         longitudeDelta *
-        (2 +
-          Math.sin(latitude * (Math.PI / 180)) +
-          Math.sin(nextLatitude * (Math.PI / 180)))
+        (2 + Math.sin(latitude * (Math.PI / 180)) + Math.sin(nextLatitude * (Math.PI / 180)))
     }
     return Math.abs((sum * KEYBOARD_CYCLE_EARTH_RADIUS_KM ** 2) / 2)
   }
@@ -290,25 +288,16 @@ function estimateGeometryAreaKm2(geometry: Geometry): number | null {
   return area
 }
 
-function greatCircleDistanceKm(
-  first: [number, number],
-  second: [number, number]
-): number {
+function greatCircleDistanceKm(first: [number, number], second: [number, number]): number {
   const radians = Math.PI / 180
   const firstLatitude = first[1] * radians
   const secondLatitude = second[1] * radians
   const latitudeDelta = (second[1] - first[1]) * radians
-  const longitudeDelta = ((((second[0] - first[0]) % 360) + 540) % 360 - 180) * radians
+  const longitudeDelta = (((((second[0] - first[0]) % 360) + 540) % 360) - 180) * radians
   const haversine =
     Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(firstLatitude) *
-      Math.cos(secondLatitude) *
-      Math.sin(longitudeDelta / 2) ** 2
-  return (
-    2 *
-    KEYBOARD_CYCLE_EARTH_RADIUS_KM *
-    Math.asin(Math.sqrt(Math.min(1, haversine)))
-  )
+    Math.cos(firstLatitude) * Math.cos(secondLatitude) * Math.sin(longitudeDelta / 2) ** 2
+  return 2 * KEYBOARD_CYCLE_EARTH_RADIUS_KM * Math.asin(Math.sqrt(Math.min(1, haversine)))
 }
 
 /**

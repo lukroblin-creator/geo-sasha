@@ -1,6 +1,6 @@
 # Architecture de World Atlas
 
-**Dernière révision : 25 novembre 2026**
+**Dernière révision : 26 novembre 2026**
 
 ## Vue d’ensemble
 
@@ -19,11 +19,14 @@ Le renderer est organisé par domaine :
 - Le rendu polaire du globe est isolé dans `worldMapPolarTexture.ts`, `polarTextureBlend.ts` et `useWorldMapGlobeTexture.ts`.
 - Le système de raccourcis est centralisé dans `data/keyboardShortcuts.tsx` et `data/shortcutKeys.ts`. `SettingsMenu.tsx` et `ShortcutKeyboardDialog.tsx` éditent les associations via le même fournisseur ; `shortcutKeyboardLayout.ts` décrit le clavier visuel.
 - `data/geography/` regroupe les entités, géométries, données physiques et règles de calques.
+- `data/geography/perspectiveSelection.ts` gère la sélection temporaire, l’ajout des sélections rectangulaires, le regroupement géométrique et le facteur de déformation Mercator du mode « Perspective corrigée » ; `WorldMap.tsx` reprend la sélection existante de la carte, interroge les géométries visibles dans le rectangle et orchestre le glissement et le rendu des aperçus sans modifier les géométries sources.
 - `data/geography/mapMeasurement.ts` porte les calculs géodésiques, conversions d’unités et règles de sélection des segments ; `MapMeasurementPanel.tsx` présente les coordonnées et mesures ; `WorldMap.tsx` connecte l’outil au pointeur et aux couches MapLibre en Exploration.
 - `data/geography/marineLabels.json` fournit les géométries hors ligne des mers et océans. `marineRegions.ts` fusionne les entrées hémisphériques ayant le même nom localisé ; `marineLabelAnchors.ts`, appelé par `labelWorker.ts`, calcule leurs ancrages visibles ; `marineBoundaryAnimation.ts` produit le contour progressif survolé. `MapLayerControls.tsx` expose séparément les noms et le sous-calque des frontières marines ; `WorldMap.tsx` gère leur rendu MapLibre.
 - `data/geography/explorationViews.ts` place la vue système « Global » devant les vues personnelles sans modifier leur stockage.
 - `data/geography/countryComparatorTextQuery.ts` analyse et complète les requêtes textuelles du comparateur ; `CountryComparatorView.tsx` traduit ces expressions en critères du comparateur existant.
 - `data/quiz/` regroupe les questions, les réponses, les presets, les sessions et les statistiques de quiz.
+- `components/SimpleQuizSetup.tsx` présente le parcours Simple sans remplacer l’écran de configuration Curieux ; `data/quiz/simpleQuiz.ts` prépare les pools classés par superficie et les choix de réponse. `App.tsx` orchestre ces réglages et les rétablit après une partie Simple ; les ajouts cartographiques et de panneau ne s’activent qu’avec les propriétés de cette expérience.
+- `data/quiz/simpleMarineQuiz.ts` prépare les étendues marines pour Simple, classe leurs superficies et identifie la zone réellement cliquée ; `SimpleMarineQuizView.tsx` gère cette session dédiée. `WorldMap.tsx` réutilise ses géométries hors ligne et n’intercepte les clics de zones marines que lorsque ce quiz est actif.
 - `quizHistory.ts` conserve aussi les sommes et nombres d’échantillons de précision des clics faits frontières masquées ; `StatisticsView.tsx` en dérive la moyenne globale « Sans frontières ». Les anciens historiques restent valides sans ce champ facultatif.
 - `data/quiz/quizRewards.ts` calcule les accomplissements de manière déterministe depuis l’historique ; `QuizRewardsPanel.tsx` les présente dans les statistiques sans stockage distinct.
 - `data/quiz/regionalStatistics.ts` filtre les statistiques pays et attribue les sessions aux continents uniquement lorsque l’historique contient des réponses ou une configuration suffisamment précise.

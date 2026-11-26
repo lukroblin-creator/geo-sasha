@@ -12,7 +12,18 @@ import { ExplorationPlaceDetails } from './components/ExplorationPlaceDetails'
 import { QuizCountryStudyView } from './components/QuizCountryStudyView'
 import { StatisticsView } from './components/StatisticsView'
 import { CountryQuizSelectionView } from './components/CountryQuizSelectionView'
-import { AppModeSwitcher, SkinSelector, type AppPrimaryMode } from './components/AppModeSwitcher'
+import {
+  AppModeSwitcher,
+  SkinSelector,
+  type AppPrimaryMode,
+  type QuizExperience
+} from './components/AppModeSwitcher'
+import {
+  SimpleQuizSetup,
+  type SimpleQuizCategory,
+  type SimpleQuizPlayStyle
+} from './components/SimpleQuizSetup'
+import { SimpleMarineQuizView } from './components/SimpleMarineQuizView'
 import { CountryKnowledgeQuizView } from './components/CountryKnowledgeQuizView'
 import { CountryComparatorView } from './components/CountryComparatorView'
 import { EstimationQuizView } from './components/EstimationQuizView'
@@ -61,6 +72,8 @@ import {
   type ContinentId
 } from './data/quiz/countryContinents'
 import { createEstimationQuestions, type EstimationQuestion } from './data/quiz/estimationQuiz'
+import { createSimpleQuizChoices, type SimpleQuizDifficulty } from './data/quiz/simpleQuiz'
+import type { SimpleMarineQuizQuestion } from './data/quiz/simpleMarineQuiz'
 import { loadQuizProgress, saveCompletedQuiz, type QuizMode } from './data/quiz/progress'
 import {
   loadCountryQuizStats,
@@ -213,8 +226,41 @@ function App(): React.JSX.Element {
       .sort((first, second) => first.name.localeCompare(second.name, language))
   }, [language])
   type AppView =
-    'quiz' | 'exploration' | 'statistics' | 'country-select' | 'country-quiz' | 'comparator'
+    | 'quiz'
+    | 'exploration'
+    | 'statistics'
+    | 'country-select'
+    | 'country-quiz'
+    | 'comparator'
+    | 'simple-marine'
   const [appView, setAppView] = useState<AppView>('quiz')
+  const [quizExperience, setQuizExperience] = useState<QuizExperience>('curious')
+  const curiousQuizSettingsRef = useRef<{
+    region: QuizRegion
+    questionCount: number
+    clues: QuizClues
+    answers: QuizAnswers
+    timing: QuizTimingSettings
+    supplementalClues: SupplementalQuizFactSettings
+    supplementalAnswers: SupplementalQuizFactSettings
+    selectedPresetId: string
+  } | null>(null)
+  const [activeSimpleQuiz, setActiveSimpleQuiz] = useState<{
+    setup: QuizSetup
+    category: SimpleQuizCategory
+    playStyle: SimpleQuizPlayStyle
+    choiceCount: number
+    showChoicesAtStart: boolean
+    eligibleAlpha2s: string[]
+  } | null>(null)
+  const [simpleMarineConfiguration, setSimpleMarineConfiguration] = useState<{
+    questions: SimpleMarineQuizQuestion[]
+    playStyle: SimpleQuizPlayStyle
+    choiceCount: number
+    showChoicesAtStart: boolean
+  } | null>(null)
+  const [simpleChoicesVisible, setSimpleChoicesVisible] = useState(false)
+  const [simpleEliminatedFeatureIds, setSimpleEliminatedFeatureIds] = useState<number[]>([])
   const [statisticsReturnView, setStatisticsReturnView] =
     useState<Exclude<AppView, 'statistics'>>('quiz')
   const [comparisonInitialAlpha2, setComparisonInitialAlpha2] = useState<string[]>([])
@@ -874,6 +920,27 @@ function App(): React.JSX.Element {
     onCompleted: recordCompletedQuiz
   })
   const currentQuizQuestion = quiz.session.questionOrder[quiz.session.questionIndex]
+  const localizedSimpleCountryNames = useMemo(() => {
+    const displayNames = new Intl.DisplayNames([language], { type: 'region' })
+    return new Map(
+      countryCatalog.map((country) => [
+        country.alpha2,
+        displayNames.of(country.alpha2) ?? country.countryName
+      ])
+    )
+  }, [language])
+  const simpleAnswerChoices = useMemo(
+    () =>
+      activeSimpleQuiz && currentQuizQuestion
+        ? createSimpleQuizChoices(
+            currentQuizQuestion.alpha2,
+            activeSimpleQuiz.eligibleAlpha2s,
+            activeSimpleQuiz.choiceCount,
+            localizedSimpleCountryNames
+          )
+        : [],
+    [activeSimpleQuiz, currentQuizQuestion, localizedSimpleCountryNames]
+  )
   useEffect(() => {
     if (
       !isQuizRunning ||
@@ -1090,7 +1157,8 @@ function App(): React.JSX.Element {
   const startQuizWithSetup = (
     setup: QuizSetup,
     clearSelectedPreset = false,
-    presetOverride?: QuizPreset
+    presetOverride?: QuizPreset,
+    eligibleAlpha2s?: readonly string[]
   ): void => {
     const selectedTiming = setup.timing ?? quizTiming
     const hasClue =
@@ -1128,7 +1196,10 @@ function App(): React.JSX.Element {
       )
         ? candidatePreset
         : undefined
-    const generatedQuestions = createCountryQuizQuestions(language)
+    const eligibleCountries = eligibleAlpha2s ? new Set(eligibleAlpha2s) : null
+    const generatedQuestions = createCountryQuizQuestions(language).filter(
+      (question) => !eligibleCountries || eligibleCountries.has(question.alpha2)
+    )
     const requiredSupplementalClues = supplementalQuizFactOptions.filter(
       ({ id }) => setup.supplementalClues?.[id]
     )
@@ -1242,6 +1313,72 @@ function App(): React.JSX.Element {
     setIsQuizSetupOpen(false)
     setIsPresetQuickMenuOpen(false)
     quiz.restart(quizQuestions, getQuizAnswerWeights(setup.answers, setup.supplementalAnswers))
+  }
+
+  const startSimpleQuiz = (configuration: {
+    setup: QuizSetup
+    difficulty: SimpleQuizDifficulty
+    category: SimpleQuizCategory
+    playStyle: SimpleQuizPlayStyle
+    choiceCount: number
+    showChoicesAtStart: boolean
+    eligibleAlpha2s: string[]
+    marineQuestions: SimpleMarineQuizQuestion[]
+  }): void => {
+    if (configuration.category === 'marine') {
+      setSimpleMarineConfiguration({
+        questions: configuration.marineQuestions,
+        playStyle: configuration.playStyle,
+        choiceCount: configuration.choiceCount,
+        showChoicesAtStart: configuration.showChoicesAtStart
+      })
+      setAppView('simple-marine')
+      return
+    }
+    if (!curiousQuizSettingsRef.current) {
+      curiousQuizSettingsRef.current = {
+        region: quizRegion,
+        questionCount: quizQuestionCount,
+        clues: { ...quizClues },
+        answers: { ...quizAnswers },
+        timing: { ...quizTiming },
+        supplementalClues: { ...supplementalQuizClues },
+        supplementalAnswers: { ...supplementalQuizAnswers },
+        selectedPresetId: selectedQuizPresetId
+      }
+    }
+    setActiveSimpleQuiz({
+      setup: configuration.setup,
+      category: configuration.category,
+      playStyle: configuration.playStyle,
+      choiceCount: configuration.choiceCount,
+      showChoicesAtStart: configuration.showChoicesAtStart,
+      eligibleAlpha2s: configuration.eligibleAlpha2s
+    })
+    setSimpleChoicesVisible(configuration.showChoicesAtStart)
+    setSimpleEliminatedFeatureIds([])
+    startQuizWithSetup(configuration.setup, true, undefined, configuration.eligibleAlpha2s)
+  }
+
+  const replaySimpleQuiz = (): void => {
+    if (!activeSimpleQuiz) return
+    setSimpleChoicesVisible(activeSimpleQuiz.showChoicesAtStart)
+    setSimpleEliminatedFeatureIds([])
+    startQuizWithSetup(activeSimpleQuiz.setup, true, undefined, activeSimpleQuiz.eligibleAlpha2s)
+  }
+
+  const restoreCuriousQuizSettings = (): void => {
+    const settings = curiousQuizSettingsRef.current
+    if (!settings) return
+    setQuizRegion(settings.region)
+    setQuizQuestionCount(settings.questionCount)
+    setQuizClues(settings.clues)
+    setQuizAnswers(settings.answers)
+    setQuizTiming(settings.timing)
+    setSupplementalQuizClues(settings.supplementalClues)
+    setSupplementalQuizAnswers(settings.supplementalAnswers)
+    setSelectedQuizPresetId(settings.selectedPresetId)
+    curiousQuizSettingsRef.current = null
   }
 
   const startNewQuiz = (): void => {
@@ -1722,7 +1859,39 @@ function App(): React.JSX.Element {
       { countryOnMap: mapAnswerIsCorrect },
       JSON.stringify({ countryOnMap: sourceFeatureId })
     )
+    if (mapAnswerIsCorrect && activeSimpleQuiz?.playStyle === 'eliminate') {
+      setSimpleEliminatedFeatureIds((current) =>
+        current.includes(question.sourceFeatureId)
+          ? current
+          : [...current, question.sourceFeatureId]
+      )
+    }
     return mapAnswerIsCorrect
+  }
+
+  const selectSimpleQuizChoice = (alpha2: string): void => {
+    if (rejectLateQuestionAction()) return
+    const question = quiz.session.questionOrder[quiz.session.questionIndex]
+    if (
+      !activeSimpleQuiz ||
+      activeSimpleQuiz.playStyle !== 'choices' ||
+      !question ||
+      quiz.session.answerResults.countryOnMap === true ||
+      quiz.session.answerRevealed
+    ) {
+      return
+    }
+    const selectedCountry = countryCatalog.find((country) => country.alpha2 === alpha2)
+    if (selectedCountry) {
+      setSelectedMapCountry({
+        sourceFeatureId: selectedCountry.sourceFeatureId,
+        name: localizedSimpleCountryNames.get(alpha2) ?? selectedCountry.countryName,
+        entityId: null,
+        revealed: false
+      })
+    }
+    const isCorrect = alpha2 === question.alpha2
+    quiz.answerItems({ countryOnMap: isCorrect }, JSON.stringify({ countryOnMap: alpha2 }))
   }
 
   const handleQuizMapClick = (
@@ -1874,6 +2043,12 @@ function App(): React.JSX.Element {
     setIsPresetQuickMenuOpen(false)
     setActiveQuizClues(idleQuizClues)
     setActiveQuizAnswers(idleQuizAnswers)
+    if (activeSimpleQuiz) {
+      restoreCuriousQuizSettings()
+      setActiveSimpleQuiz(null)
+      setSimpleChoicesVisible(false)
+      setSimpleEliminatedFeatureIds([])
+    }
     exitQuizFullscreen()
     setAppView('quiz')
   }
@@ -1883,6 +2058,33 @@ function App(): React.JSX.Element {
     stopQuiz,
     appView === 'quiz' && isQuizRunning && quizGameMode === 'base'
   )
+
+  if (appView === 'simple-marine' && simpleMarineConfiguration) {
+    return (
+      <SimpleMarineQuizView
+        questions={simpleMarineConfiguration.questions}
+        playStyle={simpleMarineConfiguration.playStyle}
+        choiceCount={simpleMarineConfiguration.choiceCount}
+        showChoicesAtStart={simpleMarineConfiguration.showChoicesAtStart}
+        globeMode={globeMode}
+        onToggleGlobeMode={toggleGlobeMode}
+        onModeChange={(mode) => {
+          setSimpleMarineConfiguration(null)
+          openPrimaryMode(mode)
+        }}
+        onOpenStatistics={openStatistics}
+        onStop={() => {
+          setSimpleMarineConfiguration(null)
+          setAppView('quiz')
+        }}
+        onSwitchToCurious={() => {
+          setSimpleMarineConfiguration(null)
+          setQuizExperience('curious')
+          setAppView('quiz')
+        }}
+      />
+    )
+  }
 
   if (appView === 'exploration') {
     return (
@@ -2215,381 +2417,395 @@ function App(): React.JSX.Element {
               onChange={openPrimaryMode}
               pageTitle={t('Quizz monde')}
               onOpenStatistics={openStatistics}
+              quizExperience={quizExperience}
+              onQuizExperienceChange={(experience) => {
+                if (experience === 'curious') restoreCuriousQuizSettings()
+                setQuizExperience(experience)
+                setIsQuizSetupOpen(false)
+              }}
             />
           )}
 
           {!isQuizRunning && (
             <section className="quiz-setup-area" aria-label={t('Réglages de la partie')}>
-              <div className="quiz-setup-launcher">
-                <button
-                  className="quiz-setup-trigger"
-                  type="button"
-                  aria-expanded={isQuizSetupOpen}
-                  aria-controls="quiz-settings-panel"
-                  onClick={() => setIsQuizSetupOpen((open) => !open)}
-                >
-                  <span>
-                    {t(isQuizSetupOpen ? 'Masquer les réglages' : 'Paramétrer une partie')}
-                  </span>
-                  <small>
-                    {selectedQuizPresetId
-                      ? savedQuizPresets.find((preset) => preset.id === selectedQuizPresetId)?.name
-                      : t('Configuration personnalisée')}
-                    {defaultQuizPresetId && selectedQuizPresetId === defaultQuizPresetId
-                      ? ` · ${t('Preset par défaut')}`
-                      : ''}
-                  </small>
-                </button>
-                <div className="quiz-preset-quick-launcher" ref={presetQuickMenuRef}>
-                  <button
-                    className="quiz-random-button quiz-preset-quick-button"
-                    type="button"
-                    disabled={!defaultQuizPreset}
-                    title={t(
-                      defaultQuizPreset ? 'Lancer le preset par défaut' : 'Aucun preset par défaut'
-                    )}
-                    onClick={() => defaultQuizPreset && startQuizPreset(defaultQuizPreset.id)}
-                  >
-                    {t('Preset')}
-                  </button>
-                  <button
-                    className="quiz-random-button quiz-preset-menu-toggle"
-                    type="button"
-                    aria-label={t('Choisir et lancer un preset')}
-                    aria-haspopup="menu"
-                    aria-expanded={isPresetQuickMenuOpen}
-                    aria-controls="quiz-preset-quick-menu"
-                    onClick={() => setIsPresetQuickMenuOpen((open) => !open)}
-                  >
-                    <span aria-hidden="true">⌄</span>
-                  </button>
-                  {isPresetQuickMenuOpen && (
-                    <div className="quiz-preset-quick-menu" id="quiz-preset-quick-menu" role="menu">
-                      {savedQuizPresets.length ? (
-                        savedQuizPresets.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            role="menuitem"
-                            className="quiz-preset-quick-menu-item"
-                            onClick={() => startQuizPreset(preset.id)}
-                          >
-                            <span>{preset.name}</span>
-                            {preset.id === defaultQuizPresetId && <small>{t('Par défaut')}</small>}
-                          </button>
-                        ))
-                      ) : (
-                        <div className="quiz-preset-quick-menu-empty">
-                          <strong>{t('Aucun preset enregistré')}</strong>
-                          <span>
-                            {t('Enregistre un preset dans les réglages pour le lancer ici.')}
-                          </span>
+              {quizExperience === 'simple' ? (
+                <SimpleQuizSetup
+                  availableCountryAlpha2s={countryCatalog.map((country) => country.alpha2)}
+                  onStart={startSimpleQuiz}
+                />
+              ) : (
+                <>
+                  <div className="quiz-setup-launcher">
+                    <button
+                      className="quiz-setup-trigger"
+                      type="button"
+                      aria-expanded={isQuizSetupOpen}
+                      aria-controls="quiz-settings-panel"
+                      onClick={() => setIsQuizSetupOpen((open) => !open)}
+                    >
+                      <span>
+                        {t(isQuizSetupOpen ? 'Masquer les réglages' : 'Paramétrer une partie')}
+                      </span>
+                      <small>
+                        {selectedQuizPresetId
+                          ? savedQuizPresets.find((preset) => preset.id === selectedQuizPresetId)
+                              ?.name
+                          : t('Configuration personnalisée')}
+                        {defaultQuizPresetId && selectedQuizPresetId === defaultQuizPresetId
+                          ? ` · ${t('Preset par défaut')}`
+                          : ''}
+                      </small>
+                    </button>
+                    <div className="quiz-preset-quick-launcher" ref={presetQuickMenuRef}>
+                      <button
+                        className="quiz-random-button quiz-preset-quick-button"
+                        type="button"
+                        disabled={!defaultQuizPreset}
+                        title={t(
+                          defaultQuizPreset
+                            ? 'Lancer le preset par défaut'
+                            : 'Aucun preset par défaut'
+                        )}
+                        onClick={() => defaultQuizPreset && startQuizPreset(defaultQuizPreset.id)}
+                      >
+                        {t('Preset')}
+                      </button>
+                      <button
+                        className="quiz-random-button quiz-preset-menu-toggle"
+                        type="button"
+                        aria-label={t('Choisir et lancer un preset')}
+                        aria-haspopup="menu"
+                        aria-expanded={isPresetQuickMenuOpen}
+                        aria-controls="quiz-preset-quick-menu"
+                        onClick={() => setIsPresetQuickMenuOpen((open) => !open)}
+                      >
+                        <span aria-hidden="true">⌄</span>
+                      </button>
+                      {isPresetQuickMenuOpen && (
+                        <div
+                          className="quiz-preset-quick-menu"
+                          id="quiz-preset-quick-menu"
+                          role="menu"
+                        >
+                          {savedQuizPresets.length ? (
+                            savedQuizPresets.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                role="menuitem"
+                                className="quiz-preset-quick-menu-item"
+                                onClick={() => startQuizPreset(preset.id)}
+                              >
+                                <span>{preset.name}</span>
+                                {preset.id === defaultQuizPresetId && (
+                                  <small>{t('Par défaut')}</small>
+                                )}
+                              </button>
+                            ))
+                          ) : (
+                            <div className="quiz-preset-quick-menu-empty">
+                              <strong>{t('Aucun preset enregistré')}</strong>
+                              <span>
+                                {t('Enregistre un preset dans les réglages pour le lancer ici.')}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
-                <button className="quiz-random-button" type="button" onClick={startRandomQuiz}>
-                  {t('Partie aléatoire')}
-                </button>
-              </div>
-
-              {isQuizSetupOpen && (
-                <div className="quiz-settings-panel" id="quiz-settings-panel">
-                  <header className="quiz-settings-heading">
-                    <div>
-                      <span>{t('PARAMÈTRES DE LA PARTIE')}</span>
-                      <h2>{t('Choisis comment jouer')}</h2>
-                      <p>
-                        {t(
-                          quizGameMode === 'base'
-                            ? 'Choisis une zone géographique, le nombre de pays et les indices ou réponses de la partie.'
-                            : quizGameMode === 'estimation'
-                              ? 'Choisis une région ou des pays, puis estime les données demandées.'
-                              : 'Choisis un ou plusieurs continents pour dessiner leurs frontières.'
-                        )}
-                      </p>
-                    </div>
-                    <div className="quiz-settings-heading-actions">
-                      <button
-                        className="quiz-start-button"
-                        type="button"
-                        onClick={startNewQuiz}
-                        disabled={!canStartQuiz}
-                      >
-                        {t('Lancer la partie')}
-                      </button>
-                      <button
-                        type="button"
-                        className="quiz-settings-close"
-                        aria-label={t('Fermer les réglages')}
-                        onClick={() => setIsQuizSetupOpen(false)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  </header>
-
-                  <div
-                    className={`quiz-settings-selectors${quizGameMode === 'draw-borders' ? ' is-single' : ''}`}
-                  >
-                    <label className="quiz-game-mode-field">
-                      <span>{t('MODE DE JEU')}</span>
-                      <select
-                        value={quizGameMode}
-                        onChange={(event) => {
-                          const nextMode = event.target.value as QuizGameMode
-                          setQuizGameMode(nextMode)
-                          if (nextMode === 'draw-borders') {
-                            setQuizTiming((current) => ({ ...current, scope: 'session' }))
-                          }
-                        }}
-                      >
-                        <option value="base">{t('Base')}</option>
-                        <option value="estimation">{t('Estimation')}</option>
-                        <option value="draw-borders">{t('Dessine les frontières')}</option>
-                      </select>
-                    </label>
-
-                    {quizGameMode !== 'draw-borders' && (
-                      <label className="quiz-settings-region-field">
-                        <span>{t('ZONE GÉOGRAPHIQUE')}</span>
-                        <select
-                          value={quizGameMode === 'estimation' ? estimationRegion : quizRegion}
-                          onChange={(event) => {
-                            const region = quizRegions.find(
-                              (item) => item.id === event.target.value
-                            )
-                            if (!region) return
-                            if (quizGameMode === 'estimation') {
-                              setEstimationRegion(region.id)
-                              setEstimationAlpha2s([])
-                            } else {
-                              handleQuizRegionChange(region.id)
-                            }
-                          }}
-                        >
-                          {quizRegions.map((region) => (
-                            <option key={region.id} value={region.id}>
-                              {t(region.label)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
+                    <button className="quiz-random-button" type="button" onClick={startRandomQuiz}>
+                      {t('Partie aléatoire')}
+                    </button>
                   </div>
 
-                  {
-                    <section className="quiz-timing-settings" aria-label={t('Chronométrage')}>
-                      <div>
-                        <span className="quiz-content-picker-caption">{t('CHRONOMÉTRAGE')}</span>
-                        <div
-                          className="quiz-timing-mode-options"
-                          role="group"
-                          aria-label={t('Mode de temps')}
-                        >
-                          {(['none', 'stopwatch', 'countdown'] as const).map((mode) => (
-                            <button
-                              key={mode}
-                              type="button"
-                              className={quizTiming.mode === mode ? 'is-active' : ''}
-                              aria-pressed={quizTiming.mode === mode}
-                              onClick={() =>
-                                setQuizTiming((current) => ({
-                                  ...current,
-                                  mode,
-                                  ...(mode === 'stopwatch' ? { scope: 'session' } : {})
-                                }))
-                              }
-                            >
-                              {t(
-                                mode === 'none'
-                                  ? 'Sans chrono'
-                                  : mode === 'stopwatch'
-                                    ? 'Chrono'
-                                    : 'Minuteur'
-                              )}
-                            </button>
-                          ))}
+                  {isQuizSetupOpen && (
+                    <div className="quiz-settings-panel" id="quiz-settings-panel">
+                      <header className="quiz-settings-heading">
+                        <div>
+                          <span>{t('PARAMÈTRES DE LA PARTIE')}</span>
+                          <h2>{t('Choisis comment jouer')}</h2>
+                          <p>
+                            {t(
+                              quizGameMode === 'base'
+                                ? 'Choisis une zone géographique, le nombre de pays et les indices ou réponses de la partie.'
+                                : quizGameMode === 'estimation'
+                                  ? 'Choisis une région ou des pays, puis estime les données demandées.'
+                                  : 'Choisis un ou plusieurs continents pour dessiner leurs frontières.'
+                            )}
+                          </p>
                         </div>
-                      </div>
-                      {quizTiming.mode === 'countdown' && (
-                        <div className="quiz-timing-options">
-                          <label>
-                            <span>{t('Portée')}</span>
-                            <select
-                              value={quizTiming.scope}
-                              onChange={(event) =>
-                                setQuizTiming((current) => ({
-                                  ...current,
-                                  scope: event.target.value as QuizTimingSettings['scope']
-                                }))
+                        <div className="quiz-settings-heading-actions">
+                          <button
+                            className="quiz-start-button"
+                            type="button"
+                            onClick={startNewQuiz}
+                            disabled={!canStartQuiz}
+                          >
+                            {t('Lancer la partie')}
+                          </button>
+                          <button
+                            type="button"
+                            className="quiz-settings-close"
+                            aria-label={t('Fermer les réglages')}
+                            onClick={() => setIsQuizSetupOpen(false)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </header>
+
+                      <div
+                        className={`quiz-settings-selectors${quizGameMode === 'draw-borders' ? ' is-single' : ''}`}
+                      >
+                        <label className="quiz-game-mode-field">
+                          <span>{t('MODE DE JEU')}</span>
+                          <select
+                            value={quizGameMode}
+                            onChange={(event) => {
+                              const nextMode = event.target.value as QuizGameMode
+                              setQuizGameMode(nextMode)
+                              if (nextMode === 'draw-borders') {
+                                setQuizTiming((current) => ({ ...current, scope: 'session' }))
                               }
+                            }}
+                          >
+                            <option value="base">{t('Base')}</option>
+                            <option value="estimation">{t('Estimation')}</option>
+                            <option value="draw-borders">{t('Dessine les frontières')}</option>
+                          </select>
+                        </label>
+
+                        {quizGameMode !== 'draw-borders' && (
+                          <label className="quiz-settings-region-field">
+                            <span>{t('ZONE GÉOGRAPHIQUE')}</span>
+                            <select
+                              value={quizGameMode === 'estimation' ? estimationRegion : quizRegion}
+                              onChange={(event) => {
+                                const region = quizRegions.find(
+                                  (item) => item.id === event.target.value
+                                )
+                                if (!region) return
+                                if (quizGameMode === 'estimation') {
+                                  setEstimationRegion(region.id)
+                                  setEstimationAlpha2s([])
+                                } else {
+                                  handleQuizRegionChange(region.id)
+                                }
+                              }}
                             >
-                              <option value="question" disabled={quizGameMode === 'draw-borders'}>
-                                {t('Par question')}
-                              </option>
-                              <option value="session">{t('Partie entière')}</option>
+                              {quizRegions.map((region) => (
+                                <option key={region.id} value={region.id}>
+                                  {t(region.label)}
+                                </option>
+                              ))}
                             </select>
                           </label>
-                          <label>
-                            <span>{t('Durée en secondes')}</span>
-                            <input
-                              type="number"
-                              min={5}
-                              max={7200}
-                              step={5}
-                              value={quizTiming.limitSeconds}
-                              onChange={(event) => {
-                                const limitSeconds = Number(event.target.value)
-                                if (!Number.isInteger(limitSeconds)) return
-                                setQuizTiming((current) => ({
-                                  ...current,
-                                  limitSeconds: Math.max(5, Math.min(7200, limitSeconds))
-                                }))
-                              }}
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </section>
-                  }
+                        )}
+                      </div>
 
-                  {quizGameMode === 'base' ? (
-                    <section
-                      className="quiz-toolbar quiz-base-settings"
-                      aria-label={t('Réglages de la partie')}
-                    >
-                      <div className="quiz-content-picker">
-                        <span className="quiz-content-picker-caption">{t('CONTENU DU QUIZ')}</span>
-                        <span className="quiz-content-picker-value">
-                          {t('Choisir indices et réponses')}
-                        </span>
-                        <div
-                          className="quiz-content-settings"
-                          role="group"
-                          aria-label={t('Choisir les indices et les réponses')}
-                        >
-                          <div className="quiz-content-settings-columns">
-                            <fieldset>
-                              <legend>{t('Indices donnés par le jeu')}</legend>
-                              {quizContentOptions.map((option) => (
-                                <label key={option.id} className="quiz-content-setting">
-                                  <input
-                                    type="checkbox"
-                                    checked={quizClues[option.id]}
-                                    onChange={(event) =>
-                                      selectQuizContent(option.id, 'clue', event.target.checked)
-                                    }
-                                  />
-                                  <span>{t(option.label)}</span>
-                                </label>
+                      {
+                        <section className="quiz-timing-settings" aria-label={t('Chronométrage')}>
+                          <div>
+                            <span className="quiz-content-picker-caption">
+                              {t('CHRONOMÉTRAGE')}
+                            </span>
+                            <div
+                              className="quiz-timing-mode-options"
+                              role="group"
+                              aria-label={t('Mode de temps')}
+                            >
+                              {(['none', 'stopwatch', 'countdown'] as const).map((mode) => (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  className={quizTiming.mode === mode ? 'is-active' : ''}
+                                  aria-pressed={quizTiming.mode === mode}
+                                  onClick={() =>
+                                    setQuizTiming((current) => ({
+                                      ...current,
+                                      mode,
+                                      ...(mode === 'stopwatch' ? { scope: 'session' } : {})
+                                    }))
+                                  }
+                                >
+                                  {t(
+                                    mode === 'none'
+                                      ? 'Sans chrono'
+                                      : mode === 'stopwatch'
+                                        ? 'Chrono'
+                                        : 'Minuteur'
+                                  )}
+                                </button>
                               ))}
-                              {supplementalQuizFactOptions
-                                .filter(({ id }) => id in supplementalQuizClues)
-                                .map((option) => (
-                                  <div key={option.id} className="quiz-content-setting-extra">
-                                    <label className="quiz-content-setting">
+                            </div>
+                          </div>
+                          {quizTiming.mode === 'countdown' && (
+                            <div className="quiz-timing-options">
+                              <label>
+                                <span>{t('Portée')}</span>
+                                <select
+                                  value={quizTiming.scope}
+                                  onChange={(event) =>
+                                    setQuizTiming((current) => ({
+                                      ...current,
+                                      scope: event.target.value as QuizTimingSettings['scope']
+                                    }))
+                                  }
+                                >
+                                  <option
+                                    value="question"
+                                    disabled={quizGameMode === 'draw-borders'}
+                                  >
+                                    {t('Par question')}
+                                  </option>
+                                  <option value="session">{t('Partie entière')}</option>
+                                </select>
+                              </label>
+                              <label>
+                                <span>{t('Durée en secondes')}</span>
+                                <input
+                                  type="number"
+                                  min={5}
+                                  max={7200}
+                                  step={5}
+                                  value={quizTiming.limitSeconds}
+                                  onChange={(event) => {
+                                    const limitSeconds = Number(event.target.value)
+                                    if (!Number.isInteger(limitSeconds)) return
+                                    setQuizTiming((current) => ({
+                                      ...current,
+                                      limitSeconds: Math.max(5, Math.min(7200, limitSeconds))
+                                    }))
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          )}
+                        </section>
+                      }
+
+                      {quizGameMode === 'base' ? (
+                        <section
+                          className="quiz-toolbar quiz-base-settings"
+                          aria-label={t('Réglages de la partie')}
+                        >
+                          <div className="quiz-content-picker">
+                            <span className="quiz-content-picker-caption">
+                              {t('CONTENU DU QUIZ')}
+                            </span>
+                            <span className="quiz-content-picker-value">
+                              {t('Choisir indices et réponses')}
+                            </span>
+                            <div
+                              className="quiz-content-settings"
+                              role="group"
+                              aria-label={t('Choisir les indices et les réponses')}
+                            >
+                              <div className="quiz-content-settings-columns">
+                                <fieldset>
+                                  <legend>{t('Indices donnés par le jeu')}</legend>
+                                  {quizContentOptions.map((option) => (
+                                    <label key={option.id} className="quiz-content-setting">
                                       <input
                                         type="checkbox"
-                                        checked={supplementalQuizClues[option.id] ?? false}
+                                        checked={quizClues[option.id]}
                                         onChange={(event) =>
-                                          selectSupplementalQuizContent(
-                                            option.id,
-                                            'clue',
-                                            event.target.checked
-                                          )
+                                          selectQuizContent(option.id, 'clue', event.target.checked)
                                         }
                                       />
                                       <span>{t(option.label)}</span>
                                     </label>
-                                    <button
-                                      className="quiz-content-setting-remove"
-                                      type="button"
-                                      aria-label={`${t('Retirer cet élément')} : ${t(option.label)}`}
-                                      title={t('Retirer cet élément')}
-                                      onClick={() =>
-                                        removeSupplementalQuizContent('clue', option.id)
-                                      }
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                ))}
-                              <div className="quiz-content-add-control">
-                                <button
-                                  className="quiz-content-add-button"
-                                  type="button"
-                                  aria-label={t('Ajouter un indice')}
-                                  title={t('Ajouter un indice')}
-                                  aria-expanded={supplementalQuizMenuSide === 'clue'}
-                                  aria-controls="quiz-supplemental-clue-menu"
-                                  onClick={() =>
-                                    setSupplementalQuizMenuSide((side) =>
-                                      side === 'clue' ? null : 'clue'
-                                    )
-                                  }
-                                >
-                                  +
-                                </button>
-                                {supplementalQuizMenuSide === 'clue' && (
-                                  <div
-                                    className="quiz-content-add-menu"
-                                    id="quiz-supplemental-clue-menu"
-                                    role="group"
-                                    aria-label={t('Ajouter un indice')}
-                                  >
-                                    <span className="quiz-content-add-menu-title">
-                                      {t('Ajouter un indice')}
-                                    </span>
-                                    {supplementalQuizFactOptions
-                                      .filter(({ id }) => !(id in supplementalQuizClues))
-                                      .map((option) => (
+                                  ))}
+                                  {supplementalQuizFactOptions
+                                    .filter(({ id }) => id in supplementalQuizClues)
+                                    .map((option) => (
+                                      <div key={option.id} className="quiz-content-setting-extra">
+                                        <label className="quiz-content-setting">
+                                          <input
+                                            type="checkbox"
+                                            checked={supplementalQuizClues[option.id] ?? false}
+                                            onChange={(event) =>
+                                              selectSupplementalQuizContent(
+                                                option.id,
+                                                'clue',
+                                                event.target.checked
+                                              )
+                                            }
+                                          />
+                                          <span>{t(option.label)}</span>
+                                        </label>
                                         <button
-                                          key={option.id}
+                                          className="quiz-content-setting-remove"
                                           type="button"
+                                          aria-label={`${t('Retirer cet élément')} : ${t(option.label)}`}
+                                          title={t('Retirer cet élément')}
                                           onClick={() =>
-                                            addSupplementalQuizContent('clue', option.id)
+                                            removeSupplementalQuizContent('clue', option.id)
                                           }
                                         >
-                                          {t(option.label)}
+                                          ×
                                         </button>
-                                      ))}
-                                    {supplementalQuizFactOptions.every(
-                                      ({ id }) => id in supplementalQuizClues
-                                    ) && (
-                                      <span className="quiz-content-add-menu-empty">
-                                        {t('Toutes les données sont déjà ajoutées.')}
-                                      </span>
+                                      </div>
+                                    ))}
+                                  <div className="quiz-content-add-control">
+                                    <button
+                                      className="quiz-content-add-button"
+                                      type="button"
+                                      aria-label={t('Ajouter un indice')}
+                                      title={t('Ajouter un indice')}
+                                      aria-expanded={supplementalQuizMenuSide === 'clue'}
+                                      aria-controls="quiz-supplemental-clue-menu"
+                                      onClick={() =>
+                                        setSupplementalQuizMenuSide((side) =>
+                                          side === 'clue' ? null : 'clue'
+                                        )
+                                      }
+                                    >
+                                      +
+                                    </button>
+                                    {supplementalQuizMenuSide === 'clue' && (
+                                      <div
+                                        className="quiz-content-add-menu"
+                                        id="quiz-supplemental-clue-menu"
+                                        role="group"
+                                        aria-label={t('Ajouter un indice')}
+                                      >
+                                        <span className="quiz-content-add-menu-title">
+                                          {t('Ajouter un indice')}
+                                        </span>
+                                        {supplementalQuizFactOptions
+                                          .filter(({ id }) => !(id in supplementalQuizClues))
+                                          .map((option) => (
+                                            <button
+                                              key={option.id}
+                                              type="button"
+                                              onClick={() =>
+                                                addSupplementalQuizContent('clue', option.id)
+                                              }
+                                            >
+                                              {t(option.label)}
+                                            </button>
+                                          ))}
+                                        {supplementalQuizFactOptions.every(
+                                          ({ id }) => id in supplementalQuizClues
+                                        ) && (
+                                          <span className="quiz-content-add-menu-empty">
+                                            {t('Toutes les données sont déjà ajoutées.')}
+                                          </span>
+                                        )}
+                                      </div>
                                     )}
                                   </div>
-                                )}
-                              </div>
-                            </fieldset>
-                            <fieldset>
-                              <legend>{t('Réponses à donner')}</legend>
-                              {quizContentOptions.map((option) => (
-                                <label key={option.id} className="quiz-content-setting">
-                                  <input
-                                    type="checkbox"
-                                    checked={quizAnswers[option.id]}
-                                    onChange={(event) =>
-                                      selectQuizContent(option.id, 'answer', event.target.checked)
-                                    }
-                                  />
-                                  <span>{t(option.label)}</span>
-                                </label>
-                              ))}
-                              {supplementalQuizFactOptions
-                                .filter(({ id }) => id in supplementalQuizAnswers)
-                                .map((option) => (
-                                  <div key={option.id} className="quiz-content-setting-extra">
-                                    <label className="quiz-content-setting">
+                                </fieldset>
+                                <fieldset>
+                                  <legend>{t('Réponses à donner')}</legend>
+                                  {quizContentOptions.map((option) => (
+                                    <label key={option.id} className="quiz-content-setting">
                                       <input
                                         type="checkbox"
-                                        checked={supplementalQuizAnswers[option.id] ?? false}
+                                        checked={quizAnswers[option.id]}
                                         onChange={(event) =>
-                                          selectSupplementalQuizContent(
+                                          selectQuizContent(
                                             option.id,
                                             'answer',
                                             event.target.checked
@@ -2598,438 +2814,468 @@ function App(): React.JSX.Element {
                                       />
                                       <span>{t(option.label)}</span>
                                     </label>
-                                    <button
-                                      className="quiz-content-setting-remove"
-                                      type="button"
-                                      aria-label={`${t('Retirer cet élément')} : ${t(option.label)}`}
-                                      title={t('Retirer cet élément')}
-                                      onClick={() =>
-                                        removeSupplementalQuizContent('answer', option.id)
-                                      }
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                ))}
-                              <div className="quiz-content-add-control">
-                                <button
-                                  className="quiz-content-add-button"
-                                  type="button"
-                                  aria-label={t('Ajouter une réponse')}
-                                  title={t('Ajouter une réponse')}
-                                  aria-expanded={supplementalQuizMenuSide === 'answer'}
-                                  aria-controls="quiz-supplemental-answer-menu"
-                                  onClick={() =>
-                                    setSupplementalQuizMenuSide((side) =>
-                                      side === 'answer' ? null : 'answer'
-                                    )
-                                  }
-                                >
-                                  +
-                                </button>
-                                {supplementalQuizMenuSide === 'answer' && (
-                                  <div
-                                    className="quiz-content-add-menu"
-                                    id="quiz-supplemental-answer-menu"
-                                    role="group"
-                                    aria-label={t('Ajouter une réponse')}
-                                  >
-                                    <span className="quiz-content-add-menu-title">
-                                      {t('Ajouter une réponse')}
-                                    </span>
-                                    {supplementalQuizFactOptions
-                                      .filter(({ id }) => !(id in supplementalQuizAnswers))
-                                      .map((option) => (
+                                  ))}
+                                  {supplementalQuizFactOptions
+                                    .filter(({ id }) => id in supplementalQuizAnswers)
+                                    .map((option) => (
+                                      <div key={option.id} className="quiz-content-setting-extra">
+                                        <label className="quiz-content-setting">
+                                          <input
+                                            type="checkbox"
+                                            checked={supplementalQuizAnswers[option.id] ?? false}
+                                            onChange={(event) =>
+                                              selectSupplementalQuizContent(
+                                                option.id,
+                                                'answer',
+                                                event.target.checked
+                                              )
+                                            }
+                                          />
+                                          <span>{t(option.label)}</span>
+                                        </label>
                                         <button
-                                          key={option.id}
+                                          className="quiz-content-setting-remove"
                                           type="button"
+                                          aria-label={`${t('Retirer cet élément')} : ${t(option.label)}`}
+                                          title={t('Retirer cet élément')}
                                           onClick={() =>
-                                            addSupplementalQuizContent('answer', option.id)
+                                            removeSupplementalQuizContent('answer', option.id)
                                           }
                                         >
-                                          {t(option.label)}
+                                          ×
                                         </button>
-                                      ))}
-                                    {supplementalQuizFactOptions.every(
-                                      ({ id }) => id in supplementalQuizAnswers
-                                    ) && (
-                                      <span className="quiz-content-add-menu-empty">
-                                        {t('Toutes les données sont déjà ajoutées.')}
-                                      </span>
+                                      </div>
+                                    ))}
+                                  <div className="quiz-content-add-control">
+                                    <button
+                                      className="quiz-content-add-button"
+                                      type="button"
+                                      aria-label={t('Ajouter une réponse')}
+                                      title={t('Ajouter une réponse')}
+                                      aria-expanded={supplementalQuizMenuSide === 'answer'}
+                                      aria-controls="quiz-supplemental-answer-menu"
+                                      onClick={() =>
+                                        setSupplementalQuizMenuSide((side) =>
+                                          side === 'answer' ? null : 'answer'
+                                        )
+                                      }
+                                    >
+                                      +
+                                    </button>
+                                    {supplementalQuizMenuSide === 'answer' && (
+                                      <div
+                                        className="quiz-content-add-menu"
+                                        id="quiz-supplemental-answer-menu"
+                                        role="group"
+                                        aria-label={t('Ajouter une réponse')}
+                                      >
+                                        <span className="quiz-content-add-menu-title">
+                                          {t('Ajouter une réponse')}
+                                        </span>
+                                        {supplementalQuizFactOptions
+                                          .filter(({ id }) => !(id in supplementalQuizAnswers))
+                                          .map((option) => (
+                                            <button
+                                              key={option.id}
+                                              type="button"
+                                              onClick={() =>
+                                                addSupplementalQuizContent('answer', option.id)
+                                              }
+                                            >
+                                              {t(option.label)}
+                                            </button>
+                                          ))}
+                                        {supplementalQuizFactOptions.every(
+                                          ({ id }) => id in supplementalQuizAnswers
+                                        ) && (
+                                          <span className="quiz-content-add-menu-empty">
+                                            {t('Toutes les données sont déjà ajoutées.')}
+                                          </span>
+                                        )}
+                                      </div>
                                     )}
                                   </div>
-                                )}
+                                </fieldset>
                               </div>
-                            </fieldset>
+                            </div>
                           </div>
-                        </div>
-                      </div>
 
-                      <div className="quiz-count-control">
-                        <div className="quiz-count-value">
-                          <span>{t('À deviner')}</span>
-                          <div className="quiz-count-number-row">
-                            <input
-                              aria-label={t('Nombre exact de pays à deviner')}
-                              type="number"
-                              min={1}
-                              max={maxQuizQuestionCount}
-                              value={quizQuestionCount}
-                              inputMode="numeric"
-                              onChange={(event) => {
-                                if (!event.target.value) return
-                                const nextCount = Number(event.target.value)
-                                if (Number.isFinite(nextCount)) {
+                          <div className="quiz-count-control">
+                            <div className="quiz-count-value">
+                              <span>{t('À deviner')}</span>
+                              <div className="quiz-count-number-row">
+                                <input
+                                  aria-label={t('Nombre exact de pays à deviner')}
+                                  type="number"
+                                  min={1}
+                                  max={maxQuizQuestionCount}
+                                  value={quizQuestionCount}
+                                  inputMode="numeric"
+                                  onChange={(event) => {
+                                    if (!event.target.value) return
+                                    const nextCount = Number(event.target.value)
+                                    if (Number.isFinite(nextCount)) {
+                                      setQuizQuestionCount(
+                                        Math.max(
+                                          1,
+                                          Math.min(maxQuizQuestionCount, Math.round(nextCount))
+                                        )
+                                      )
+                                    }
+                                  }}
+                                />
+                                <span
+                                  className="quiz-count-stepper"
+                                  role="group"
+                                  aria-label={t('Ajuster le nombre de pays')}
+                                >
+                                  <button
+                                    className="quiz-count-step-button"
+                                    type="button"
+                                    aria-label={t('Augmenter d’un pays')}
+                                    title={t('Augmenter d’un pays')}
+                                    disabled={quizQuestionCount >= maxQuizQuestionCount}
+                                    onClick={() =>
+                                      setQuizQuestionCount((current) =>
+                                        Math.min(maxQuizQuestionCount, current + 1)
+                                      )
+                                    }
+                                  >
+                                    +
+                                  </button>
+                                  <button
+                                    className="quiz-count-step-button"
+                                    type="button"
+                                    aria-label={t('Diminuer d’un pays')}
+                                    title={t('Diminuer d’un pays')}
+                                    disabled={quizQuestionCount <= 1}
+                                    onClick={() =>
+                                      setQuizQuestionCount((current) => Math.max(1, current - 1))
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                </span>
+                                <span>{t('pays')}</span>
+                                <button
+                                  className="quiz-count-max-button"
+                                  type="button"
+                                  aria-label={t('Choisir le nombre maximum de pays')}
+                                  title={`${t('Jouer avec les')} ${maxQuizQuestionCount} ${t('pays disponibles')}`}
+                                  onClick={() => setQuizQuestionCount(maxQuizQuestionCount)}
+                                >
+                                  Max
+                                </button>
+                              </div>
+                            </div>
+                            <div className="quiz-count-slider is-vertical">
+                              <input
+                                type="range"
+                                aria-label={t('Nombre de pays à deviner')}
+                                min={1}
+                                max={maxQuizQuestionCount}
+                                step={1}
+                                value={Math.min(quizQuestionCount, maxQuizQuestionCount)}
+                                style={
+                                  {
+                                    '--quiz-count-progress': `${quizCountProgress}%`
+                                  } as CSSProperties
+                                }
+                                onChange={(event) =>
                                   setQuizQuestionCount(
-                                    Math.max(
-                                      1,
-                                      Math.min(maxQuizQuestionCount, Math.round(nextCount))
-                                    )
+                                    snapQuestionCountToMark(Number(event.target.value))
                                   )
+                                }
+                                onPointerUp={(event) =>
+                                  setQuizQuestionCount(
+                                    snapQuestionCountToMark(Number(event.currentTarget.value))
+                                  )
+                                }
+                                onKeyUp={(event) => {
+                                  if (event.key.startsWith('Arrow')) {
+                                    setQuizQuestionCount((current) =>
+                                      snapQuestionCountToMark(current)
+                                    )
+                                  }
+                                }}
+                              />
+                              <div className="quiz-count-marks" aria-hidden="true">
+                                {[10, 25, 50, maxQuizQuestionCount]
+                                  .filter(
+                                    (mark, index, allMarks) =>
+                                      mark <= maxQuizQuestionCount &&
+                                      allMarks.indexOf(mark) === index
+                                  )
+                                  .map((mark) => {
+                                    const position = (mark - 1) / (maxQuizQuestionCount - 1)
+                                    return (
+                                      <span
+                                        key={mark}
+                                        className={`quiz-count-mark${Math.abs(quizQuestionCount - mark) <= 1 ? ' active' : ''}`}
+                                        style={{ top: `${4 + (1 - position) * 92}%` }}
+                                      >
+                                        <i />
+                                        <small>
+                                          {mark === maxQuizQuestionCount ? 'Max' : mark}
+                                        </small>
+                                      </span>
+                                    )
+                                  })}
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+                      ) : quizGameMode === 'estimation' ? (
+                        <section className="special-mode-setup estimation-mode-setup">
+                          <div className="special-mode-setup-copy">
+                            <div>
+                              <span>{t('ESTIMATION')}</span>
+                              <h3>{t('Choisis les territoires à estimer')}</h3>
+                              <p>
+                                {t(
+                                  'Choisis un monde ou un continent, ou sélectionne des pays sur la carte. Une sélection de pays remplace le filtre de région.'
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="estimation-selection-summary">
+                            <span>{estimationSelectionLabel}</span>
+                            {estimationAlpha2s.length > 0 && (
+                              <button type="button" onClick={() => setEstimationAlpha2s([])}>
+                                {t('Effacer la sélection')}
+                              </button>
+                            )}
+                          </div>
+                          <div className="quiz-territory-picker-map">
+                            <WorldMap
+                              showBorders
+                              showLabels
+                              showFlagTerritories={false}
+                              showResources={false}
+                              showRivers={false}
+                              showMountains={false}
+                              globeMode={globeMode}
+                              onToggleGlobeMode={toggleGlobeMode}
+                              selectedAlpha2s={estimationAlpha2s}
+                              territorySelectionMode
+                              onCountrySelected={(sourceFeatureId) =>
+                                toggleEstimationCountry(sourceFeatureId)
+                              }
+                            />
+                          </div>
+                        </section>
+                      ) : (
+                        <section className="special-mode-setup draw-mode-setup">
+                          <div className="special-mode-setup-copy">
+                            <div>
+                              <span>{t('DESSIN')}</span>
+                              <h3>{t('Choisis la zone à dessiner')}</h3>
+                              <p>
+                                {t(
+                                  'Sélectionne un pays précis ou un ou plusieurs continents. Sans filtre, le jeu utilise le monde entier.'
+                                )}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDrawContinents([])
+                                setDrawCountryAlpha2(null)
+                                setDrawCountrySearch('')
+                                setDrawCountrySearchOpen(false)
+                              }}
+                            >
+                              {t('Monde entier')}
+                            </button>
+                          </div>
+                          <div className="draw-country-picker">
+                            <label htmlFor="draw-country-search">{t('OU CHOISIS UN PAYS')}</label>
+                            <input
+                              id="draw-country-search"
+                              type="search"
+                              autoComplete="off"
+                              aria-autocomplete="list"
+                              placeholder={t('Commence à taper le nom d’un pays…')}
+                              value={drawCountrySearch}
+                              aria-expanded={drawCountrySearchOpen && !!drawCountrySearch.trim()}
+                              aria-controls="draw-country-search-results"
+                              onFocus={() => setDrawCountrySearchOpen(true)}
+                              onChange={(event) => {
+                                setDrawCountrySearch(event.target.value)
+                                setDrawCountrySearchOpen(true)
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Escape') setDrawCountrySearchOpen(false)
+                                if (event.key === 'Enter' && filteredDrawCountryOptions[0]) {
+                                  event.preventDefault()
+                                  selectDrawCountry(filteredDrawCountryOptions[0].alpha2)
                                 }
                               }}
                             />
-                            <span
-                              className="quiz-count-stepper"
-                              role="group"
-                              aria-label={t('Ajuster le nombre de pays')}
-                            >
-                              <button
-                                className="quiz-count-step-button"
-                                type="button"
-                                aria-label={t('Augmenter d’un pays')}
-                                title={t('Augmenter d’un pays')}
-                                disabled={quizQuestionCount >= maxQuizQuestionCount}
-                                onClick={() =>
-                                  setQuizQuestionCount((current) =>
-                                    Math.min(maxQuizQuestionCount, current + 1)
-                                  )
-                                }
+                            {drawCountrySearchOpen && drawCountrySearch.trim() && (
+                              <ul
+                                id="draw-country-search-results"
+                                className="draw-country-suggestions"
+                                role="listbox"
                               >
-                                +
-                              </button>
-                              <button
-                                className="quiz-count-step-button"
-                                type="button"
-                                aria-label={t('Diminuer d’un pays')}
-                                title={t('Diminuer d’un pays')}
-                                disabled={quizQuestionCount <= 1}
-                                onClick={() =>
-                                  setQuizQuestionCount((current) => Math.max(1, current - 1))
-                                }
-                              >
-                                −
-                              </button>
-                            </span>
-                            <span>{t('pays')}</span>
-                            <button
-                              className="quiz-count-max-button"
-                              type="button"
-                              aria-label={t('Choisir le nombre maximum de pays')}
-                              title={`${t('Jouer avec les')} ${maxQuizQuestionCount} ${t('pays disponibles')}`}
-                              onClick={() => setQuizQuestionCount(maxQuizQuestionCount)}
-                            >
-                              Max
-                            </button>
-                          </div>
-                        </div>
-                        <div className="quiz-count-slider is-vertical">
-                          <input
-                            type="range"
-                            aria-label={t('Nombre de pays à deviner')}
-                            min={1}
-                            max={maxQuizQuestionCount}
-                            step={1}
-                            value={Math.min(quizQuestionCount, maxQuizQuestionCount)}
-                            style={
-                              { '--quiz-count-progress': `${quizCountProgress}%` } as CSSProperties
-                            }
-                            onChange={(event) =>
-                              setQuizQuestionCount(
-                                snapQuestionCountToMark(Number(event.target.value))
-                              )
-                            }
-                            onPointerUp={(event) =>
-                              setQuizQuestionCount(
-                                snapQuestionCountToMark(Number(event.currentTarget.value))
-                              )
-                            }
-                            onKeyUp={(event) => {
-                              if (event.key.startsWith('Arrow')) {
-                                setQuizQuestionCount((current) => snapQuestionCountToMark(current))
-                              }
-                            }}
-                          />
-                          <div className="quiz-count-marks" aria-hidden="true">
-                            {[10, 25, 50, maxQuizQuestionCount]
-                              .filter(
-                                (mark, index, allMarks) =>
-                                  mark <= maxQuizQuestionCount && allMarks.indexOf(mark) === index
-                              )
-                              .map((mark) => {
-                                const position = (mark - 1) / (maxQuizQuestionCount - 1)
-                                return (
-                                  <span
-                                    key={mark}
-                                    className={`quiz-count-mark${Math.abs(quizQuestionCount - mark) <= 1 ? ' active' : ''}`}
-                                    style={{ top: `${4 + (1 - position) * 92}%` }}
-                                  >
-                                    <i />
-                                    <small>{mark === maxQuizQuestionCount ? 'Max' : mark}</small>
-                                  </span>
-                                )
-                              })}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  ) : quizGameMode === 'estimation' ? (
-                    <section className="special-mode-setup estimation-mode-setup">
-                      <div className="special-mode-setup-copy">
-                        <div>
-                          <span>{t('ESTIMATION')}</span>
-                          <h3>{t('Choisis les territoires à estimer')}</h3>
-                          <p>
-                            {t(
-                              'Choisis un monde ou un continent, ou sélectionne des pays sur la carte. Une sélection de pays remplace le filtre de région.'
+                                {filteredDrawCountryOptions.length ? (
+                                  filteredDrawCountryOptions.map((country) => (
+                                    <li key={country.alpha2}>
+                                      <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected={drawCountryAlpha2 === country.alpha2}
+                                        onClick={() => selectDrawCountry(country.alpha2)}
+                                      >
+                                        {country.name}
+                                      </button>
+                                    </li>
+                                  ))
+                                ) : (
+                                  <li className="draw-country-no-results">
+                                    {t('Aucun pays trouvé.')}
+                                  </li>
+                                )}
+                              </ul>
                             )}
+                            {drawCountryAlpha2 && (
+                              <div className="draw-country-selection">
+                                <span>
+                                  {drawCountryOptions.find(
+                                    (country) => country.alpha2 === drawCountryAlpha2
+                                  )?.name ?? drawCountryAlpha2}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={t('Retirer')}
+                                  onClick={() => setDrawCountryAlpha2(null)}
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <div className="draw-continent-options">
+                            {quizRegions
+                              .filter((region) => region.id !== 'world')
+                              .map((region) => (
+                                <label key={region.id}>
+                                  <input
+                                    type="checkbox"
+                                    checked={drawContinents.includes(region.id as ContinentId)}
+                                    onChange={() => toggleDrawContinent(region.id as ContinentId)}
+                                  />
+                                  <span>{t(region.label)}</span>
+                                </label>
+                              ))}
+                          </div>
+                          <p className="draw-continent-summary">
+                            {drawCountryAlpha2
+                              ? `${t('Pays sélectionné')} · ${drawCountryOptions.find((country) => country.alpha2 === drawCountryAlpha2)?.name ?? drawCountryAlpha2}`
+                              : drawContinents.length
+                                ? `${drawContinents.length} ${t(drawContinents.length === 1 ? 'continent sélectionné' : 'continents sélectionnés')}`
+                                : t('Monde entier')}
                           </p>
-                        </div>
-                      </div>
-                      <div className="estimation-selection-summary">
-                        <span>{estimationSelectionLabel}</span>
-                        {estimationAlpha2s.length > 0 && (
-                          <button type="button" onClick={() => setEstimationAlpha2s([])}>
-                            {t('Effacer la sélection')}
+                        </section>
+                      )}
+
+                      <section className="quiz-preset-toolbar" aria-label={t('Presets de partie')}>
+                        <label className="quiz-preset-select">
+                          <span>{t('MES PRESETS')}</span>
+                          <select
+                            value={selectedQuizPresetId}
+                            onChange={(event) => applyQuizPreset(event.target.value)}
+                          >
+                            <option value="">{t('Charger un preset…')}</option>
+                            {savedQuizPresets.map((preset) => (
+                              <option key={preset.id} value={preset.id}>
+                                {preset.name}
+                                {preset.id === defaultQuizPresetId
+                                  ? ` · ${t('Preset par défaut')}`
+                                  : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className="quiz-preset-default-button"
+                          disabled={!selectedQuizPresetId}
+                          onClick={toggleSelectedPresetDefault}
+                        >
+                          {t(
+                            selectedQuizPresetId === defaultQuizPresetId
+                              ? 'Ne plus utiliser par défaut'
+                              : 'Définir par défaut'
+                          )}
+                        </button>
+                        {selectedQuizPresetId && (
+                          <button
+                            type="button"
+                            className="quiz-preset-delete"
+                            onClick={deleteSelectedQuizPreset}
+                            aria-label={t('Supprimer le preset sélectionné')}
+                            title={t('Supprimer ce preset')}
+                          >
+                            {t('Supprimer')}
                           </button>
                         )}
-                      </div>
-                      <div className="quiz-territory-picker-map">
-                        <WorldMap
-                          showBorders
-                          showLabels
-                          showFlagTerritories={false}
-                          showResources={false}
-                          showRivers={false}
-                          showMountains={false}
-                          globeMode={globeMode}
-                          onToggleGlobeMode={toggleGlobeMode}
-                          selectedAlpha2s={estimationAlpha2s}
-                          territorySelectionMode
-                          onCountrySelected={(sourceFeatureId) =>
-                            toggleEstimationCountry(sourceFeatureId)
-                          }
-                        />
-                      </div>
-                    </section>
-                  ) : (
-                    <section className="special-mode-setup draw-mode-setup">
-                      <div className="special-mode-setup-copy">
-                        <div>
-                          <span>{t('DESSIN')}</span>
-                          <h3>{t('Choisis la zone à dessiner')}</h3>
-                          <p>
-                            {t(
-                              'Sélectionne un pays précis ou un ou plusieurs continents. Sans filtre, le jeu utilise le monde entier.'
-                            )}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDrawContinents([])
-                            setDrawCountryAlpha2(null)
-                            setDrawCountrySearch('')
-                            setDrawCountrySearchOpen(false)
-                          }}
-                        >
-                          {t('Monde entier')}
-                        </button>
-                      </div>
-                      <div className="draw-country-picker">
-                        <label htmlFor="draw-country-search">{t('OU CHOISIS UN PAYS')}</label>
-                        <input
-                          id="draw-country-search"
-                          type="search"
-                          autoComplete="off"
-                          aria-autocomplete="list"
-                          placeholder={t('Commence à taper le nom d’un pays…')}
-                          value={drawCountrySearch}
-                          aria-expanded={drawCountrySearchOpen && !!drawCountrySearch.trim()}
-                          aria-controls="draw-country-search-results"
-                          onFocus={() => setDrawCountrySearchOpen(true)}
-                          onChange={(event) => {
-                            setDrawCountrySearch(event.target.value)
-                            setDrawCountrySearchOpen(true)
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') setDrawCountrySearchOpen(false)
-                            if (event.key === 'Enter' && filteredDrawCountryOptions[0]) {
+                        {isSavingPreset ? (
+                          <form
+                            className="quiz-preset-save-form"
+                            onSubmit={(event) => {
                               event.preventDefault()
-                              selectDrawCountry(filteredDrawCountryOptions[0].alpha2)
-                            }
-                          }}
-                        />
-                        {drawCountrySearchOpen && drawCountrySearch.trim() && (
-                          <ul
-                            id="draw-country-search-results"
-                            className="draw-country-suggestions"
-                            role="listbox"
+                              saveCurrentQuizPreset()
+                            }}
                           >
-                            {filteredDrawCountryOptions.length ? (
-                              filteredDrawCountryOptions.map((country) => (
-                                <li key={country.alpha2}>
-                                  <button
-                                    type="button"
-                                    role="option"
-                                    aria-selected={drawCountryAlpha2 === country.alpha2}
-                                    onClick={() => selectDrawCountry(country.alpha2)}
-                                  >
-                                    {country.name}
-                                  </button>
-                                </li>
-                              ))
-                            ) : (
-                              <li className="draw-country-no-results">{t('Aucun pays trouvé.')}</li>
-                            )}
-                          </ul>
-                        )}
-                        {drawCountryAlpha2 && (
-                          <div className="draw-country-selection">
-                            <span>
-                              {drawCountryOptions.find(
-                                (country) => country.alpha2 === drawCountryAlpha2
-                              )?.name ?? drawCountryAlpha2}
-                            </span>
+                            <input
+                              autoFocus
+                              required
+                              maxLength={48}
+                              value={presetName}
+                              onChange={(event) => setPresetName(event.target.value)}
+                              placeholder={t('Nom du preset')}
+                              aria-label={t('Nom du preset')}
+                            />
+                            <button type="submit">{t('Enregistrer')}</button>
                             <button
                               type="button"
-                              aria-label={t('Retirer')}
-                              onClick={() => setDrawCountryAlpha2(null)}
+                              className="secondary"
+                              onClick={() => {
+                                setIsSavingPreset(false)
+                                setPresetName('')
+                                setPresetFeedback('')
+                              }}
                             >
-                              ×
+                              {t('Annuler')}
                             </button>
-                          </div>
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            className="quiz-preset-save-button"
+                            disabled={!canStartQuiz}
+                            onClick={() => {
+                              const selectedPreset = savedQuizPresets.find(
+                                (preset) => preset.id === selectedQuizPresetId
+                              )
+                              setPresetName(selectedPreset?.name ?? '')
+                              setPresetFeedback('')
+                              setIsSavingPreset(true)
+                            }}
+                          >
+                            {t('Enregistrer comme preset')}
+                          </button>
                         )}
-                      </div>
-                      <div className="draw-continent-options">
-                        {quizRegions
-                          .filter((region) => region.id !== 'world')
-                          .map((region) => (
-                            <label key={region.id}>
-                              <input
-                                type="checkbox"
-                                checked={drawContinents.includes(region.id as ContinentId)}
-                                onChange={() => toggleDrawContinent(region.id as ContinentId)}
-                              />
-                              <span>{t(region.label)}</span>
-                            </label>
-                          ))}
-                      </div>
-                      <p className="draw-continent-summary">
-                        {drawCountryAlpha2
-                          ? `${t('Pays sélectionné')} · ${drawCountryOptions.find((country) => country.alpha2 === drawCountryAlpha2)?.name ?? drawCountryAlpha2}`
-                          : drawContinents.length
-                            ? `${drawContinents.length} ${t(drawContinents.length === 1 ? 'continent sélectionné' : 'continents sélectionnés')}`
-                            : t('Monde entier')}
-                      </p>
-                    </section>
+                        {presetFeedback && (
+                          <span className="quiz-preset-feedback" role="status">
+                            {presetFeedback}
+                          </span>
+                        )}
+                      </section>
+                    </div>
                   )}
-
-                  <section className="quiz-preset-toolbar" aria-label={t('Presets de partie')}>
-                    <label className="quiz-preset-select">
-                      <span>{t('MES PRESETS')}</span>
-                      <select
-                        value={selectedQuizPresetId}
-                        onChange={(event) => applyQuizPreset(event.target.value)}
-                      >
-                        <option value="">{t('Charger un preset…')}</option>
-                        {savedQuizPresets.map((preset) => (
-                          <option key={preset.id} value={preset.id}>
-                            {preset.name}
-                            {preset.id === defaultQuizPresetId
-                              ? ` · ${t('Preset par défaut')}`
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      className="quiz-preset-default-button"
-                      disabled={!selectedQuizPresetId}
-                      onClick={toggleSelectedPresetDefault}
-                    >
-                      {t(
-                        selectedQuizPresetId === defaultQuizPresetId
-                          ? 'Ne plus utiliser par défaut'
-                          : 'Définir par défaut'
-                      )}
-                    </button>
-                    {selectedQuizPresetId && (
-                      <button
-                        type="button"
-                        className="quiz-preset-delete"
-                        onClick={deleteSelectedQuizPreset}
-                        aria-label={t('Supprimer le preset sélectionné')}
-                        title={t('Supprimer ce preset')}
-                      >
-                        {t('Supprimer')}
-                      </button>
-                    )}
-                    {isSavingPreset ? (
-                      <form
-                        className="quiz-preset-save-form"
-                        onSubmit={(event) => {
-                          event.preventDefault()
-                          saveCurrentQuizPreset()
-                        }}
-                      >
-                        <input
-                          autoFocus
-                          required
-                          maxLength={48}
-                          value={presetName}
-                          onChange={(event) => setPresetName(event.target.value)}
-                          placeholder={t('Nom du preset')}
-                          aria-label={t('Nom du preset')}
-                        />
-                        <button type="submit">{t('Enregistrer')}</button>
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => {
-                            setIsSavingPreset(false)
-                            setPresetName('')
-                            setPresetFeedback('')
-                          }}
-                        >
-                          {t('Annuler')}
-                        </button>
-                      </form>
-                    ) : (
-                      <button
-                        type="button"
-                        className="quiz-preset-save-button"
-                        disabled={!canStartQuiz}
-                        onClick={() => {
-                          const selectedPreset = savedQuizPresets.find(
-                            (preset) => preset.id === selectedQuizPresetId
-                          )
-                          setPresetName(selectedPreset?.name ?? '')
-                          setPresetFeedback('')
-                          setIsSavingPreset(true)
-                        }}
-                      >
-                        {t('Enregistrer comme preset')}
-                      </button>
-                    )}
-                    {presetFeedback && (
-                      <span className="quiz-preset-feedback" role="status">
-                        {presetFeedback}
-                      </span>
-                    )}
-                  </section>
-                </div>
+                </>
               )}
             </section>
           )}
@@ -3050,13 +3296,21 @@ function App(): React.JSX.Element {
               onOpenAnswers={() => setFullscreenAnswersOpen(true)}
               onRevealAnswer={revealQuizAnswer}
               onNext={nextQuizQuestion}
-              onRestart={startNewQuiz}
+              onRestart={activeSimpleQuiz ? replaySimpleQuiz : startNewQuiz}
               onSelectReviewCountry={selectQuizReviewCountry}
             />
           )}
         </div>
 
-        <div className={`workspace${isQuizSetupOpen ? ' is-quiz-configuring' : ''}`}>
+        <div
+          className={[
+            'workspace',
+            isQuizSetupOpen ? 'is-quiz-configuring' : '',
+            quizExperience === 'simple' && !isQuizRunning ? 'is-simple-setup' : ''
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           <section className="map-section">
             <div className={`map-toolbar${isQuizRunning ? ' quiz-map-toolbar-running' : ''}`}>
               {isQuizRunning ? (
@@ -3090,6 +3344,9 @@ function App(): React.JSX.Element {
                   isQuizRunning || isQuizFullscreen ? null : perspectiveComparisonPortal
                 }
                 showSelectionFeedback={isQuizRunning && activeQuizAnswers.countryOnMap}
+                quizEliminatedFeatureIds={
+                  activeSimpleQuiz?.playStyle === 'eliminate' ? simpleEliminatedFeatureIds : []
+                }
                 mapProximityAttempts={quiz.session.answerAttempts.countryOnMap ?? 0}
                 showWrongAnswerFeedback={
                   isQuizRunning &&
@@ -3200,11 +3457,17 @@ function App(): React.JSX.Element {
               selectedMapAnswerAlpha2s={selectedMapAnswerAlpha2s}
               selectedMapCountry={selectedMapCountry}
               mapProximity={mapProximity}
+              simpleChoices={
+                activeSimpleQuiz?.playStyle === 'choices' ? simpleAnswerChoices : undefined
+              }
+              simpleChoicesVisible={simpleChoicesVisible}
+              onRevealSimpleChoices={() => setSimpleChoicesVisible(true)}
+              onSelectSimpleChoice={selectSimpleQuizChoice}
               onAnswer={submitCountryQuizAnswers}
               onMultiAnswer={submitMultiCountryQuizAnswer}
               onRevealAnswer={revealQuizAnswer}
               onNext={nextQuizQuestion}
-              onRestart={startNewQuiz}
+              onRestart={activeSimpleQuiz ? replaySimpleQuiz : startNewQuiz}
               onSelectReviewCountry={selectQuizReviewCountry}
             />
           )}
@@ -3230,6 +3493,12 @@ function App(): React.JSX.Element {
               selectedMapAnswerAlpha2s={selectedMapAnswerAlpha2s}
               selectedMapCountry={selectedMapCountry}
               mapProximity={mapProximity}
+              simpleChoices={
+                activeSimpleQuiz?.playStyle === 'choices' ? simpleAnswerChoices : undefined
+              }
+              simpleChoicesVisible={simpleChoicesVisible}
+              onRevealSimpleChoices={() => setSimpleChoicesVisible(true)}
+              onSelectSimpleChoice={selectSimpleQuizChoice}
               showPanelActions={false}
               onAnswer={submitCountryQuizAnswers}
               onMultiAnswer={submitMultiCountryQuizAnswer}

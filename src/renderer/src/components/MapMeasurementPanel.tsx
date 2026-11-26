@@ -182,7 +182,8 @@ export function MapMeasurementPanel({
             <div>
               <span>{translate('Aire de la sélection')}</span>
               <strong>
-                {formatNumber(selectedAreaSquareMeters / areaUnitInfo.squareMeters)} {areaUnitInfo.label}
+                {formatNumber(selectedAreaSquareMeters / areaUnitInfo.squareMeters)}{' '}
+                {areaUnitInfo.label}
               </strong>
             </div>
           )}

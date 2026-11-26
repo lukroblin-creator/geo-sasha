@@ -33,6 +33,15 @@ import {
   type MapMagnifierPoint
 } from '../src/renderer/src/components/mapMagnifierUtils.ts'
 import { createPolarBlendPixels } from '../src/renderer/src/components/polarTextureBlend.ts'
+import {
+  getPerspectiveMercatorScale,
+  getPerspectiveSelectionGroup,
+  mergePerspectiveSelections,
+  perspectiveGeometriesTouch,
+  selectPerspectiveRectangle,
+  togglePerspectiveSelection,
+  type PerspectiveSelectionFeature
+} from '../src/renderer/src/data/geography/perspectiveSelection.ts'
 
 const screenMap = {
   getZoom: () => 0,
@@ -57,6 +66,103 @@ function squareFeature(
     layer: { id: 'countries-fill-10m' }
   }
 }
+
+function squareGeometry(bounds: [number, number, number, number]): Geometry {
+  const [west, south, east, north] = bounds
+  return {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south]
+      ]
+    ]
+  }
+}
+
+function perspectiveFeature(
+  id: string,
+  bounds: [number, number, number, number]
+): PerspectiveSelectionFeature {
+  return { id, geometry: squareGeometry(bounds) }
+}
+
+test('la sélection de perspective ajoute et retire un territoire sans toucher aux autres', (): void => {
+  const first = perspectiveFeature('first', [0, 0, 1, 1])
+  const second = perspectiveFeature('second', [1, 0, 2, 1])
+  const selected = togglePerspectiveSelection([first], second)
+
+  assert.deepEqual(
+    selected.map(({ id }) => id),
+    ['first', 'second']
+  )
+  assert.deepEqual(
+    togglePerspectiveSelection(selected, first).map(({ id }) => id),
+    ['second']
+  )
+})
+
+test('l’entrée en perspective conserve la sélection cartographique et évite les doublons', (): void => {
+  const argentina = perspectiveFeature('country:ar', [0, 0, 1, 1])
+  const greenland = perspectiveFeature('territory:gl', [5, 0, 6, 1])
+
+  assert.deepEqual(
+    mergePerspectiveSelections([greenland, argentina], [argentina]).map(({ id }) => id),
+    ['territory:gl', 'country:ar']
+  )
+})
+
+test('la sélection rectangulaire remplace ou étend la sélection sans doublons', (): void => {
+  const existing = perspectiveFeature('existing', [0, 0, 1, 1])
+  const enclosed = perspectiveFeature('enclosed', [2, 0, 3, 1])
+  const duplicate = perspectiveFeature('enclosed', [2, 0, 3, 1])
+
+  assert.deepEqual(
+    selectPerspectiveRectangle([existing], [enclosed, duplicate], false).map(({ id }) => id),
+    ['enclosed']
+  )
+  assert.deepEqual(
+    selectPerspectiveRectangle([existing], [enclosed, duplicate], true).map(({ id }) => id),
+    ['existing', 'enclosed']
+  )
+})
+
+test('les territoires contigus sont groupés, mais les territoires séparés restent indépendants', (): void => {
+  const first = perspectiveFeature('first', [0, 0, 1, 1])
+  const touching = perspectiveFeature('touching', [1, 0, 2, 1])
+  const bridge = perspectiveFeature('bridge', [2, 0, 3, 1])
+  const distant = perspectiveFeature('distant', [5, 0, 6, 1])
+  const selected = [first, touching, bridge, distant]
+
+  assert.equal(perspectiveGeometriesTouch(first.geometry, touching.geometry), true)
+  assert.equal(perspectiveGeometriesTouch(first.geometry, distant.geometry), false)
+  assert.deepEqual(
+    getPerspectiveSelectionGroup(selected, 'first').map(({ id }) => id),
+    ['first', 'touching', 'bridge']
+  )
+  assert.deepEqual(
+    getPerspectiveSelectionGroup(selected, 'distant').map(({ id }) => id),
+    ['distant']
+  )
+})
+
+test('la contiguïté de perspective reconnaît les frontières qui se rejoignent à l’antiméridien', (): void => {
+  const west = squareGeometry([179, 0, 180, 1])
+  const east = squareGeometry([-180, 0, -179, 1])
+  assert.equal(perspectiveGeometriesTouch(west, east), true)
+})
+
+test('la correction Mercator déforme pareillement les latitudes nord et sud', (): void => {
+  const argentinaToGreenland = getPerspectiveMercatorScale(-35, 72)
+  const northernMirror = getPerspectiveMercatorScale(35, -72)
+
+  assert.ok(argentinaToGreenland > 1)
+  assert.equal(argentinaToGreenland, northernMirror)
+  assert.equal(getPerspectiveMercatorScale(-72, -35), getPerspectiveMercatorScale(72, 35))
+})
 
 function featureCollection(
   features: Array<{ properties?: Record<string, unknown> | null; geometry: Geometry }>
@@ -93,7 +199,10 @@ test('le pavé tactile redimensionne le rectangle sans changer ses proportions',
 
   assert.ok(enlarged.width > MAP_MAGNIFIER_BASE_SIZE.width)
   assert.ok(reduced.width < MAP_MAGNIFIER_BASE_SIZE.width)
-  assert.equal(enlarged.width / enlarged.height, MAP_MAGNIFIER_BASE_SIZE.width / MAP_MAGNIFIER_BASE_SIZE.height)
+  assert.equal(
+    enlarged.width / enlarged.height,
+    MAP_MAGNIFIER_BASE_SIZE.width / MAP_MAGNIFIER_BASE_SIZE.height
+  )
   assert.equal(scaleMapMagnifierSize(MAP_MAGNIFIER_BASE_SIZE, 10_000).width, 220)
   assert.equal(scaleMapMagnifierSize(MAP_MAGNIFIER_BASE_SIZE, -10_000).width, 560)
 })

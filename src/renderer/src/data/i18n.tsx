@@ -126,6 +126,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
       'Two fingers: orbit · ⌘ scroll: zoom · ⌥ yaw · Ctrl pitch · ⇧ roll · ⌘⌥ / ⌘Ctrl / ⌘⇧: free camera · D/C: pan/game cursor',
     'Perspective corrigée': 'Corrected perspective',
     'Territoire déplacé': 'Dragged territory',
+    'Territoires déplacés': 'Dragged territories',
+    'Superficie totale du groupe': 'Combined group area',
     'Sous le fantôme': 'Under the ghost',
     'Aucun territoire': 'No territory',
     'Explorez le monde et apprenez à le reconnaître': 'Explore the world and learn to recognize it',
@@ -1017,7 +1019,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Mesure cartographique': 'Map measurement',
     'Activer ou désactiver la règle de mesure': 'Toggle the measurement ruler',
     'Sélectionner des points avec Option + clic': 'Select points with Option-click',
-    'Étendre la sélection avec Ctrl + Option + clic': 'Extend the selection with Ctrl + Option-click',
+    'Étendre la sélection avec Ctrl + Option + clic':
+      'Extend the selection with Ctrl + Option-click',
     'Tracer un rectangle de sélection avec Commande': 'Draw a selection rectangle with Command',
     'Supprimer les points sélectionnés': 'Delete selected points',
     'Mesurer des distances et des surfaces': 'Measure distances and areas',
@@ -1028,8 +1031,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Sélectionner ou désélectionner un point par clic': 'Select or deselect a point by clicking',
     'Étendre la sélection jusqu’au point cliqué': 'Extend the selection to the clicked point',
     'Sélectionner les points dans un rectangle': 'Select points inside a rectangle',
-    'Active la règle puis clique sur la carte pour placer les points. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire. Maintiens Option et clique sur des points pour sélectionner des segments ; reclique avec Option pour les retirer de la sélection.':
-      'Turn on the ruler and click the map to place points. Once three points are placed, move near the first point to close the polygon and show its area. Hold Option and click points to select segments; Option-click again to deselect them.',
+    'Active la règle puis clique sur la carte pour placer les points. Un clic sur un point existant le sélectionne seul. Maintiens Option et clique sur d’autres points pour les ajouter ou les retirer de la sélection. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire.':
+      'Turn on the ruler and click the map to place points. Clicking an existing point selects only that point. Hold Option and click other points to add or remove them from the selection. Once three points are placed, move near the first point to close the polygon and show its area.',
     Curseur: 'Cursor',
     'Survole la carte': 'Move over the map',
     Points: 'Points',
@@ -1055,8 +1058,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Pour un petit pays insulaire, essaie de cliquer dans la mer juste à côté de ses terres. La zone de sélection est élargie autour des îles. Pour un archipel, vise l’île la plus proche. Les grandes terres voisines restent prioritaires à l’intérieur de leurs frontières.':
       'For a small island country, try clicking in the sea just beside its land. The selection area extends around islands. In an archipelago, aim near the island you want. Neighboring large land areas keep priority inside their borders.',
     'Navigation au clavier': 'Keyboard navigation',
-    'Avec la règle active, maintiens Option et clique sur un point existant pour le sélectionner ou le désélectionner. Seuls les segments reliant deux points sélectionnés sont mesurés ; le parcours des petits territoires reprend quand la règle est désactivée.':
-      'With the ruler active, hold Option and click an existing point to select or deselect it. Only segments connecting two selected points are measured; nearby-territory cycling resumes when the ruler is turned off.',
+    'Avec la règle active, clique sur un point existant pour le sélectionner seul. Option-clic ajoute ou retire des points de la sélection. Seuls les segments reliant deux points sélectionnés sont mesurés ; le parcours des petits territoires reprend quand la règle est désactivée.':
+      'With the ruler active, click an existing point to select only that point. Option-click adds or removes points from the selection. Only segments connecting two selected points are measured; nearby-territory cycling resumes when the ruler is turned off.',
     'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.':
       'Each press of Option cycles through territories under 40,000 km² within a zone equivalent to half the area of Europe; use the arrow keys to move the highlight; Enter selects the highlighted territory.',
     Recherche: 'Search',
@@ -1361,6 +1364,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
       'Dos dedos: órbita · ⌘ desplazamiento: zoom · ⌥ yaw · Ctrl pitch · ⇧ roll · ⌘⌥ / ⌘Ctrl / ⌘⇧: cámara libre · D/C: mover/cursor del juego',
     'Perspective corrigée': 'Perspectiva corregida',
     'Territoire déplacé': 'Territorio desplazado',
+    'Territoires déplacés': 'Territorios desplazados',
+    'Superficie totale du groupe': 'Superficie total del grupo',
     'Sous le fantôme': 'Bajo la silueta',
     'Aucun territoire': 'Ningún territorio',
     'Explorez le monde et apprenez à le reconnaître': 'Explora el mundo y aprende a reconocerlo',
@@ -1603,7 +1608,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Zoom avant': 'Acercar',
     'Zoom arrière': 'Alejar',
     'Activer la loupe en la maintenant': 'Mantén pulsado para activar la lupa',
-    'Parcourir les petits territoires proches': 'Pulsa Opción para recorrer territorios pequeños cercanos',
+    'Parcourir les petits territoires proches':
+      'Pulsa Opción para recorrer territorios pequeños cercanos',
     'Basculer plan et globe': 'Alternar mapa plano y globo',
     'Basculer la caméra orbitale': 'Alternar cámara orbital',
     'Afficher les commandes caméra': 'Mostrar controles de cámara',
@@ -2275,8 +2281,10 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Mesure cartographique': 'Medición del mapa',
     'Activer ou désactiver la règle de mesure': 'Activar o desactivar la regla de medición',
     'Sélectionner des points avec Option + clic': 'Seleccionar puntos con Opción + clic',
-    'Étendre la sélection avec Ctrl + Option + clic': 'Ampliar la selección con Ctrl + Opción + clic',
-    'Tracer un rectangle de sélection avec Commande': 'Dibujar un rectángulo de selección con Comando',
+    'Étendre la sélection avec Ctrl + Option + clic':
+      'Ampliar la selección con Ctrl + Opción + clic',
+    'Tracer un rectangle de sélection avec Commande':
+      'Dibujar un rectángulo de selección con Comando',
     'Supprimer les points sélectionnés': 'Eliminar los puntos seleccionados',
     'Mesurer des distances et des surfaces': 'Medir distancias y superficies',
     'Désactiver la mesure': 'Desactivar medición',
@@ -2286,8 +2294,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Sélectionner ou désélectionner un point par clic': 'Seleccionar o quitar un punto con un clic',
     'Étendre la sélection jusqu’au point cliqué': 'Ampliar la selección hasta el punto pulsado',
     'Sélectionner les points dans un rectangle': 'Seleccionar puntos dentro de un rectángulo',
-    'Active la règle puis clique sur la carte pour placer les points. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire. Maintiens Option et clique sur des points pour sélectionner des segments ; reclique avec Option pour les retirer de la sélection.':
-      'Activa la regla y haz clic en el mapa para colocar puntos. En cuanto haya tres puntos, acércate al primero para cerrar el polígono y ver su área. Mantén Opción y haz clic en puntos para seleccionar segmentos; vuelve a hacer clic con Opción para quitarlos.',
+    'Active la règle puis clique sur la carte pour placer les points. Un clic sur un point existant le sélectionne seul. Maintiens Option et clique sur d’autres points pour les ajouter ou les retirer de la sélection. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire.':
+      'Activa la regla y haz clic en el mapa para colocar puntos. Al hacer clic en un punto existente, solo se selecciona ese punto. Mantén Opción y haz clic en otros puntos para añadirlos o quitarlos de la selección. Cuando haya tres puntos, acércate al primero para cerrar el polígono y ver su área.',
     Curseur: 'Cursor',
     'Survole la carte': 'Pasa el cursor por el mapa',
     Points: 'Puntos',
@@ -2313,8 +2321,8 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Pour un petit pays insulaire, essaie de cliquer dans la mer juste à côté de ses terres. La zone de sélection est élargie autour des îles. Pour un archipel, vise l’île la plus proche. Les grandes terres voisines restent prioritaires à l’intérieur de leurs frontières.':
       'En un país insular pequeño, prueba a hacer clic en el mar junto a la tierra. La zona de selección se amplía alrededor de las islas. En un archipiélago, apunta cerca de la isla que quieras. Las grandes tierras vecinas tienen prioridad dentro de sus fronteras.',
     'Navigation au clavier': 'Navegación con teclado',
-    'Avec la règle active, maintiens Option et clique sur un point existant pour le sélectionner ou le désélectionner. Seuls les segments reliant deux points sélectionnés sont mesurés ; le parcours des petits territoires reprend quand la règle est désactivée.':
-      'Con la regla activa, mantén Opción y haz clic en un punto existente para seleccionarlo o quitarlo. Solo se miden los segmentos que unen dos puntos seleccionados; el recorrido de territorios cercanos se reanuda al desactivar la regla.',
+    'Avec la règle active, clique sur un point existant pour le sélectionner seul. Option-clic ajoute ou retire des points de la sélection. Seuls les segments reliant deux points sélectionnés sont mesurés ; le parcours des petits territoires reprend quand la règle est désactivée.':
+      'Con la regla activa, haz clic en un punto existente para seleccionar solo ese punto. Opción-clic añade o quita puntos de la selección. Solo se miden los segmentos que unen dos puntos seleccionados; el recorrido de territorios cercanos se reanuda al desactivar la regla.',
     'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.':
       'Cada pulsación de Opción recorre territorios de menos de 40 000 km² dentro de una zona equivalente a la mitad de la superficie de Europa; usa las flechas para mover el resaltado; Intro selecciona el territorio resaltado.',
     Recherche: 'Búsqueda',

@@ -6,6 +6,7 @@ import { useSkin } from '../data/skin'
 import { SettingsMenu } from './SettingsMenu'
 
 export type AppPrimaryMode = 'quiz' | 'exploration' | 'country-select' | 'comparator'
+export type QuizExperience = 'simple' | 'curious'
 
 type AppModeSwitcherProps = {
   active: AppPrimaryMode | null
@@ -15,6 +16,8 @@ type AppModeSwitcherProps = {
   onToggleFullscreen?: () => void
   pageActions?: ReactNode
   collapsible?: boolean
+  quizExperience?: QuizExperience
+  onQuizExperienceChange?: (experience: QuizExperience) => void
 }
 
 const modes: {
@@ -58,7 +61,9 @@ export function AppModeSwitcher({
   onOpenStatistics,
   onToggleFullscreen,
   pageActions,
-  collapsible = false
+  collapsible = false,
+  quizExperience,
+  onQuizExperienceChange
 }: AppModeSwitcherProps): React.JSX.Element {
   const { t } = useLanguage()
   const { skin } = useSkin()
@@ -124,8 +129,12 @@ export function AppModeSwitcher({
         <button
           className="app-mode-collapse"
           type="button"
-          aria-label={t(toolbarCollapsed ? 'Déplier la barre supérieure' : 'Replier la barre supérieure')}
-          title={t(toolbarCollapsed ? 'Déplier la barre supérieure' : 'Replier la barre supérieure')}
+          aria-label={t(
+            toolbarCollapsed ? 'Déplier la barre supérieure' : 'Replier la barre supérieure'
+          )}
+          title={t(
+            toolbarCollapsed ? 'Déplier la barre supérieure' : 'Replier la barre supérieure'
+          )}
           aria-expanded={!toolbarCollapsed}
           onClick={() => setToolbarCollapsed((collapsed) => !collapsed)}
         >
@@ -168,6 +177,26 @@ export function AppModeSwitcher({
         </details>
         {pageTitle && <h1 className="app-mode-page-title">{pageTitle}</h1>}
       </div>
+
+      {active === 'quiz' && quizExperience && onQuizExperienceChange && (
+        <div
+          className="app-mode-experience-toggle"
+          role="group"
+          aria-label={t('Expérience du quiz')}
+        >
+          {(['simple', 'curious'] as const).map((experience) => (
+            <button
+              key={experience}
+              type="button"
+              className={quizExperience === experience ? 'is-active' : undefined}
+              aria-pressed={quizExperience === experience}
+              onClick={() => onQuizExperienceChange(experience)}
+            >
+              {t(experience === 'simple' ? 'Simple' : 'Curieux')}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="app-mode-system-controls">
         {onOpenStatistics && (

@@ -218,11 +218,7 @@ export function parseComparatorTextQuery(
       const token = tokens[cursor]
       if (!token || token.value === ')' || (stopAtLogical && isLogical(token))) break
       if (token.value === '(') break
-      if (
-        !token.quoted &&
-        ['<', '>', '<=', '>=', '=', '!=', '≠'].includes(token.value)
-      )
-        break
+      if (!token.quoted && ['<', '>', '<=', '>=', '=', '!=', '≠'].includes(token.value)) break
       values.push(token.value)
       cursor += 1
     }

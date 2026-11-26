@@ -1,6 +1,6 @@
 # Guide du projet World Atlas
 
-**Référence principale — dernière révision : 25 novembre 2026**
+**Référence principale — dernière révision : 26 novembre 2026**
 
 Ce guide est la référence principale de World Atlas. Il rassemble la direction produit, les ambitions, les priorités, le fonctionnement attendu et les règles de travail qui doivent guider les corrections et les évolutions. Il synthétise les demandes explicites de Lucas ; les propositions antérieures de l’assistant ne deviennent pas des exigences tant qu’elles n’ont pas été acceptées.
 
@@ -51,6 +51,8 @@ Les informations et préférences personnelles sont actuellement conservées loc
 ### Ambition d’usage
 
 World Atlas doit permettre trois usages complémentaires : découvrir librement, apprendre progressivement et se tester. L’interface doit rester accueillante pour un débutant tout en offrant des outils précis à un utilisateur avancé. Les fonctions expertes — calques, masques, caméra, comparaison et raccourcis — ne doivent pas compliquer les actions de base.
+
+Le Quiz monde propose deux expériences : « Simple » pour lancer rapidement une partie sans parcourir les réglages experts, et « Curieux » pour conserver le quiz configurable complet. Ces expériences partagent les mêmes données et le même moteur de session ; les commandes ou retours propres à Simple ne doivent pas changer le comportement de Curieux.
 
 ## 2. Principes de décision
 

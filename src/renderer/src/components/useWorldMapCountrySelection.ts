@@ -205,7 +205,13 @@ export function useWorldMapCountrySelection({
         : event.features?.find(isCountryFillFeature)
       updateHoveredFeature(feature)
     },
-    [clearKeyboardPreselection, map, perspectiveCorrectionEnabled, setHoveredCountry, updateHoveredFeature]
+    [
+      clearKeyboardPreselection,
+      map,
+      perspectiveCorrectionEnabled,
+      setHoveredCountry,
+      updateHoveredFeature
+    ]
   )
 
   const handleCountryLeave = useCallback((): void => {

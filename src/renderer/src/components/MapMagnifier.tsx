@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 import Map, { Layer, Source } from 'react-map-gl/maplibre'
-import type { FillLayerSpecification, LineLayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
+import type {
+  FillLayerSpecification,
+  LineLayerSpecification,
+  Map as MapLibreMap
+} from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { MapRef } from 'react-map-gl/maplibre'
 

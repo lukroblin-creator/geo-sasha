@@ -90,12 +90,5 @@ test('les raccourcis par défaut de la règle reconnaissent les touches et combi
   for (const [binding, event] of bindings) {
     assert.ok(shortcutMatchesKey(binding, event.code, event.key, eventModifiers(event)))
   }
-  assert.ok(
-    !shortcutMatchesKey(
-      { key: 'Alt', modifiers: ['Control'] },
-      'AltLeft',
-      'Alt',
-      ['Alt']
-    )
-  )
+  assert.ok(!shortcutMatchesKey({ key: 'Alt', modifiers: ['Control'] }, 'AltLeft', 'Alt', ['Alt']))
 })

@@ -46,20 +46,20 @@ import type {
   ManagedMapLayerId
 } from '../data/geography/mapLayerManager'
 import type { MarineLabelProperties } from '../data/geography/marineLabelAnchors'
-import marineLabelData from '../data/geography/marineLabels.json'
 import { createMarineBoundaryAtProgress } from '../data/geography/marineBoundaryAnimation'
-import { prepareMarineRegions } from '../data/geography/marineRegions'
+import { findSimpleMarineQuizRegion, getSimpleMarineRegions } from '../data/quiz/simpleMarineQuiz'
 import {
   appendMeasurementPoint,
   getMeasurementClickIntent,
   getMeasurementPointIndexesInRect,
   getMeasurementRangeSelection,
+  isMeasurementRangeSelectionGesture,
   pathLengthMeters,
+  selectMeasurementPoint,
   selectedPolygonAreaSquareMeters,
   selectedPathLengthMeters,
   sphericalPolygonAreaSquareMeters,
   splitLineAtAntimeridian,
-  toggleSelectedMeasurementPoint,
   type AreaUnit,
   type DistanceUnit,
   type GeographicCoordinate
@@ -79,6 +79,13 @@ import {
   useKeyboardShortcuts
 } from '../data/keyboardShortcuts'
 import { getExplorationDetails } from '../data/geography/exploration'
+import {
+  getPerspectiveMercatorScale,
+  getPerspectiveSelectionGroup,
+  mergePerspectiveSelections,
+  selectPerspectiveRectangle,
+  togglePerspectiveSelection
+} from '../data/geography/perspectiveSelection'
 import { fullMapLayerDensities, type MapLayerDensities } from '../data/geography/mapLayerDensity'
 import earthDayTexture from '../assets/map-layers/earth-day-mercator.jpg'
 import earthNightTexture from '../assets/map-layers/earth-night-mercator.jpg'
@@ -281,6 +288,10 @@ type WorldMapProps = {
   ) => void
   onOpacityMaskSelectionConfirm?: () => void
   showSelectionFeedback?: boolean
+  quizEliminatedFeatureIds?: number[]
+  marineQuizActive?: boolean
+  onMarineQuizClick?: (marineId: string | null) => void
+  quizEliminatedMarineIds?: string[]
   showWrongAnswerFeedback?: boolean
   concealMapSelectionName?: boolean
   quizTargetFeatureId?: string | number | null
@@ -403,7 +414,10 @@ function createMeasurementLineData(
   const orderedSelected = [...new Set(selectedIndexes)]
     .filter((index) => index >= 0 && index < points.length)
     .sort((first, second) => first - second)
-  const addLine = (coordinates: GeographicCoordinate[], role: MeasurementLineProperties['role']): void => {
+  const addLine = (
+    coordinates: GeographicCoordinate[],
+    role: MeasurementLineProperties['role']
+  ): void => {
     for (const segment of splitLineAtAntimeridian(coordinates)) {
       features.push({
         type: 'Feature',
@@ -425,7 +439,10 @@ function createMeasurementLineData(
   } else if (orderedSelected.length >= 3) {
     for (let index = 0; index < orderedSelected.length; index += 1) {
       addLine(
-        [points[orderedSelected[index]], points[orderedSelected[(index + 1) % orderedSelected.length]]],
+        [
+          points[orderedSelected[index]],
+          points[orderedSelected[(index + 1) % orderedSelected.length]]
+        ],
         'selected'
       )
     }
@@ -455,9 +472,7 @@ function createMeasurementPointData(
   }
 }
 
-const marineRegions = prepareMarineRegions(
-  marineLabelData as unknown as Parameters<typeof prepareMarineRegions>[0]
-)
+const marineRegions = getSimpleMarineRegions()
 const marineGeometryById = new globalThis.Map(
   marineRegions.features.map((area) => [area.properties.marineId ?? '', area.geometry])
 )
@@ -553,16 +568,48 @@ type MapInteractionState = {
   selectedSearchKind?: 'country' | 'capital' | null
 }
 
-type PerspectiveDrag = {
+type PerspectiveSelection = {
+  id: string
   geometry: Geometry
+  name: string
+  sourceFeatureId: string | number
+  entityId: string | null
+  areaKm2: number | null
+}
+
+type PerspectiveDrag = {
+  members: PerspectiveSelection[]
   center: { x: number; y: number }
   originLatitude: number
   startPointer: { x: number; y: number }
   pointer: { x: number; y: number }
   name: string
-  sourceFeatureId: string | number
-  entityId: string | null
   areaKm2: number | null
+}
+
+type PerspectiveSelectionBox = {
+  start: { x: number; y: number }
+  pointer: { x: number; y: number }
+  additive: boolean
+  clickedFeature: PerspectiveSelection | null
+}
+
+function toPerspectiveSelection(feature: InteractiveCountryFeature): PerspectiveSelection | null {
+  const sourceFeatureId = feature.properties?.sourceId
+  if (typeof sourceFeatureId !== 'string' && typeof sourceFeatureId !== 'number') return null
+  const entityId =
+    typeof feature.properties?.entityId === 'string' ? feature.properties.entityId : null
+  const fallbackName = String(feature.properties?.name ?? feature.properties?.sourceName ?? '')
+  const displayName = entityId ? getEntityDisplayName(entityId) : undefined
+  const details = getExplorationDetails(sourceFeatureId, fallbackName, entityId)
+  return {
+    id: entityId ?? `source:${normalizeSourceFeatureId(sourceFeatureId)}`,
+    geometry: feature.geometry,
+    name: displayName ?? details.name ?? fallbackName,
+    sourceFeatureId,
+    entityId,
+    areaKm2: details.metrics?.areaKm2 ?? null
+  }
 }
 
 type PerspectiveOverlap = {
@@ -695,17 +742,21 @@ function scaleZoomOpacityExpression(expression: unknown, opacityScale: number): 
   return [operator, interpolation, zoomExpression, ...scaledStops]
 }
 
-function getPerspectiveGhostRings(
-  geometry: Geometry,
-  map: MapLibreMap,
-  drag: PerspectiveDrag
-): { x: number; y: number }[][] {
+function getGeometryRings(geometry: Geometry): Position[][] {
   const polygons =
     geometry.type === 'Polygon'
       ? [geometry.coordinates]
       : geometry.type === 'MultiPolygon'
         ? geometry.coordinates
         : []
+  return polygons.flatMap((polygon) => polygon.filter((ring) => ring.length >= 3))
+}
+
+function getPerspectiveGhostRings(
+  geometries: Geometry[],
+  map: MapLibreMap,
+  drag: PerspectiveDrag
+): { x: number; y: number }[][] {
   const offsetX = drag.pointer.x - drag.startPointer.x
   const offsetY = drag.pointer.y - drag.startPointer.y
   const centerX = drag.center.x + offsetX
@@ -714,14 +765,12 @@ function getPerspectiveGhostRings(
     -85.05,
     Math.min(85.05, map.unproject([centerX, centerY]).lat)
   )
-  const originScale = Math.cos((drag.originLatitude * Math.PI) / 180)
-  const destinationScale = Math.cos((destinationLatitude * Math.PI) / 180)
   // Keep the source's map distortion at the start; correct only for the latitude change.
-  const scale = Math.max(0.12, Math.min(8, originScale / destinationScale))
+  const scale = getPerspectiveMercatorScale(drag.originLatitude, destinationLatitude)
   const rings: { x: number; y: number }[][] = []
 
-  for (const polygon of polygons) {
-    for (const ring of polygon) {
+  for (const geometry of geometries) {
+    for (const ring of getGeometryRings(geometry)) {
       const points = ring.map(([longitude, latitude]) => {
         const projected = map.project([longitude, latitude])
         return {
@@ -737,15 +786,53 @@ function getPerspectiveGhostRings(
 }
 
 function getPerspectiveGhostPath(
-  geometry: Geometry,
+  geometries: Geometry[],
   map: MapLibreMap,
   drag: PerspectiveDrag
 ): string {
-  return getPerspectiveGhostRings(geometry, map, drag)
+  return getPerspectiveGhostRings(geometries, map, drag)
     .map(
       (points) => `M ${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L ')} Z`
     )
     .join(' ')
+}
+
+function getPerspectiveSelectionPath(geometry: Geometry, map: MapLibreMap): string {
+  return getGeometryRings(geometry)
+    .map(
+      (ring) =>
+        `M ${ring
+          .map(([longitude, latitude]) => {
+            const point = map.project([longitude, latitude])
+            return `${point.x.toFixed(1)} ${point.y.toFixed(1)}`
+          })
+          .join(' L ')} Z`
+    )
+    .join(' ')
+}
+
+function getPerspectiveGroupAnchor(
+  members: PerspectiveSelection[],
+  map: MapLibreMap
+): { center: { x: number; y: number }; originLatitude: number } | null {
+  let minX = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const member of members) {
+    for (const ring of getGeometryRings(member.geometry)) {
+      for (const [longitude, latitude] of ring) {
+        const point = map.project([longitude, latitude])
+        minX = Math.min(minX, point.x)
+        maxX = Math.max(maxX, point.x)
+        minY = Math.min(minY, point.y)
+        maxY = Math.max(maxY, point.y)
+      }
+    }
+  }
+  if (!Number.isFinite(minX + maxX + minY + maxY)) return null
+  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+  return { center, originLatitude: map.unproject([center.x, center.y]).lat }
 }
 
 function isPointInsidePerspectiveGhost(
@@ -894,6 +981,10 @@ function WorldMap({
   onOpacityMaskPlace,
   onOpacityMaskSelectionConfirm,
   showSelectionFeedback = false,
+  quizEliminatedFeatureIds = [],
+  marineQuizActive = false,
+  onMarineQuizClick,
+  quizEliminatedMarineIds = [],
   showWrongAnswerFeedback = false,
   concealMapSelectionName = false,
   quizTargetFeatureId = null,
@@ -1138,6 +1229,12 @@ function WorldMap({
   const magnifierCameraChangedRef = useRef(false)
   const [mapZoom, setMapZoom] = useState(1.5)
   const [perspectiveCorrectionEnabled, setPerspectiveCorrectionEnabled] = useState(false)
+  const [perspectiveEntrySelection, setPerspectiveEntrySelection] = useState<
+    PerspectiveSelection[]
+  >([])
+  const [perspectiveSelection, setPerspectiveSelection] = useState<PerspectiveSelection[]>([])
+  const [perspectiveSelectionBox, setPerspectiveSelectionBox] =
+    useState<PerspectiveSelectionBox | null>(null)
   const [perspectiveDrag, setPerspectiveDrag] = useState<PerspectiveDrag | null>(null)
   const [perspectiveOverlap, setPerspectiveOverlap] = useState<PerspectiveOverlap | null>(null)
   const [perspectiveAdjusting, setPerspectiveAdjusting] = useState(false)
@@ -1166,12 +1263,15 @@ function WorldMap({
     satelliteTextureAssetKey ?? 'earth-day-mercator',
     globeTextureActive
   )
+  const topographySourceUrl = globeTopographyTexture ?? topographyRasterSourceUrl
+  const satelliteSourceUrl = globeSatelliteTexture ?? satelliteRasterSourceUrl
   const [cameraRotation, setCameraRotation] = useState<CameraRotation>({
     yaw: 0,
     pitch: 0,
     roll: 0
   })
   const perspectiveDragRef = useRef<PerspectiveDrag | null>(null)
+  const perspectiveSelectionBoxRef = useRef<PerspectiveSelectionBox | null>(null)
   const cameraRotationBeforeOrbitRef = useRef<SavedCameraView | null>(null)
   const cameraUnwrappedYawRef = useRef(0)
   const cameraUnwrappedPitchRef = useRef(0)
@@ -1218,11 +1318,7 @@ function WorldMap({
       ? selectedPolygonAreaSquareMeters(measurementPoints, selectedMeasurementPoints)
       : null
   const updateMeasurementCursor = useCallback(
-    (
-      coordinate: GeographicCoordinate,
-      screenPoint: MapMagnifierPoint,
-      map = mapInstance
-    ): void => {
+    (coordinate: GeographicCoordinate, screenPoint: MapMagnifierPoint, map = mapInstance): void => {
       measurementPointerPointRef.current = screenPoint
       if (!isMeasurementActive || !map || measurementClosed || measurementPoints.length < 3) {
         setMeasurementSnapActive(false)
@@ -1293,7 +1389,13 @@ function WorldMap({
     })
     return {
       type: 'FeatureCollection',
-      features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coordinates] }, properties: {} }]
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Polygon', coordinates: [coordinates] },
+          properties: {}
+        }
+      ]
     }
   }, [mapInstance, measurementBoxScreenRect])
   const formatMeasurementNumber = useCallback(
@@ -1335,35 +1437,41 @@ function WorldMap({
       window.removeEventListener('blur', clearModifier)
     }
   }, [])
-  const setActiveMapMagnifier = useCallback((next: ActiveMapMagnifier | null): void => {
-    mapMagnifierRef.current = next
-    document.body?.classList.toggle('map-magnifier-active', next !== null)
-    document.body?.classList.toggle(
-      'map-magnifier-pointer-locked',
-      next !== null && document.pointerLockElement === mapInstance?.getCanvas()
-    )
-    if (!next) {
-      const pendingPan = magnifierPanRef.current
-      if (pendingPan.frame !== null) window.cancelAnimationFrame(pendingPan.frame)
-      pendingPan.x = 0
-      pendingPan.y = 0
-      pendingPan.frame = null
-    }
-    setMapMagnifier(next)
-  }, [mapInstance])
-  const handleMagnifierMapReady = useCallback((map: MapLibreMap | null): void => {
-    magnifierMapRef.current = map
-    const active = mapMagnifierRef.current
-    if (!map || !active || !mapInstance) return
-    const focus = mapInstance.unproject([active.position.x, active.position.y])
-    map.jumpTo({
-      center: [focus.lng, focus.lat],
-      zoom: active.zoom,
-      bearing: mapInstance.getBearing(),
-      pitch: mapInstance.getPitch(),
-      roll: mapInstance.getRoll()
-    })
-  }, [mapInstance])
+  const setActiveMapMagnifier = useCallback(
+    (next: ActiveMapMagnifier | null): void => {
+      mapMagnifierRef.current = next
+      document.body?.classList.toggle('map-magnifier-active', next !== null)
+      document.body?.classList.toggle(
+        'map-magnifier-pointer-locked',
+        next !== null && document.pointerLockElement === mapInstance?.getCanvas()
+      )
+      if (!next) {
+        const pendingPan = magnifierPanRef.current
+        if (pendingPan.frame !== null) window.cancelAnimationFrame(pendingPan.frame)
+        pendingPan.x = 0
+        pendingPan.y = 0
+        pendingPan.frame = null
+      }
+      setMapMagnifier(next)
+    },
+    [mapInstance]
+  )
+  const handleMagnifierMapReady = useCallback(
+    (map: MapLibreMap | null): void => {
+      magnifierMapRef.current = map
+      const active = mapMagnifierRef.current
+      if (!map || !active || !mapInstance) return
+      const focus = mapInstance.unproject([active.position.x, active.position.y])
+      map.jumpTo({
+        center: [focus.lng, focus.lat],
+        zoom: active.zoom,
+        bearing: mapInstance.getBearing(),
+        pitch: mapInstance.getPitch(),
+        roll: mapInstance.getRoll()
+      })
+    },
+    [mapInstance]
+  )
   const finalizeMagnifierCameraMove = useCallback((): void => {
     if (!mapInstance || !magnifierCameraChangedRef.current) return
     magnifierCameraChangedRef.current = false
@@ -1645,10 +1753,9 @@ function WorldMap({
             const zoomRatio = 2 ** (currentMagnifier.zoom - mapInstance.getZoom())
             const movementScale = Math.max(MAP_MAGNIFIER_SLOWDOWN, zoomRatio)
             const direction = getMapMagnifierScrollPreference() === 'inverted' ? 1 : -1
-            mapInstance.panBy(
-              [(x * direction) / movementScale, (y * direction) / movementScale],
-              { duration: 0 }
-            )
+            mapInstance.panBy([(x * direction) / movementScale, (y * direction) / movementScale], {
+              duration: 0
+            })
             magnifierCameraChangedRef.current = true
           }
           const point = currentMagnifier.position
@@ -2134,7 +2241,7 @@ function WorldMap({
     let latestPointer: { x: number; y: number } | null = null
     let frame: number | null = null
     const movePointer = (event: PointerEvent): void => {
-      if (!perspectiveDragRef.current) return
+      if (!perspectiveDragRef.current && !perspectiveSelectionBoxRef.current) return
       const bounds = mapInstance.getCanvasContainer().getBoundingClientRect()
       latestPointer = {
         x: event.clientX - bounds.left,
@@ -2144,31 +2251,75 @@ function WorldMap({
       frame = window.requestAnimationFrame(() => {
         frame = null
         const pointer = latestPointer
-        if (!pointer || !perspectiveDragRef.current) return
-        const next = { ...perspectiveDragRef.current, pointer }
-        perspectiveDragRef.current = next
-        setPerspectiveDrag(next)
+        if (!pointer) return
+        const drag = perspectiveDragRef.current
+        if (drag) {
+          const next = { ...drag, pointer }
+          perspectiveDragRef.current = next
+          setPerspectiveDrag(next)
+        }
+        const selectionBox = perspectiveSelectionBoxRef.current
+        if (selectionBox) {
+          const next = { ...selectionBox, pointer }
+          perspectiveSelectionBoxRef.current = next
+          setPerspectiveSelectionBox(next)
+        }
       })
     }
-    const endDrag = (): void => {
+    const endGesture = (event: PointerEvent, cancelled = false): void => {
       if (frame !== null) {
         window.cancelAnimationFrame(frame)
         frame = null
       }
+      const selectionBox = perspectiveSelectionBoxRef.current
+      if (selectionBox && !cancelled) {
+        const bounds = mapInstance.getCanvasContainer().getBoundingClientRect()
+        const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+        const left = Math.min(selectionBox.start.x, pointer.x)
+        const top = Math.min(selectionBox.start.y, pointer.y)
+        const right = Math.max(selectionBox.start.x, pointer.x)
+        const bottom = Math.max(selectionBox.start.y, pointer.y)
+        if (Math.hypot(right - left, bottom - top) >= 4) {
+          const layers = countryFillLayerIds.filter((layerId) => mapInstance.getLayer(layerId))
+          const enclosed = mapInstance
+            .queryRenderedFeatures(
+              [
+                [left, top],
+                [right, bottom]
+              ],
+              { layers }
+            )
+            .filter((feature) => isCountryFillFeature(feature as InteractiveCountryFeature))
+            .map((feature) => toPerspectiveSelection(feature as InteractiveCountryFeature))
+            .filter((feature): feature is PerspectiveSelection => feature !== null)
+          setPerspectiveSelection((current) =>
+            selectPerspectiveRectangle(current, enclosed, selectionBox.additive)
+          )
+        } else if (selectionBox.additive && selectionBox.clickedFeature) {
+          setPerspectiveSelection((current) =>
+            togglePerspectiveSelection(current, selectionBox.clickedFeature!)
+          )
+        } else if (!selectionBox.additive) {
+          setPerspectiveSelection([])
+        }
+      }
       latestPointer = null
+      perspectiveSelectionBoxRef.current = null
+      setPerspectiveSelectionBox(null)
       perspectiveDragRef.current = null
       setPerspectiveDrag(null)
       setPerspectiveOverlap(null)
       setPerspectiveAdjusting(false)
     }
+    const cancelGesture = (event: PointerEvent): void => endGesture(event, true)
 
     window.addEventListener('pointermove', movePointer)
-    window.addEventListener('pointerup', endDrag)
-    window.addEventListener('pointercancel', endDrag)
+    window.addEventListener('pointerup', endGesture)
+    window.addEventListener('pointercancel', cancelGesture)
     return () => {
       window.removeEventListener('pointermove', movePointer)
-      window.removeEventListener('pointerup', endDrag)
-      window.removeEventListener('pointercancel', endDrag)
+      window.removeEventListener('pointerup', endGesture)
+      window.removeEventListener('pointercancel', cancelGesture)
       if (frame !== null) window.cancelAnimationFrame(frame)
     }
   }, [mapInstance, perspectiveCorrectionEnabled])
@@ -2186,7 +2337,11 @@ function WorldMap({
       const drag = perspectiveDragRef.current
       if (disposed || !drag || !layers.length) return
 
-      const rings = getPerspectiveGhostRings(drag.geometry, mapInstance, drag)
+      const rings = getPerspectiveGhostRings(
+        drag.members.map((member) => member.geometry),
+        mapInstance,
+        drag
+      )
       let minX = Number.POSITIVE_INFINITY
       let maxX = Number.NEGATIVE_INFINITY
       let minY = Number.POSITIVE_INFINITY
@@ -2234,9 +2389,12 @@ function WorldMap({
           const entityId =
             typeof feature.properties?.entityId === 'string' ? feature.properties.entityId : null
           if (
-            normalizeSourceFeatureId(sourceFeatureId) ===
-              normalizeSourceFeatureId(drag.sourceFeatureId) ||
-            (drag.entityId !== null && entityId === drag.entityId)
+            drag.members.some(
+              (member) =>
+                normalizeSourceFeatureId(sourceFeatureId) ===
+                  normalizeSourceFeatureId(member.sourceFeatureId) ||
+                (member.entityId !== null && entityId === member.entityId)
+            )
           )
             continue
 
@@ -2553,11 +2711,12 @@ function WorldMap({
     type: 'FeatureCollection',
     features: []
   })
-  const [visibleMarineLabels, setVisibleMarineLabels] =
-    useState<FeatureCollection<Point, MarineLabelProperties>>({
-      type: 'FeatureCollection',
-      features: []
-    })
+  const [visibleMarineLabels, setVisibleMarineLabels] = useState<
+    FeatureCollection<Point, MarineLabelProperties>
+  >({
+    type: 'FeatureCollection',
+    features: []
+  })
   const [marineBoundaryLines, setMarineBoundaryLines] = useState<
     FeatureCollection<LineString, MarineBoundaryProperties>
   >({ type: 'FeatureCollection', features: [] })
@@ -3401,9 +3560,40 @@ function WorldMap({
     })
   }
 
+  const enablePerspectiveCorrection = (): void => {
+    const selectedFromComparator = comparisonSelectedCountries.flatMap((country) => {
+      const feature = searchableCountries.find((candidate) => candidate.alpha2 === country.alpha2)
+      if (!feature) return []
+      const details = getExplorationDetails(
+        feature.sourceFeatureId,
+        feature.displayName,
+        feature.entityId
+      )
+      return [
+        {
+          id: feature.entityId ?? `source:${normalizeSourceFeatureId(feature.sourceFeatureId)}`,
+          geometry: feature.geometry,
+          name: feature.displayName,
+          sourceFeatureId: feature.sourceFeatureId,
+          entityId: feature.entityId,
+          areaKm2: details.metrics?.areaKm2 ?? null
+        }
+      ]
+    })
+    const selectedCountries = mergePerspectiveSelections(
+      perspectiveEntrySelection,
+      selectedFromComparator
+    )
+    setPerspectiveSelection(selectedCountries)
+    setPerspectiveCorrectionEnabled(true)
+  }
+
   const resetPerspectiveCorrection = (): void => {
     perspectiveDragRef.current = null
+    perspectiveSelectionBoxRef.current = null
     setPerspectiveDrag(null)
+    setPerspectiveSelectionBox(null)
+    setPerspectiveSelection([])
     setPerspectiveOverlap(null)
     setPerspectiveAdjusting(false)
     setPerspectiveCorrectionEnabled(false)
@@ -3429,37 +3619,50 @@ function WorldMap({
         layers: countryFillLayerIds.filter((layerId) => mapInstance.getLayer(layerId))
       })
       .find((candidate) => isCountryFillFeature(candidate as InteractiveCountryFeature))
-    if (!feature) return
+    const selectedFeature = feature
+      ? toPerspectiveSelection(feature as InteractiveCountryFeature)
+      : null
+    const additive = event.originalEvent.metaKey || event.originalEvent.ctrlKey
+    if (additive || !selectedFeature) {
+      event.originalEvent.preventDefault()
+      event.originalEvent.stopPropagation()
+      const pointer = { x: event.point.x, y: event.point.y }
+      const box: PerspectiveSelectionBox = {
+        start: pointer,
+        pointer,
+        additive,
+        clickedFeature: selectedFeature
+      }
+      perspectiveSelectionBoxRef.current = box
+      setPerspectiveSelectionBox(box)
+      setPerspectiveAdjusting(true)
+      return
+    }
 
-    const sourceFeatureId = feature.properties?.sourceId
-    if (typeof sourceFeatureId !== 'string' && typeof sourceFeatureId !== 'number') return
-    const entityId =
-      typeof feature.properties?.entityId === 'string' ? feature.properties.entityId : null
-    const geometry = feature.geometry
-    const bounds = getGeometryBounds(geometry)
-    if (!bounds) return
-    const [west, south, east, north] = bounds
-    const originLatitude = (south + north) / 2
-    const center = mapInstance.project([(west + east) / 2, originLatitude])
-    const fallbackName = String(feature.properties?.name ?? feature.properties?.sourceName ?? '')
-    const displayName = entityId ? getEntityDisplayName(entityId) : undefined
-    const details = getExplorationDetails(sourceFeatureId, fallbackName, entityId)
-    const name = displayName ?? details.name ?? fallbackName
+    const selected = perspectiveSelection.some((member) => member.id === selectedFeature.id)
+      ? perspectiveSelection
+      : [selectedFeature]
+    const group = getPerspectiveSelectionGroup(selected, selectedFeature.id)
+    const anchor = getPerspectiveGroupAnchor(group, mapInstance)
+    if (!anchor) return
+    const areaKm2 = group.every((member) => member.areaKm2 !== null)
+      ? group.reduce((total, member) => total + (member.areaKm2 ?? 0), 0)
+      : null
+    const groupName = group.map((member) => member.name).join(' · ')
 
     const pointer = { x: event.point.x, y: event.point.y }
     const next: PerspectiveDrag = {
-      geometry,
-      center,
-      originLatitude,
+      members: group,
+      center: anchor.center,
+      originLatitude: anchor.originLatitude,
       startPointer: pointer,
       pointer,
-      name,
-      sourceFeatureId,
-      entityId,
-      areaKm2: details.metrics?.areaKm2 ?? null
+      name: group.length > 1 ? groupName : selectedFeature.name,
+      areaKm2
     }
 
     event.originalEvent.preventDefault()
+    setPerspectiveSelection(selected)
     perspectiveDragRef.current = next
     setPerspectiveOverlap(null)
     setPerspectiveDrag(next)
@@ -3711,6 +3914,21 @@ function WorldMap({
     }
 
     if (onCompareCountries && isComparisonClick) {
+      const perspectiveFeature: PerspectiveSelection = {
+        id: entityId ?? `source:${normalizeSourceFeatureId(sourceFeatureId)}`,
+        geometry: feature.geometry,
+        name: displayName,
+        sourceFeatureId,
+        entityId,
+        areaKm2:
+          getExplorationDetails(sourceFeatureId, String(name), entityId).metrics?.areaKm2 ?? null
+      }
+      setPerspectiveEntrySelection((current) =>
+        togglePerspectiveSelection(current, perspectiveFeature)
+      )
+    }
+
+    if (onCompareCountries && isComparisonClick) {
       const clickedEntity = entityId ? getEntityById(entityId) : undefined
       const alpha2 =
         clickedEntity?.kind === 'country'
@@ -3899,7 +4117,12 @@ function WorldMap({
     })
     const hasNearestPoint = nearestPointIndex >= 0
     const nativeEvent = event.originalEvent
-    const rangeSelect = hasNearestPoint && measurementRangeSelectHeldRef.current
+    const rangeGesture = isMeasurementRangeSelectionGesture(
+      nativeEvent.ctrlKey,
+      nativeEvent.altKey,
+      measurementRangeSelectHeldRef.current
+    )
+    const rangeSelect = hasNearestPoint && rangeGesture
     const clickIntent = getMeasurementClickIntent(
       measurementPoints.length,
       measurementClosed,
@@ -3915,20 +4138,23 @@ function WorldMap({
       measurementLastSelectedIndexRef.current = index
       return
     }
+    if (rangeGesture) return
 
     if (clickIntent === 'select-point') {
       if (hasNearestPoint) {
         const index = nearestPointIndex
+        const addToSelection = measurementPointSelectHeldRef.current || nativeEvent.altKey
         setSelectedMeasurementPoints((current) => {
-          const next = toggleSelectedMeasurementPoint(current, index)
-          measurementLastSelectedIndexRef.current = next.includes(index) ? index : next.at(-1) ?? null
+          const next = selectMeasurementPoint(current, index, addToSelection)
+          measurementLastSelectedIndexRef.current = next.includes(index)
+            ? index
+            : (next.at(-1) ?? null)
           return next
         })
       }
       return
     }
 
-    if (clickIntent === 'ignore') return
     if (clickIntent === 'close-polygon') {
       setMeasurementClosed(true)
       setMeasurementCursor(measurementPoints[0])
@@ -3937,14 +4163,33 @@ function WorldMap({
       measurementLastSelectedIndexRef.current = null
       return
     }
+    if (hasNearestPoint) {
+      setSelectedMeasurementPoints([nearestPointIndex])
+      measurementLastSelectedIndexRef.current = nearestPointIndex
+      return
+    }
+    if (clickIntent === 'ignore') return
     setMeasurementPoints((current) => appendMeasurementPoint(current, coordinate))
     setSelectedMeasurementPoints([])
     measurementLastSelectedIndexRef.current = null
   }
 
   const handleMeasurementMouseDown = (event: MapLayerMouseEvent): void => {
-    if (!isMeasurementActive || !mapInstance || event.originalEvent.button !== 0) return
-    if (measurementRangeSelectHeldRef.current) {
+    if (!mapInstance) return
+    if (perspectiveCorrectionEnabled && !globeMode) {
+      handlePerspectiveMouseDown(event)
+      return
+    }
+    if (!isMeasurementActive) return
+    const rangeGesture = isMeasurementRangeSelectionGesture(
+      event.originalEvent.ctrlKey,
+      event.originalEvent.altKey,
+      measurementRangeSelectHeldRef.current
+    )
+    if (event.originalEvent.button !== 0 && !(rangeGesture && event.originalEvent.button === 2))
+      return
+    if (rangeGesture) {
+      if (event.originalEvent.button === 2) event.originalEvent.preventDefault()
       let nearestPointIndex = -1
       let nearestPointDistance = Number.POSITIVE_INFINITY
       measurementPoints.forEach((coordinate, index) => {
@@ -3960,7 +4205,11 @@ function WorldMap({
         event.originalEvent.stopPropagation()
         const targetIndex = nearestPointIndex
         setSelectedMeasurementPoints((current) =>
-          getMeasurementRangeSelection(current, measurementLastSelectedIndexRef.current, targetIndex)
+          getMeasurementRangeSelection(
+            current,
+            measurementLastSelectedIndexRef.current,
+            targetIndex
+          )
         )
         measurementLastSelectedIndexRef.current = targetIndex
         measurementRangeGestureHandledRef.current = true
@@ -3969,6 +4218,7 @@ function WorldMap({
         }, 0)
         return
       }
+      return
     }
     if (measurementBoxSelectHeldRef.current) {
       event.originalEvent.preventDefault()
@@ -3986,7 +4236,6 @@ function WorldMap({
       setMeasurementBoxSelectActive(true)
       return
     }
-    handlePerspectiveMouseDown(event)
     const selected = new Set(selectedMeasurementPoints)
     if (
       selected.size === 0 ||
@@ -3997,12 +4246,15 @@ function WorldMap({
       return
     const clicked = measurementPoints
       .map((coordinate, index) => ({ index, screen: mapInstance.project(coordinate) }))
-      .filter(({ index, screen }) =>
-        selected.has(index) && Math.hypot(screen.x - event.point.x, screen.y - event.point.y) <= 16
+      .filter(
+        ({ index, screen }) =>
+          selected.has(index) &&
+          Math.hypot(screen.x - event.point.x, screen.y - event.point.y) <= 16
       )
-      .sort((first, second) =>
-        Math.hypot(first.screen.x - event.point.x, first.screen.y - event.point.y) -
-        Math.hypot(second.screen.x - event.point.x, second.screen.y - event.point.y)
+      .sort(
+        (first, second) =>
+          Math.hypot(first.screen.x - event.point.x, first.screen.y - event.point.y) -
+          Math.hypot(second.screen.x - event.point.x, second.screen.y - event.point.y)
       )[0]
     if (!clicked) return
     event.originalEvent.preventDefault()
@@ -4010,7 +4262,10 @@ function WorldMap({
     measurementDragRef.current = {
       startClientX: event.originalEvent.clientX,
       startClientY: event.originalEvent.clientY,
-      points: [...selected].map((index) => ({ index, screen: mapInstance.project(measurementPoints[index]) })),
+      points: [...selected].map((index) => ({
+        index,
+        screen: mapInstance.project(measurementPoints[index])
+      })),
       moved: false
     }
     measurementDragDidMoveRef.current = false
@@ -4033,8 +4288,13 @@ function WorldMap({
         const location = mapInstance.unproject([point.screen.x + deltaX, point.screen.y + deltaY])
         moved.set(point.index, [location.lng, location.lat])
       }
-      setMeasurementPoints((current) => current.map((coordinate, index) => moved.get(index) ?? coordinate))
-      const cursor = mapInstance.unproject([event.clientX - canvas.left, event.clientY - canvas.top])
+      setMeasurementPoints((current) =>
+        current.map((coordinate, index) => moved.get(index) ?? coordinate)
+      )
+      const cursor = mapInstance.unproject([
+        event.clientX - canvas.left,
+        event.clientY - canvas.top
+      ])
       setMeasurementCursor([cursor.lng, cursor.lat])
     }
     const finish = (): void => {
@@ -4107,7 +4367,11 @@ function WorldMap({
   const deleteSelectedMeasurementPoints = useCallback(
     (event: KeyboardEvent): void => {
       const target = event.target
-      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      )
+        return
       if (!isMeasurementActive || selectedMeasurementPoints.length === 0) return
       event.preventDefault()
       const selected = new Set(selectedMeasurementPoints)
@@ -4116,7 +4380,14 @@ function WorldMap({
       measurementLastSelectedIndexRef.current = null
       setMeasurementClosed((closed) => closed && measurementPoints.length - selected.size >= 3)
     },
-    [isMeasurementActive, measurementPoints.length, selectedMeasurementPoints]
+    [
+      isMeasurementActive,
+      measurementPoints.length,
+      selectedMeasurementPoints,
+      setMeasurementPoints,
+      setSelectedMeasurementPoints,
+      setMeasurementClosed
+    ]
   )
   useKeyboardShortcut(
     'map.measurement.deleteSelection',
@@ -4138,6 +4409,12 @@ function WorldMap({
   }
 
   const handleWorldMapClick = (event: MapLayerMouseEvent): void => {
+    if (marineQuizActive && onMarineQuizClick && !mapMagnifierRef.current) {
+      onMarineQuizClick(
+        findSimpleMarineQuizRegion(marineRegions, event.lngLat.lng, event.lngLat.lat)
+      )
+      return
+    }
     const active = mapMagnifierRef.current
     if (!active || !mapInstance) {
       if (isMeasurementActive) {
@@ -4182,7 +4459,11 @@ function WorldMap({
         return
       }
       const center = mapInstance.unproject([pointer.x, pointer.y])
-      const next = { ...active, position: pointer, center: [center.lng, center.lat] as [number, number] }
+      const next = {
+        ...active,
+        position: pointer,
+        center: [center.lng, center.lat] as [number, number]
+      }
       magnifierPointerRef.current = pointer
       const pendingPan = magnifierPanRef.current
       if (pendingPan.frame !== null) window.cancelAnimationFrame(pendingPan.frame)
@@ -4377,12 +4658,21 @@ function WorldMap({
     if (!Array.isArray(opacity) || opacity[0] !== 'interpolate') return opacity
     const [operator, interpolation, zoomExpression, ...stops] = opacity
     const scaledStops: unknown[] = []
+    const opacityMultiplier =
+      quizEliminatedFeatureIds.length > 0
+        ? [
+            '*',
+            ['coalesce', ['get', 'opacityMaskMultiplier'], 1],
+            [
+              'match',
+              ['to-string', ['get', 'sourceId']],
+              ...quizEliminatedFeatureIds.flatMap((id) => [String(id), 0.18]),
+              1
+            ]
+          ]
+        : ['coalesce', ['get', 'opacityMaskMultiplier'], 1]
     for (let index = 0; index < stops.length; index += 2) {
-      scaledStops.push(stops[index], [
-        '*',
-        stops[index + 1],
-        ['coalesce', ['get', 'opacityMaskMultiplier'], 1]
-      ])
+      scaledStops.push(stops[index], ['*', stops[index + 1], opacityMultiplier])
     }
     // Keep zoom as the outermost expression; MapLibre rejects zoom expressions
     // nested inside arithmetic operators for paint properties.
@@ -4731,6 +5021,15 @@ function WorldMap({
     density.mountains,
     density.rivers
   ])
+  const eliminatedMarineAreas = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: marineRegions.features.filter((feature) =>
+        quizEliminatedMarineIds.includes(feature.properties.marineId ?? '')
+      )
+    }),
+    [quizEliminatedMarineIds]
+  )
 
   useEffect(() => {
     if (
@@ -4806,10 +5105,12 @@ function WorldMap({
       aria-live="polite"
     >
       <div className="perspective-area-comparison-item">
-        <span>{t('Territoire déplacé')}</span>
+        <span>
+          {t(perspectiveDrag.members.length > 1 ? 'Territoires déplacés' : 'Territoire déplacé')}
+        </span>
         <strong>{perspectiveDrag.name}</strong>
         <small>
-          {t('Superficie')} ·{' '}
+          {t(perspectiveDrag.members.length > 1 ? 'Superficie totale du groupe' : 'Superficie')} ·{' '}
           {getPerspectiveAreaLabel(
             perspectiveDrag.areaKm2,
             language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US'
@@ -4858,7 +5159,11 @@ function WorldMap({
           setResourceOverlayRevision((current) => current + 1)
         }}
         onMove={(event) => {
-          if (isMeasurementActive && measurementPointerPointRef.current && !mapMagnifierRef.current) {
+          if (
+            isMeasurementActive &&
+            measurementPointerPointRef.current &&
+            !mapMagnifierRef.current
+          ) {
             const cursor = event.target.unproject([
               measurementPointerPointRef.current.x,
               measurementPointerPointRef.current.y
@@ -4993,53 +5298,53 @@ function WorldMap({
         }}
       >
         {/* Recréer la source raster garantit que la texture WebGL reçoit aussi son alpha masqué. */}
-        <Source
-          key={`earth-topography:${globeTopographyTexture ?? topographyRasterSourceUrl ?? 'base'}`}
-          id="earth-topography"
-          type="image"
-          url={globeTopographyTexture ?? topographyRasterSourceUrl ?? transparentMapLayerImage}
-          coordinates={
-            globeTopographyTexture ? globeEarthTextureCoordinates : earthTextureCoordinates
-          }
-        >
-          <Layer
-            id="earth-topography-raster"
-            type="raster"
-            beforeId="countries-fill-110m"
-            layout={{ visibility: showTopography ? 'visible' : 'none' }}
-            paint={{
-              'raster-opacity': showTopography ? layerAlpha('topography') : 0,
-              'raster-resampling': 'linear',
-              'raster-fade-duration': 0
-            }}
-          />
-        </Source>
+        {topographySourceUrl && (
+          <Source
+            key={`earth-topography:${topographySourceUrl}`}
+            id="earth-topography"
+            type="image"
+            url={topographySourceUrl}
+            coordinates={
+              globeTopographyTexture ? globeEarthTextureCoordinates : earthTextureCoordinates
+            }
+          >
+            <Layer
+              id="earth-topography-raster"
+              type="raster"
+              layout={{ visibility: showTopography ? 'visible' : 'none' }}
+              paint={{
+                'raster-opacity': showTopography ? layerAlpha('topography') : 0,
+                'raster-resampling': 'linear',
+                'raster-fade-duration': 0
+              }}
+            />
+          </Source>
+        )}
 
-        <Source
-          key={`real-earth-imagery:${
-            globeSatelliteTexture ?? satelliteRasterSourceUrl ?? satelliteTexture
-          }`}
-          id="real-earth-imagery"
-          type="image"
-          url={globeSatelliteTexture ?? satelliteRasterSourceUrl ?? satelliteTexture}
-          coordinates={
-            globeSatelliteTexture ? globeEarthTextureCoordinates : earthTextureCoordinates
-          }
-        >
-          <Layer
-            id="real-earth-imagery-raster"
-            type="raster"
-            beforeId="countries-fill-110m"
-            layout={{ visibility: realLayer ? 'visible' : 'none' }}
-            paint={{
-              'raster-opacity': realLayer
-                ? (realLayer === 'clouds' ? 0.88 : 1) * layerAlpha('texture')
-                : 0,
-              'raster-resampling': 'linear',
-              'raster-fade-duration': 0
-            }}
-          />
-        </Source>
+        {satelliteSourceUrl && (
+          <Source
+            key={`real-earth-imagery:${satelliteSourceUrl}`}
+            id="real-earth-imagery"
+            type="image"
+            url={satelliteSourceUrl}
+            coordinates={
+              globeSatelliteTexture ? globeEarthTextureCoordinates : earthTextureCoordinates
+            }
+          >
+            <Layer
+              id="real-earth-imagery-raster"
+              type="raster"
+              layout={{ visibility: realLayer ? 'visible' : 'none' }}
+              paint={{
+                'raster-opacity': realLayer
+                  ? (realLayer === 'clouds' ? 0.88 : 1) * layerAlpha('texture')
+                  : 0,
+                'raster-resampling': 'linear',
+                'raster-fade-duration': 0
+              }}
+            />
+          </Source>
+        )}
 
         {/* Résolution mondiale : 110m */}
         <Source id="countries-110m-territory-fills" type="geojson" data={maskedWorld110mFlagMap}>
@@ -5414,6 +5719,19 @@ function WorldMap({
         )}
 
         {/* Étiquettes indépendantes des résolutions */}
+        {quizEliminatedMarineIds.length > 0 && (
+          <Source id="marine-quiz-eliminated" type="geojson" data={eliminatedMarineAreas}>
+            <Layer
+              id="marine-quiz-eliminated-fill"
+              type="fill"
+              paint={{
+                'fill-color': isMinimalSkin ? '#6f6a5f' : isMatrixSkin ? '#07110a' : '#080f16',
+                'fill-opacity': 0.58,
+                'fill-antialias': false
+              }}
+            />
+          </Source>
+        )}
         {showMarineBorders && (
           <Source id="marine-boundaries" type="geojson" data={marineBoundariesForMap}>
             <Layer
@@ -5849,16 +6167,46 @@ function WorldMap({
                 1.6
               ] as NonNullable<CircleLayerSpecification['paint']>['circle-stroke-width'],
               'circle-opacity': [
-                'case',
-                ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
-                1,
-                ['interpolate', ['linear'], ['zoom'], 0, 0.85, 4.9, 0.85, 5, 0]
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                0,
+                [
+                  'case',
+                  ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
+                  1,
+                  0.85
+                ],
+                4.9,
+                [
+                  'case',
+                  ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
+                  1,
+                  0.85
+                ],
+                5,
+                ['case', ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions], 1, 0]
               ] as NonNullable<CircleLayerSpecification['paint']>['circle-opacity'],
               'circle-stroke-opacity': [
-                'case',
-                ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
-                1,
-                ['interpolate', ['linear'], ['zoom'], 0, 0.9, 4.9, 0.9, 5, 0]
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                0,
+                [
+                  'case',
+                  ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
+                  1,
+                  0.9
+                ],
+                4.9,
+                [
+                  'case',
+                  ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions],
+                  1,
+                  0.9
+                ],
+                5,
+                ['case', ['any', ...selectedFeatureExpressions, ...hoveredFeatureExpressions], 1, 0]
               ] as NonNullable<CircleLayerSpecification['paint']>['circle-stroke-opacity']
             }}
           />
@@ -6019,7 +6367,12 @@ function WorldMap({
                     isMatrixSkin ? '#66ff91' : '#ffffff',
                     isMinimalSkin ? '#8c541c' : '#ffd166'
                   ],
-                  'circle-stroke-color': ['case', ['get', 'snapped'], '#ff7b54', isMatrixSkin ? '#010803' : isMinimalSkin ? '#fffdf8' : '#17212b'],
+                  'circle-stroke-color': [
+                    'case',
+                    ['get', 'snapped'],
+                    '#ff7b54',
+                    isMatrixSkin ? '#010803' : isMinimalSkin ? '#fffdf8' : '#17212b'
+                  ],
                   'circle-stroke-width': ['case', ['get', 'snapped'], 3, 2]
                 }}
               />
@@ -6169,6 +6522,38 @@ function WorldMap({
         </svg>
       )}
 
+      {perspectiveSelection.length > 0 && mapInstance && (
+        <svg
+          className="perspective-correction-overlay perspective-selection-overlay"
+          viewBox={`0 0 ${mapInstance.getCanvas().clientWidth} ${mapInstance.getCanvas().clientHeight}`}
+          aria-hidden="true"
+        >
+          {perspectiveSelection.map((member) => (
+            <path
+              key={member.id}
+              className="perspective-selection-path"
+              d={getPerspectiveSelectionPath(member.geometry, mapInstance)}
+              fillRule="evenodd"
+            />
+          ))}
+        </svg>
+      )}
+
+      {perspectiveSelectionBox && mapInstance && (
+        <svg
+          className="perspective-correction-overlay perspective-selection-box-overlay"
+          viewBox={`0 0 ${mapInstance.getCanvas().clientWidth} ${mapInstance.getCanvas().clientHeight}`}
+          aria-hidden="true"
+        >
+          <rect
+            x={Math.min(perspectiveSelectionBox.start.x, perspectiveSelectionBox.pointer.x)}
+            y={Math.min(perspectiveSelectionBox.start.y, perspectiveSelectionBox.pointer.y)}
+            width={Math.abs(perspectiveSelectionBox.pointer.x - perspectiveSelectionBox.start.x)}
+            height={Math.abs(perspectiveSelectionBox.pointer.y - perspectiveSelectionBox.start.y)}
+          />
+        </svg>
+      )}
+
       {perspectiveDrag && mapInstance && (
         <svg
           className="perspective-correction-overlay"
@@ -6177,7 +6562,11 @@ function WorldMap({
         >
           <title>{`${perspectiveDrag.name} — ${t('Perspective corrigée')}`}</title>
           <path
-            d={getPerspectiveGhostPath(perspectiveDrag.geometry, mapInstance, perspectiveDrag)}
+            d={getPerspectiveGhostPath(
+              perspectiveDrag.members.map((member) => member.geometry),
+              mapInstance,
+              perspectiveDrag
+            )}
             fillRule="evenodd"
           />
         </svg>
@@ -6214,6 +6603,7 @@ function WorldMap({
               } else {
                 setInternalComparisonSelectedCountries([])
               }
+              setPerspectiveEntrySelection([])
               setSelectionBoundaryResetKey(null)
               setClickMarker(null)
               clearMapProximityFeedback()
@@ -6234,285 +6624,270 @@ function WorldMap({
       )}
 
       <div className="map-top-toolbar">
-      <div className="map-controls world-map-controls" aria-label={t('Contrôles de la carte')}>
-        {measurementToolAvailable && (
-          <button
-            className={`map-control-button map-measurement-toggle${measurementActive ? ' is-active' : ''}`}
-            data-shortcut-action="map.toggleMeasurement"
-            type="button"
-            title={t(measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces')}
-            aria-label={t(measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces')}
-            aria-pressed={measurementActive}
-            onClick={toggleMeasurementTool}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.5 17.5 17.5 3.5l3 3-14 14z" />
-              <path d="m13.5 7.5 3 3m-6 0 2 2m-5 1 3 3m-6-1 2 2" />
-            </svg>
-          </button>
-        )}
-        <button
-          className="map-control-button map-projection-control"
-          type="button"
-          data-shortcut-action="map.toggleGlobe"
-          title={t(globeMode || cameraOrbitMode ? 'Passer au plan' : 'Passer au globe')}
-          aria-label={t(globeMode || cameraOrbitMode ? 'Passer au plan' : 'Passer au globe')}
-          aria-pressed={globeMode || cameraOrbitMode}
-          onClick={toggleMapProjection}
-        >
-          {globeMode || cameraOrbitMode ? (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="1.5" />
-              <path d="M3 9h18M3 15h18M9 4v16M15 4v16" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M5.5 6.5a14 14 0 0 0 13 11M18.5 6.5a14 14 0 0 1-13 11" />
-            </svg>
-          )}
-        </button>
-        <WorldMapCameraControls
-          allowCameraOrbit={allowCameraOrbit}
-          cameraOrbitMode={cameraOrbitMode}
-          cameraFreeMode={cameraFreeMode}
-          cameraPanMode={cameraPanMode}
-          cameraControlsOpen={cameraControlsOpen}
-          cameraRotation={cameraRotation}
-          onToggleOrbit={toggleCameraOrbitMode}
-          onToggleControls={toggleCameraControls}
-          onTogglePanMode={() => setCameraPanMode((active) => !active)}
-          onResetAnchor={resetCameraAnchorToEarthCenter}
-          onChangeAxis={changeCameraAxis}
-        />
-        {!globeMode && !cameraOrbitMode && (
-          <button
-            className={`map-control-button map-perspective-control${perspectiveCorrectionEnabled ? ' is-active' : ''}`}
-            type="button"
-            title={t('Perspective corrigée')}
-            aria-label={t('Perspective corrigée')}
-            aria-pressed={perspectiveCorrectionEnabled}
-            onClick={() => {
-              if (perspectiveCorrectionEnabled) resetPerspectiveCorrection()
-              else setPerspectiveCorrectionEnabled(true)
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.5 5.5h7v13h-7zM13.5 8h7v8h-7z" />
-              <path d="M10.5 8.5h3M10.5 15.5h3" />
-            </svg>
-          </button>
-        )}
-        <button
-          className="map-control-button"
-          type="button"
-          title={t('Vue mondiale')}
-          aria-label={t('Revenir à la vue mondiale')}
-          onClick={() =>
-            mapRef.current?.getMap().easeTo({
-              center: [0, 0],
-              zoom: 1.5,
-              duration: 450
-            })
-          }
-        >
-          ◎
-        </button>
-        {(quizTargetFeatureId !== null || quizTargetFeatureIds.length > 0) &&
-          savedQuizTargetView?.key === currentQuizTargetViewKey && (
+        <div className="map-controls world-map-controls" aria-label={t('Contrôles de la carte')}>
+          {measurementToolAvailable && (
             <button
-              className="map-control-button map-projection-control"
+              className={`map-control-button map-measurement-toggle${measurementActive ? ' is-active' : ''}`}
+              data-shortcut-action="map.toggleMeasurement"
               type="button"
-              title={t('Revenir à la vue de la question')}
-              aria-label={t('Revenir à la vue de la question')}
-              onClick={() => {
-                const view = savedQuizTargetViewRef.current
-                if (!view || view.key !== currentQuizTargetViewKey) return
-                mapRef.current?.getMap().easeTo({
-                  center: view.center,
-                  zoom: view.zoom,
-                  duration: 450
-                })
-              }}
+              title={t(
+                measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces'
+              )}
+              aria-label={t(
+                measurementActive ? 'Désactiver la mesure' : 'Mesurer des distances et des surfaces'
+              )}
+              aria-pressed={measurementActive}
+              onClick={toggleMeasurementTool}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="6.5" />
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                <path d="M3.5 17.5 17.5 3.5l3 3-14 14z" />
+                <path d="m13.5 7.5 3 3m-6 0 2 2m-5 1 3 3m-6-1 2 2" />
               </svg>
             </button>
           )}
-        <button
-          className="map-control-button"
-          type="button"
-          data-shortcut-action="map.zoomIn"
-          title={t('Zoom avant')}
-          aria-label={t('Zoom avant')}
-          onClick={() => mapRef.current?.getMap().zoomIn({ duration: 250 })}
-        >
-          +
-        </button>
-        <button
-          className="map-control-button"
-          type="button"
-          data-shortcut-action="map.zoomOut"
-          title={t('Zoom arrière')}
-          aria-label={t('Zoom arrière')}
-          onClick={() => mapRef.current?.getMap().zoomOut({ duration: 250 })}
-        >
-          −
-        </button>
-      </div>
-
-      <div className="map-help" ref={mapHelpRef}>
-        <button
-          className="map-help-trigger"
-          type="button"
-          aria-label={t('Astuces de la carte')}
-          aria-expanded={mapHelpOpen}
-          aria-controls="map-help-popover"
-          title={t('Astuces de la carte')}
-          onClick={() => setMapHelpOpen((open) => !open)}
-        >
-          ?
-        </button>
-        {mapHelpOpen && (
-          <section
-            className="map-help-popover"
-            id="map-help-popover"
-            role="dialog"
-            aria-labelledby="map-help-heading"
+          <button
+            className="map-control-button map-projection-control"
+            type="button"
+            data-shortcut-action="map.toggleGlobe"
+            title={t(globeMode || cameraOrbitMode ? 'Passer au plan' : 'Passer au globe')}
+            aria-label={t(globeMode || cameraOrbitMode ? 'Passer au plan' : 'Passer au globe')}
+            aria-pressed={globeMode || cameraOrbitMode}
+            onClick={toggleMapProjection}
           >
-            <header>
-              <h2 id="map-help-heading">{t('Conseils pour sélectionner les territoires')}</h2>
+            {globeMode || cameraOrbitMode ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="1.5" />
+                <path d="M3 9h18M3 15h18M9 4v16M15 4v16" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M5.5 6.5a14 14 0 0 0 13 11M18.5 6.5a14 14 0 0 1-13 11" />
+              </svg>
+            )}
+          </button>
+          <WorldMapCameraControls
+            allowCameraOrbit={allowCameraOrbit}
+            cameraOrbitMode={cameraOrbitMode}
+            cameraFreeMode={cameraFreeMode}
+            cameraPanMode={cameraPanMode}
+            cameraControlsOpen={cameraControlsOpen}
+            cameraRotation={cameraRotation}
+            onToggleOrbit={toggleCameraOrbitMode}
+            onToggleControls={toggleCameraControls}
+            onTogglePanMode={() => setCameraPanMode((active) => !active)}
+            onResetAnchor={resetCameraAnchorToEarthCenter}
+            onChangeAxis={changeCameraAxis}
+          />
+          {!globeMode && !cameraOrbitMode && (
+            <button
+              className={`map-control-button map-perspective-control${perspectiveCorrectionEnabled ? ' is-active' : ''}`}
+              type="button"
+              title={t('Perspective corrigée')}
+              aria-label={t('Perspective corrigée')}
+              aria-pressed={perspectiveCorrectionEnabled}
+              onClick={() => {
+                if (perspectiveCorrectionEnabled) resetPerspectiveCorrection()
+                else enablePerspectiveCorrection()
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3.5 5.5h7v13h-7zM13.5 8h7v8h-7z" />
+                <path d="M10.5 8.5h3M10.5 15.5h3" />
+              </svg>
+            </button>
+          )}
+          <button
+            className="map-control-button"
+            type="button"
+            title={t('Vue mondiale')}
+            aria-label={t('Revenir à la vue mondiale')}
+            onClick={() =>
+              mapRef.current?.getMap().easeTo({
+                center: [0, 0],
+                zoom: 1.5,
+                duration: 450
+              })
+            }
+          >
+            ◎
+          </button>
+          {(quizTargetFeatureId !== null || quizTargetFeatureIds.length > 0) &&
+            savedQuizTargetView?.key === currentQuizTargetViewKey && (
               <button
+                className="map-control-button map-projection-control"
                 type="button"
-                aria-label={t('Fermer')}
-                onClick={() => setMapHelpOpen(false)}
+                title={t('Revenir à la vue de la question')}
+                aria-label={t('Revenir à la vue de la question')}
+                onClick={() => {
+                  const view = savedQuizTargetViewRef.current
+                  if (!view || view.key !== currentQuizTargetViewKey) return
+                  mapRef.current?.getMap().easeTo({
+                    center: view.center,
+                    zoom: view.zoom,
+                    duration: 450
+                  })
+                }}
               >
-                ×
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="6.5" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
               </button>
-            </header>
-            <article>
-              <h3>{t('Loupe')}</h3>
-              <p>
-                {t(
-                  'Maintiens Maj pour activer la loupe. Le viseur central correspond au point de survol et de sélection. Le défilement vertical règle le zoom ; le défilement horizontal à deux doigts règle la taille de la loupe.'
-                )}
-              </p>
-            </article>
-            {measurementToolAvailable && (
+            )}
+          <button
+            className="map-control-button"
+            type="button"
+            data-shortcut-action="map.zoomIn"
+            title={t('Zoom avant')}
+            aria-label={t('Zoom avant')}
+            onClick={() => mapRef.current?.getMap().zoomIn({ duration: 250 })}
+          >
+            +
+          </button>
+          <button
+            className="map-control-button"
+            type="button"
+            data-shortcut-action="map.zoomOut"
+            title={t('Zoom arrière')}
+            aria-label={t('Zoom arrière')}
+            onClick={() => mapRef.current?.getMap().zoomOut({ duration: 250 })}
+          >
+            −
+          </button>
+        </div>
+
+        <div className="map-help" ref={mapHelpRef}>
+          <button
+            className="map-help-trigger"
+            type="button"
+            aria-label={t('Astuces de la carte')}
+            aria-expanded={mapHelpOpen}
+            aria-controls="map-help-popover"
+            title={t('Astuces de la carte')}
+            onClick={() => setMapHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          {mapHelpOpen && (
+            <section
+              className="map-help-popover"
+              id="map-help-popover"
+              role="dialog"
+              aria-labelledby="map-help-heading"
+            >
+              <header>
+                <h2 id="map-help-heading">{t('Conseils pour sélectionner les territoires')}</h2>
+                <button
+                  type="button"
+                  aria-label={t('Fermer')}
+                  onClick={() => setMapHelpOpen(false)}
+                >
+                  ×
+                </button>
+              </header>
               <article>
-                <h3>{t('Mesurer une distance ou une surface')}</h3>
+                <h3>{t('Loupe')}</h3>
                 <p>
                   {t(
-                    'Active la règle puis clique sur la carte pour placer les points. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire. Maintiens Option et clique sur des points pour sélectionner des segments ; reclique avec Option pour les retirer de la sélection.'
+                    'Maintiens Maj pour activer la loupe. Le viseur central correspond au point de survol et de sélection. Le défilement vertical règle le zoom ; le défilement horizontal à deux doigts règle la taille de la loupe.'
                   )}
                 </p>
               </article>
-            )}
-            {measurementToolAvailable && (
+              {measurementToolAvailable && (
+                <article>
+                  <h3>{t('Mesurer une distance ou une surface')}</h3>
+                  <p>
+                    {t(
+                      'Active la règle puis clique sur la carte pour placer les points. Un clic sur un point existant le sélectionne seul. Maintiens Option et clique sur d’autres points pour les ajouter ou les retirer de la sélection. Dès que trois points sont posés, approche le premier pour fermer le polygone et afficher son aire.'
+                    )}
+                  </p>
+                </article>
+              )}
+              {measurementToolAvailable && (
+                <article>
+                  <h3>{t('Raccourcis de la règle')}</h3>
+                  <ul className="map-help-shortcuts">
+                    <li>
+                      <span>{t('Activer ou désactiver la règle')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.toggleMeasurement'])}</kbd>
+                    </li>
+                    <li>
+                      <span>{t('Sélectionner ou désélectionner un point par clic')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.measurement.selectPoint'])}</kbd>
+                    </li>
+                    <li>
+                      <span>{t('Étendre la sélection jusqu’au point cliqué')}</span>
+                      <kbd>
+                        {formatShortcutBinding(bindings['map.measurement.extendSelection'])}
+                      </kbd>
+                    </li>
+                    <li>
+                      <span>{t('Sélectionner les points dans un rectangle')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.measurement.boxSelection'])}</kbd>
+                    </li>
+                    <li>
+                      <span>{t('Supprimer les points sélectionnés')}</span>
+                      <kbd>
+                        {formatShortcutBinding(bindings['map.measurement.deleteSelection'])}
+                      </kbd>
+                    </li>
+                  </ul>
+                </article>
+              )}
               <article>
-                <h3>{t('Raccourcis de la règle')}</h3>
-                <ul className="map-help-shortcuts">
-                  <li>
-                    <span>{t('Activer ou désactiver la règle')}</span>
-                    <kbd>{formatShortcutBinding(bindings['map.toggleMeasurement'])}</kbd>
-                  </li>
-                  <li>
-                    <span>{t('Sélectionner ou désélectionner un point par clic')}</span>
-                    <kbd>{formatShortcutBinding(bindings['map.measurement.selectPoint'])}</kbd>
-                  </li>
-                  <li>
-                    <span>{t('Étendre la sélection jusqu’au point cliqué')}</span>
-                    <kbd>{formatShortcutBinding(bindings['map.measurement.extendSelection'])}</kbd>
-                  </li>
-                  <li>
-                    <span>{t('Sélectionner les points dans un rectangle')}</span>
-                    <kbd>{formatShortcutBinding(bindings['map.measurement.boxSelection'])}</kbd>
-                  </li>
-                  <li>
-                    <span>{t('Supprimer les points sélectionnés')}</span>
-                    <kbd>{formatShortcutBinding(bindings['map.measurement.deleteSelection'])}</kbd>
-                  </li>
-                </ul>
+                <h3>{t('Petits pays et îles')}</h3>
+                <p>
+                  {t(
+                    'Pour un petit pays insulaire, essaie de cliquer dans la mer juste à côté de ses terres. La zone de sélection est élargie autour des îles. Pour un archipel, vise l’île la plus proche. Les grandes terres voisines restent prioritaires à l’intérieur de leurs frontières.'
+                  )}
+                </p>
               </article>
-            )}
-            <article>
-              <h3>{t('Petits pays et îles')}</h3>
-              <p>
-                {t(
-                  'Pour un petit pays insulaire, essaie de cliquer dans la mer juste à côté de ses terres. La zone de sélection est élargie autour des îles. Pour un archipel, vise l’île la plus proche. Les grandes terres voisines restent prioritaires à l’intérieur de leurs frontières.'
-                )}
-              </p>
-            </article>
-            <article>
-              <h3>{t('Navigation au clavier')}</h3>
-              <p>
-                {t(
-                  isMeasurementActive
-                    ? 'Avec la règle active, maintiens Option et clique sur les points pour les sélectionner ou désélectionner. Deux points sélectionnés mesurent la distance directe ; à partir de trois, la mesure donne leur périmètre. Ctrl + Option étend la sélection jusqu’au point cliqué. Maintiens Commande et fais glisser pour tracer un rectangle de sélection. Fais glisser un point sélectionné pour le déplacer, ou pour déplacer ensemble tous les points sélectionnés ; Delete les supprime. Le parcours des petits territoires reprend quand la règle est désactivée.'
-                    : 'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.'
-                )}
-              </p>
-            </article>
-            <article>
-              <h3>{t('Recherche')}</h3>
-              <p>
-                {t('Cherche un pays, un territoire ou une capitale dans le champ en haut à gauche.')}
-              </p>
-            </article>
-          </section>
-        )}
-      </div>
+              <article>
+                <h3>{t('Navigation au clavier')}</h3>
+                <p>
+                  {t(
+                    isMeasurementActive
+                      ? 'Avec la règle active, clique sur un point existant pour le sélectionner seul. Option-clic ajoute ou retire des points de la sélection. Deux points sélectionnés mesurent la distance directe ; à partir de trois, la mesure donne leur périmètre. Ctrl + Option étend la sélection jusqu’au point cliqué. Maintiens Commande et fais glisser pour tracer un rectangle de sélection. Fais glisser un point sélectionné pour le déplacer, ou pour déplacer ensemble tous les points sélectionnés ; Delete les supprime. Le parcours des petits territoires reprend quand la règle est désactivée.'
+                      : 'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.'
+                  )}
+                </p>
+              </article>
+              <article>
+                <h3>{t('Recherche')}</h3>
+                <p>
+                  {t(
+                    'Cherche un pays, un territoire ou une capitale dans le champ en haut à gauche.'
+                  )}
+                </p>
+              </article>
+            </section>
+          )}
+        </div>
 
-      <div className="map-search">
-        <label className="map-search-label" htmlFor="country-search">
-          {t('Chercher un pays ou une capitale')}
-        </label>
-        <div className="map-search-input-row">
-          <span aria-hidden="true" className="map-search-icon">
-            ⌕
-          </span>
-          <input
-            id="country-search"
-            className="map-search-input"
-            type="search"
-            placeholder={t('Ex. France, Paris, Canada…')}
-            autoComplete="off"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={searchIsOpen && searchQuery.trim().length > 0}
-            aria-controls="country-search-results"
-            value={searchQuery}
-            onChange={(event) => {
-              updateInteractionState({
-                searchQuery: event.target.value,
-                searchIsOpen: true,
-                selectedEntityIds: [],
-                selectedSourceFeatureId: null,
-                selectionSource: null,
-                selectedSearchKind: null
-              })
-              onCountryDeselected?.()
-            }}
-            onFocus={() => updateInteractionState({ searchIsOpen: true })}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') updateInteractionState({ searchIsOpen: false })
-              if (event.key === 'Enter' && searchResults[0]) {
-                event.preventDefault()
-                selectSearchResult(searchResults[0])
-              }
-            }}
-          />
-          {searchQuery && (
-            <button
-              className="map-search-clear"
-              type="button"
-              aria-label={t('Effacer la recherche et la sélection')}
-              onClick={() => {
+        <div className="map-search">
+          <label className="map-search-label" htmlFor="country-search">
+            {t('Chercher un pays ou une capitale')}
+          </label>
+          <div className="map-search-input-row">
+            <span aria-hidden="true" className="map-search-icon">
+              ⌕
+            </span>
+            <input
+              id="country-search"
+              className="map-search-input"
+              type="search"
+              placeholder={t('Ex. France, Paris, Canada…')}
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={searchIsOpen && searchQuery.trim().length > 0}
+              aria-controls="country-search-results"
+              value={searchQuery}
+              onChange={(event) => {
                 updateInteractionState({
-                  searchQuery: '',
-                  searchIsOpen: false,
+                  searchQuery: event.target.value,
+                  searchIsOpen: true,
                   selectedEntityIds: [],
                   selectedSourceFeatureId: null,
                   selectionSource: null,
@@ -6520,82 +6895,107 @@ function WorldMap({
                 })
                 onCountryDeselected?.()
               }}
-            >
-              ×
-            </button>
-          )}
-          {selectedSearchCapital && (
-            <span
-              className="map-search-selected-capital-icon"
-              title={`${t('Capitale de')} ${selectedSearchCapital.country.displayName}`}
-              aria-label={`${t('Capitale de')} ${selectedSearchCapital.country.displayName}`}
-              role="img"
-            >
-              🏙️
-            </span>
-          )}
-          {selectedSearchCountry?.alpha2 && (
-            <img
-              className="map-search-selected-flag"
-              src={getFlagImageSource(selectedSearchCountry.alpha2)}
-              alt={`${t('Drapeau de')} ${selectedSearchCountry.displayName}`}
+              onFocus={() => updateInteractionState({ searchIsOpen: true })}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') updateInteractionState({ searchIsOpen: false })
+                if (event.key === 'Enter' && searchResults[0]) {
+                  event.preventDefault()
+                  selectSearchResult(searchResults[0])
+                }
+              }}
             />
-          )}
-        </div>
-        {searchIsOpen && searchQuery.trim() && (
-          <div
-            id="country-search-results"
-            className="map-search-results"
-            role="listbox"
-            aria-label={t('Résultats de recherche')}
-          >
-            {searchResults.length ? (
-              searchResults.map((country) => (
-                <button
-                  key={
-                    country.kind === 'capital'
-                      ? `capital:${country.country.sourceFeatureId}:${country.displayName}`
-                      : `country:${country.sourceFeatureId}:${country.displayName}`
-                  }
-                  type="button"
-                  className="map-search-result"
-                  data-result-kind={country.kind}
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => selectSearchResult(country)}
-                >
-                  {country.kind === 'capital' ? (
-                    <>
-                      <span className="map-search-result-capital-icon" aria-hidden="true">
-                        🏙️
-                      </span>
-                      <span className="map-search-result-copy">
-                        <span>{country.displayName}</span>
-                        <small>
-                          {t('Capitale de')} {country.country.displayName}
-                        </small>
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{country.displayName}</span>
-                      {country.alpha2 && (
-                        <img
-                          className="map-search-result-flag"
-                          src={getFlagImageSource(country.alpha2)}
-                          alt=""
-                        />
-                      )}
-                    </>
-                  )}
-                </button>
-              ))
-            ) : (
-              <div className="map-search-empty">{t('Aucun pays ni capitale trouvé')}</div>
+            {searchQuery && (
+              <button
+                className="map-search-clear"
+                type="button"
+                aria-label={t('Effacer la recherche et la sélection')}
+                onClick={() => {
+                  updateInteractionState({
+                    searchQuery: '',
+                    searchIsOpen: false,
+                    selectedEntityIds: [],
+                    selectedSourceFeatureId: null,
+                    selectionSource: null,
+                    selectedSearchKind: null
+                  })
+                  onCountryDeselected?.()
+                }}
+              >
+                ×
+              </button>
+            )}
+            {selectedSearchCapital && (
+              <span
+                className="map-search-selected-capital-icon"
+                title={`${t('Capitale de')} ${selectedSearchCapital.country.displayName}`}
+                aria-label={`${t('Capitale de')} ${selectedSearchCapital.country.displayName}`}
+                role="img"
+              >
+                🏙️
+              </span>
+            )}
+            {selectedSearchCountry?.alpha2 && (
+              <img
+                className="map-search-selected-flag"
+                src={getFlagImageSource(selectedSearchCountry.alpha2)}
+                alt={`${t('Drapeau de')} ${selectedSearchCountry.displayName}`}
+              />
             )}
           </div>
-        )}
-      </div>
+          {searchIsOpen && searchQuery.trim() && (
+            <div
+              id="country-search-results"
+              className="map-search-results"
+              role="listbox"
+              aria-label={t('Résultats de recherche')}
+            >
+              {searchResults.length ? (
+                searchResults.map((country) => (
+                  <button
+                    key={
+                      country.kind === 'capital'
+                        ? `capital:${country.country.sourceFeatureId}:${country.displayName}`
+                        : `country:${country.sourceFeatureId}:${country.displayName}`
+                    }
+                    type="button"
+                    className="map-search-result"
+                    data-result-kind={country.kind}
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => selectSearchResult(country)}
+                  >
+                    {country.kind === 'capital' ? (
+                      <>
+                        <span className="map-search-result-capital-icon" aria-hidden="true">
+                          🏙️
+                        </span>
+                        <span className="map-search-result-copy">
+                          <span>{country.displayName}</span>
+                          <small>
+                            {t('Capitale de')} {country.country.displayName}
+                          </small>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{country.displayName}</span>
+                        {country.alpha2 && (
+                          <img
+                            className="map-search-result-flag"
+                            src={getFlagImageSource(country.alpha2)}
+                            alt=""
+                          />
+                        )}
+                      </>
+                    )}
+                  </button>
+                ))
+              ) : (
+                <div className="map-search-empty">{t('Aucun pays ni capitale trouvé')}</div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {isMeasurementActive && (
         <MapMeasurementPanel
