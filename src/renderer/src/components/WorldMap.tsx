@@ -2979,7 +2979,11 @@ function WorldMap({
     ? activeWrongAnswerTarget.entityId
       ? ['==', ['get', 'entityId'], activeWrongAnswerTarget.entityId]
       : ['==', ['to-string', ['get', 'sourceId']], String(activeWrongAnswerTarget.sourceFeatureId)]
-    : ['==', 1, 0]) as unknown as FilterSpecification
+    : [
+        '==',
+        ['to-string', ['get', 'sourceId']],
+        '__no_wrong_answer_target__'
+      ]) as unknown as FilterSpecification
 
   useEffect(() => {
     const map = mapRef.current?.getMap()
