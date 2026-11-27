@@ -2,14 +2,18 @@ import { useMemo, useState } from 'react'
 import { useLanguage } from '../data/i18n'
 import { quizRegions, type QuizRegion } from '../data/quiz/countryContinents'
 import type { QuizSetup } from '../data/quiz/quizConfiguration'
-import { getSimpleQuizCountryPool, type SimpleQuizDifficulty } from '../data/quiz/simpleQuiz'
+import {
+  getSimpleQuizCountryPool,
+  type SimpleQuizCategory,
+  type SimpleQuizDifficulty,
+  type SimpleQuizPlayStyle
+} from '../data/quiz/simpleQuiz'
 import {
   createSimpleMarineQuizQuestions,
   type SimpleMarineQuizQuestion
 } from '../data/quiz/simpleMarineQuiz'
 
-export type SimpleQuizCategory = 'country' | 'capital' | 'flag' | 'marine'
-export type SimpleQuizPlayStyle = 'find' | 'eliminate' | 'choices'
+export type { SimpleQuizCategory, SimpleQuizPlayStyle } from '../data/quiz/simpleQuiz'
 
 type SimpleQuizSetupProps = {
   availableCountryAlpha2s: readonly string[]

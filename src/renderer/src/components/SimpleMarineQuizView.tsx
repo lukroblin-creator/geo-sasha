@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import WorldMap from './WorldMapLoader'
 import { AppModeSwitcher, type AppPrimaryMode } from './AppModeSwitcher'
 import { useLanguage } from '../data/i18n'
 import { shuffleItems } from '../data/quiz/useQuizSession'
-import type { SimpleQuizPlayStyle } from './SimpleQuizSetup'
+import type { SimpleQuizPlayStyle } from '../data/quiz/simpleQuiz'
 import type { SimpleMarineQuizQuestion } from '../data/quiz/simpleMarineQuiz'
+import { QuizScoreHighlight } from './QuizScoreHighlight'
 
 type SimpleMarineQuizViewProps = {
   questions: SimpleMarineQuizQuestion[]
@@ -17,6 +18,7 @@ type SimpleMarineQuizViewProps = {
   onOpenStatistics: () => void
   onStop: () => void
   onSwitchToCurious: () => void
+  onCompleted: (score: number, total: number) => void
 }
 
 export function SimpleMarineQuizView({
@@ -29,7 +31,8 @@ export function SimpleMarineQuizView({
   onModeChange,
   onOpenStatistics,
   onStop,
-  onSwitchToCurious
+  onSwitchToCurious,
+  onCompleted
 }: SimpleMarineQuizViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
   const randomizedQuestions = useMemo(() => shuffleItems(questions), [questions])
@@ -37,10 +40,12 @@ export function SimpleMarineQuizView({
   const [attempts, setAttempts] = useState(0)
   const [score, setScore] = useState(0)
   const [settled, setSettled] = useState(false)
-  const [revealed, setRevealed] = useState(false)
+  const [recentCorrectQuestion, setRecentCorrectQuestion] =
+    useState<SimpleMarineQuizQuestion | null>(null)
   const [choicesVisible, setChoicesVisible] = useState(showChoicesAtStart)
   const [feedback, setFeedback] = useState('')
   const [eliminatedIds, setEliminatedIds] = useState<string[]>([])
+  const completionRecorded = useRef(false)
   const question = randomizedQuestions[questionIndex]
   const completed = questionIndex >= randomizedQuestions.length
   const marineChoices = useMemo(() => {
@@ -60,30 +65,37 @@ export function SimpleMarineQuizView({
       )
       return
     }
-    setScore((current) => current + (attempts === 0 ? 1 : Math.max(0.1, 1 / (attempts + 1))))
-    setSettled(true)
-    setFeedback(t('Bonne réponse !'))
+    const earnedPoints = attempts === 0 ? 1 : Math.max(0.1, 1 / (attempts + 1))
+    const nextScore = score + earnedPoints
+    setScore(nextScore)
     if (playStyle === 'eliminate') {
       setEliminatedIds((current) =>
         current.includes(question.id) ? current : [...current, question.id]
       )
     }
+    advance(nextScore, true)
   }
 
-  const advance = (): void => {
+  const advance = (completedScore = score, answeredCorrectly = false): void => {
+    setRecentCorrectQuestion(
+      answeredCorrectly && questionIndex + 1 < randomizedQuestions.length ? question : null
+    )
+    if (questionIndex === randomizedQuestions.length - 1 && !completionRecorded.current) {
+      completionRecorded.current = true
+      onCompleted(completedScore, randomizedQuestions.length)
+    }
     setQuestionIndex((current) => current + 1)
     setAttempts(0)
     setSettled(false)
-    setRevealed(false)
     setChoicesVisible(showChoicesAtStart)
     setFeedback('')
   }
 
   const revealAnswer = (): void => {
     if (!question || settled) return
-    setRevealed(true)
+    setRecentCorrectQuestion(null)
     setSettled(true)
-    setFeedback(`${t('Réponse')} : ${question.name}`)
+    setFeedback(`${t('Pas de réponse')} · ${t('Réponse')} : ${question.name}`)
   }
 
   return (
@@ -122,6 +134,12 @@ export function SimpleMarineQuizView({
 
       <main className="simple-marine-workspace">
         <section className="simple-marine-map-panel" aria-label={t('Carte des mers et océans')}>
+          {!completed && question && (
+            <div className="simple-marine-map-clue">
+              <span>{t(question.kind === 'ocean' ? 'OCÉAN À TROUVER' : 'MER À TROUVER')}</span>
+              <strong>{question.name}</strong>
+            </div>
+          )}
           <WorldMap
             showBorders
             showLabels={false}
@@ -132,18 +150,30 @@ export function SimpleMarineQuizView({
             marineQuizActive={!completed && !settled}
             onMarineQuizClick={answer}
             quizEliminatedMarineIds={eliminatedIds}
+            quizChoiceMarineIds={
+              playStyle === 'choices' && choicesVisible && !settled
+                ? marineChoices.map((choice) => choice.id)
+                : []
+            }
           />
         </section>
 
         <aside className="simple-marine-question-panel">
+          {recentCorrectQuestion && (
+            <div className="simple-marine-recent-answer" role="status">
+              <span>{t('Réponse précédente')}</span>
+              <strong>{recentCorrectQuestion.name}</strong>
+              <small>{t('Bonne réponse !')}</small>
+            </div>
+          )}
           {completed ? (
             <>
               <span className="section-label">{t('BILAN')}</span>
               <h2>{t('Partie terminée !')}</h2>
-              <p>
-                {t('Ton score')} : {score.toLocaleString(language, { maximumFractionDigits: 1 })} /{' '}
-                {randomizedQuestions.length}
-              </p>
+              <QuizScoreHighlight
+                label={t('Ton score')}
+                value={`${score.toLocaleString(language, { maximumFractionDigits: 1 })} / ${randomizedQuestions.length}`}
+              />
               <button className="quiz-next-button" type="button" onClick={onStop}>
                 {t('Retour au mode Simple')}
               </button>
@@ -157,29 +187,9 @@ export function SimpleMarineQuizView({
               <p>{t('Clique sur la carte dans cette étendue d’eau.')}</p>
               {playStyle === 'choices' &&
                 (choicesVisible ? (
-                  <div
-                    className="simple-quiz-answer-choice-grid"
-                    role="group"
-                    aria-label={t('Propositions de réponse')}
-                  >
-                    {marineChoices.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        disabled={settled}
-                        className={
-                          settled && choice.id === question.id
-                            ? revealed
-                              ? undefined
-                              : 'is-correct'
-                            : undefined
-                        }
-                        onClick={() => answer(choice.id)}
-                      >
-                        {choice.name}
-                      </button>
-                    ))}
-                  </div>
+                  <p className="simple-quiz-choice-map-hint" role="status">
+                    {t('Clique sur une zone marine verte sur la carte.')}
+                  </p>
                 ) : (
                   <button
                     className="simple-quiz-reveal-choices"
@@ -200,7 +210,7 @@ export function SimpleMarineQuizView({
                     {t('Voir la réponse')}
                   </button>
                 ) : (
-                  <button type="button" className="quiz-next-button" onClick={advance}>
+                  <button type="button" className="quiz-next-button" onClick={() => advance()}>
                     {questionIndex === randomizedQuestions.length - 1
                       ? t('Voir le résultat')
                       : t('Question suivante')}

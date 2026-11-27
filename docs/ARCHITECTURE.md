@@ -1,6 +1,6 @@
 # Architecture de World Atlas
 
-**Dernière révision : 26 novembre 2026**
+**Dernière révision : 27 novembre 2026**
 
 ## Vue d’ensemble
 
@@ -14,23 +14,26 @@ Le renderer est organisé par domaine :
 - `AppModeSwitcher.tsx` porte la navigation compacte commune, les commandes système et le titre de page ; dans certaines vues, sa barre reste visible et repliable, avec un menu qui gère séparément le survol et l’épinglage au clic.
 - `WorldMapLoader.tsx` charge le moteur cartographique uniquement lorsqu'une vue qui contient une carte est affichée. Les contrôles de caméra et ses calculs d'orientation sont isolés dans `WorldMapCameraControls.tsx` et `worldMapCamera.ts`.
 - La sélection cartographique est répartie entre `worldMapCountrySelection.ts`, `useWorldMapCountrySelection.ts` et `data/geography/countryHitTesting.ts`.
-- `mapMagnifierUtils.ts` calcule le grossissement, le ralentissement du pointeur et les dimensions de la loupe ; `MapMagnifier.tsx` rend la vue cartographique agrandie partagée par les modes. `WorldMap.tsx` relie les gestes verticaux au zoom, les gestes horizontaux à la taille et utilise Pointer Lock pour garder un déplacement continu aux bords de fenêtre.
+- `mapMagnifierUtils.ts` calcule le grossissement, le ralentissement du pointeur et les dimensions de la loupe ; `MapMagnifier.tsx` rend la vue cartographique agrandie partagée par les modes. `WorldMap.tsx` relie les gestes verticaux au zoom, les gestes horizontaux à la taille, traite le pincement du pavé tactile comme un zoom en caméra orbitale et utilise Pointer Lock pour garder un déplacement continu aux bords de fenêtre.
 - Les masques utilisent `worldMapOpacityMasks.ts`, `worldMapMaskGeometry.ts` et `data/geography/opacityMaskLogic.ts`, tandis que `MapLayerManager.tsx` porte leur interface de pile.
 - Le rendu polaire du globe est isolé dans `worldMapPolarTexture.ts`, `polarTextureBlend.ts` et `useWorldMapGlobeTexture.ts`.
 - Le système de raccourcis est centralisé dans `data/keyboardShortcuts.tsx` et `data/shortcutKeys.ts`. `SettingsMenu.tsx` et `ShortcutKeyboardDialog.tsx` éditent les associations via le même fournisseur ; `shortcutKeyboardLayout.ts` décrit le clavier visuel.
 - `data/geography/` regroupe les entités, géométries, données physiques et règles de calques.
+- `worldMapRiverLabels.ts` indexe les noms multilingues des cours d’eau et replace une ancre d’étiquette hors champ sur un point visible du cours d’eau correspondant.
 - `data/geography/perspectiveSelection.ts` gère la sélection temporaire, l’ajout des sélections rectangulaires, le regroupement géométrique et le facteur de déformation Mercator du mode « Perspective corrigée » ; `WorldMap.tsx` reprend la sélection existante de la carte, interroge les géométries visibles dans le rectangle et orchestre le glissement et le rendu des aperçus sans modifier les géométries sources.
-- `data/geography/mapMeasurement.ts` porte les calculs géodésiques, conversions d’unités et règles de sélection des segments ; `MapMeasurementPanel.tsx` présente les coordonnées et mesures ; `WorldMap.tsx` connecte l’outil au pointeur et aux couches MapLibre en Exploration.
+- `data/geography/mapMeasurement.ts` porte les calculs géodésiques, conversions d’unités et règles de sélection des segments ; `worldMapMeasurementData.ts` prépare les GeoJSON des lignes et points à rendre ; `MapMeasurementPanel.tsx` présente les coordonnées et mesures ; `WorldMap.tsx` connecte l’outil au pointeur et aux couches MapLibre en Exploration.
 - `data/geography/marineLabels.json` fournit les géométries hors ligne des mers et océans. `marineRegions.ts` fusionne les entrées hémisphériques ayant le même nom localisé ; `marineLabelAnchors.ts`, appelé par `labelWorker.ts`, calcule leurs ancrages visibles ; `marineBoundaryAnimation.ts` produit le contour progressif survolé. `MapLayerControls.tsx` expose séparément les noms et le sous-calque des frontières marines ; `WorldMap.tsx` gère leur rendu MapLibre.
 - `data/geography/explorationViews.ts` place la vue système « Global » devant les vues personnelles sans modifier leur stockage.
 - `data/geography/countryComparatorTextQuery.ts` analyse et complète les requêtes textuelles du comparateur ; `CountryComparatorView.tsx` traduit ces expressions en critères du comparateur existant.
 - `data/quiz/` regroupe les questions, les réponses, les presets, les sessions et les statistiques de quiz.
-- `components/SimpleQuizSetup.tsx` présente le parcours Simple sans remplacer l’écran de configuration Curieux ; `data/quiz/simpleQuiz.ts` prépare les pools classés par superficie et les choix de réponse. `App.tsx` orchestre ces réglages et les rétablit après une partie Simple ; les ajouts cartographiques et de panneau ne s’activent qu’avec les propriétés de cette expérience.
+- `components/SimpleQuizSetup.tsx` présente le parcours Simple sans remplacer l’écran de configuration Curieux ; `data/quiz/simpleQuiz.ts` prépare les pools classés par superficie et les choix de réponse. `App.tsx` orchestre ces réglages et les rétablit après une partie Simple ; les ajouts cartographiques et de panneau ne s’activent qu’avec les propriétés de cette expérience. `WorldMap.tsx` colore les territoires et zones marines proposés lorsque le panneau Simple les révèle.
+- `quizHistory.ts` conserve les réglages propres aux parties Simple terminées. `simpleQuizStatistics.ts` filtre ces entrées et calcule le résumé utilisé par l’onglet dédié de `StatisticsView.tsx`, sans les mélanger à l’évolution par preset.
+- `components/QuizScoreHighlight.tsx` présente le score final de façon cohérente dans les écrans de fin de partie des différents modes.
 - `data/quiz/simpleMarineQuiz.ts` prépare les étendues marines pour Simple, classe leurs superficies et identifie la zone réellement cliquée ; `SimpleMarineQuizView.tsx` gère cette session dédiée. `WorldMap.tsx` réutilise ses géométries hors ligne et n’intercepte les clics de zones marines que lorsque ce quiz est actif.
 - `quizHistory.ts` conserve aussi les sommes et nombres d’échantillons de précision des clics faits frontières masquées ; `StatisticsView.tsx` en dérive la moyenne globale « Sans frontières ». Les anciens historiques restent valides sans ce champ facultatif.
 - `data/quiz/quizRewards.ts` calcule les accomplissements de manière déterministe depuis l’historique ; `QuizRewardsPanel.tsx` les présente dans les statistiques sans stockage distinct.
 - `data/quiz/regionalStatistics.ts` filtre les statistiques pays et attribue les sessions aux continents uniquement lorsque l’historique contient des réponses ou une configuration suffisamment précise.
-- `data/quiz/quizTiming.ts` porte les réglages, calculs de durée et clés stables de comparaison ; `quizPresetValidation.ts` valide les presets sans dépendre de leur interface de stockage.
+- `data/quiz/quizTiming.ts` porte les réglages, calculs de durée, création du bilan temporel et clés stables de comparaison ; `quizPresetValidation.ts` valide les presets sans dépendre de leur interface de stockage.
 - `workers/` contient le travail déporté, notamment celui des étiquettes cartographiques.
 - `assets/map-layers/` contient les textures hors ligne de la carte.
 
@@ -52,11 +55,11 @@ Le modèle d’ordre et d’opacité des calques est défini dans `data/geograph
 
 `ExplorationView.tsx` orchestre les calques, masques et vues enregistrées. Une vue sérialise également la caméra, la projection, les comparaisons et la sélection courante. `WorldMap.tsx` fournit l’état de caméra et reçoit une demande de restauration ; le stockage ne doit donc pas être déplacé dans la carte sans redéfinir cette interface.
 
-L’outil de mesure de l’Exploration conserve ses points uniquement pendant la durée de vie de la vue. Les coordonnées restent dans le domaine géographique ; les longueurs utilisent des arcs de grand cercle et les aires une formule sphérique. `WorldMap.tsx` projette ces points pour les interactions et le rendu, avec une géométrie de ligne interrompue à l’antiméridien.
+L’outil de mesure de l’Exploration conserve ses points uniquement pendant la durée de vie de la vue. Les coordonnées restent dans le domaine géographique ; les longueurs utilisent des arcs de grand cercle et les aires une formule sphérique. `worldMapMeasurementData.ts` prépare les géométries GeoJSON à partir de ces coordonnées et coupe les lignes au passage de l’antiméridien. `WorldMap.tsx` projette les points pour les interactions et relie ces données aux couches MapLibre.
 
 La vue système « Global » est construite dans `ExplorationView.tsx` à partir des réglages cartographiques par défaut et reste séparée des vues personnelles persistées. Les notifications de chargement d’images de drapeaux sont regroupées dans `MapFlagOverlay.tsx` pour éviter de recalculer l’ensemble des couches SVG à chaque événement rapproché.
 
-Pour les quiz, `data/quiz/` fournit les données et la logique de session. `QuizPanels.tsx` gère la saisie et le retour des réponses. `App.tsx` relie ces réponses à la carte, aux scores, aux statistiques et à l’historique.
+Pour les quiz, `data/quiz/` fournit les données et la logique de session. `QuizPanels.tsx` gère la saisie et le retour des réponses. `App.tsx` relie ces réponses à la carte, aux scores, aux statistiques et à l’historique ; il enchaîne automatiquement les questions dont la réponse cartographique est complète et garde le dernier résultat visible pendant l’affichage des prochains indices sur la carte.
 
 `App.tsx` démarre et arrête les horloges des parties, transmet le temps aux modes spéciaux, et associe chaque résultat à un instantané de configuration. `useQuizSession.ts` applique les expirations au quiz classique ; les vues Estimation et Dessine les frontières traitent leurs propres résultats d’expiration. `StatisticsView.tsx` compare les durées par clé stable de configuration et exclut les parties expirées ou incomplètes du classement.
 
@@ -115,7 +118,9 @@ Lancer `npm run verify` avant de valider une modification. Cette commande vérif
 - `tests/regional-statistics.test.mts` couvre la portée pays par continent et l’attribution prudente des sessions des modes spéciaux.
 - `tests/data-integrity.test.mts` vérifie les liens entre catalogues, profils, territoires et les principales contraintes structurelles des données. Il ne remplace pas une vérification documentaire des faits.
 - `tests/map-interaction.test.mts` couvre les règles déterministes de hitzone, de présélection clavier et de transparence des masques.
+- `tests/map-measurement.test.mts` vérifie les calculs et la préparation des géométries de l’outil Règle ; `tests/map-physical-labels.test.mts` couvre le placement des étiquettes de cours d’eau hors écran.
 - `tests/map-camera.test.mts` couvre les conversions d'orientation et les rotations composées de la caméra.
+- `tests/quiz-timing-history.test.mts` vérifie la création du bilan de chrono et de minuteur enregistré dans l’historique.
 - `tests/keyboard-shortcuts.test.mts` couvre les dispositions de clavier, notamment Option sur les claviers Mac français et américains, ainsi que les modificateurs utilisés seuls.
 
 Quand un comportement cartographique change, ajouter ou ajuster d’abord un cas déterministe dans la suite de carte. La validation visuelle dans l’application reste nécessaire pour les gestes et le rendu MapLibre.

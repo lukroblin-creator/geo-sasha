@@ -17,6 +17,15 @@ import type { CountryQuizStatsByAlpha2 } from '../data/quiz/countryQuizStats'
 import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
 import type { QuizPreset } from '../data/quiz/presets'
 import { formatDuration } from '../data/quiz/quizTiming'
+import {
+  getSimpleQuizStatistics,
+  type SimpleQuizStatisticsFilters
+} from '../data/quiz/simpleQuizStatistics'
+import type {
+  SimpleQuizCategory,
+  SimpleQuizDifficulty,
+  SimpleQuizPlayStyle
+} from '../data/quiz/simpleQuiz'
 import { QuizRewardsPanel } from './QuizRewardsPanel'
 import { useLanguage, type AppLanguage } from '../data/i18n'
 import { AppModeSwitcher, type AppPrimaryMode } from './AppModeSwitcher'
@@ -62,6 +71,22 @@ const quizModes: QuizMode[] = [
   'draw-borders'
 ]
 const countryQuizModes: QuizMode[] = ['flags', 'capitals', 'custom', 'knowledge']
+const simpleCategoryLabels: Record<SimpleQuizCategory, string> = {
+  country: 'Pays',
+  capital: 'Capitales',
+  flag: 'Drapeaux',
+  marine: 'Océans et mers'
+}
+const simplePlayStyleLabels: Record<SimpleQuizPlayStyle, string> = {
+  find: 'Trouver',
+  eliminate: 'Éliminer',
+  choices: 'Propositions'
+}
+const simpleDifficultyLabels: Record<SimpleQuizDifficulty, string> = {
+  easy: 'Facile',
+  medium: 'Moyen',
+  expert: 'Expert'
+}
 
 function percent(rate: number | null): string {
   return rate === null ? '—' : `${Math.round(rate * 100)} %`
@@ -107,9 +132,9 @@ export function StatisticsView({
   savedPresets
 }: StatisticsViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
-  const [page, setPage] = useState<'countries' | 'history' | 'preset' | 'best-times' | 'rewards'>(
-    'countries'
-  )
+  const [page, setPage] = useState<
+    'countries' | 'history' | 'preset' | 'simple' | 'best-times' | 'rewards'
+  >('countries')
   const [selectedPresetKey, setSelectedPresetKey] = useState('')
   const [selectedAlpha2, setSelectedAlpha2] = useState<string | null>(null)
   const [selectedContinent, setSelectedContinent] = useState<QuizRegion>('world')
@@ -121,6 +146,12 @@ export function StatisticsView({
   const [bestTimeMode, setBestTimeMode] = useState<'all' | 'stopwatch' | 'countdown'>('all')
   const [bestTimePreset, setBestTimePreset] = useState('all')
   const [bestTimeConfiguration, setBestTimeConfiguration] = useState('all')
+  const [simpleFilters, setSimpleFilters] = useState<SimpleQuizStatisticsFilters>({
+    category: 'all',
+    playStyle: 'all',
+    region: 'all',
+    difficulty: 'all'
+  })
 
   const rows = useMemo(() => getCountryRows(countryStats, language), [countryStats, language])
   const scopedRows = rows.filter(
@@ -287,6 +318,11 @@ export function StatisticsView({
         (second.timing?.elapsedMilliseconds ?? Number.POSITIVE_INFINITY)
     )
 
+  const simpleStatistics = useMemo(
+    () => getSimpleQuizStatistics(quizHistory, simpleFilters),
+    [quizHistory, simpleFilters]
+  )
+
   const selectCountry = (alpha2: string): void => setSelectedAlpha2(alpha2)
 
   return (
@@ -336,6 +372,13 @@ export function StatisticsView({
           onClick={() => setPage('preset')}
         >
           {t('Évolution par preset')}
+        </button>
+        <button
+          type="button"
+          className={page === 'simple' ? 'is-active' : ''}
+          onClick={() => setPage('simple')}
+        >
+          {t('Mode Simple')}
         </button>
         <button
           type="button"
@@ -764,6 +807,181 @@ export function StatisticsView({
                 <p>
                   {t('Les parties terminées apparaîtront ici avec leurs réglages et leur score.')}
                 </p>
+              </div>
+            )}
+          </section>
+        ) : page === 'simple' ? (
+          <section className="quiz-history-page simple-quiz-statistics-page">
+            <div className="statistics-section-heading">
+              <div>
+                <h2>{t('Statistiques du mode Simple')}</h2>
+                <p>{t('Filtre les parties terminées selon leurs réglages.')}</p>
+              </div>
+            </div>
+            <div className="simple-quiz-statistics-filters">
+              <label>
+                <span>{t('Catégorie')}</span>
+                <select
+                  aria-label={t('Filtrer par catégorie')}
+                  value={simpleFilters.category}
+                  onChange={(event) =>
+                    setSimpleFilters((current) => ({
+                      ...current,
+                      category: event.target.value as SimpleQuizStatisticsFilters['category']
+                    }))
+                  }
+                >
+                  <option value="all">{t('Toutes les catégories')}</option>
+                  {Object.entries(simpleCategoryLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('Style de jeu')}</span>
+                <select
+                  aria-label={t('Filtrer par style de jeu')}
+                  value={simpleFilters.playStyle}
+                  onChange={(event) =>
+                    setSimpleFilters((current) => ({
+                      ...current,
+                      playStyle: event.target.value as SimpleQuizStatisticsFilters['playStyle']
+                    }))
+                  }
+                >
+                  <option value="all">{t('Tous les styles')}</option>
+                  {Object.entries(simplePlayStyleLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('Zone')}</span>
+                <select
+                  aria-label={t('Filtrer par zone')}
+                  value={simpleFilters.region}
+                  onChange={(event) =>
+                    setSimpleFilters((current) => ({
+                      ...current,
+                      region: event.target.value as SimpleQuizStatisticsFilters['region']
+                    }))
+                  }
+                >
+                  <option value="all">{t('Toutes les zones')}</option>
+                  {quizRegions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {t(region.label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('Difficulté')}</span>
+                <select
+                  aria-label={t('Filtrer par difficulté')}
+                  value={simpleFilters.difficulty}
+                  onChange={(event) =>
+                    setSimpleFilters((current) => ({
+                      ...current,
+                      difficulty: event.target.value as SimpleQuizStatisticsFilters['difficulty']
+                    }))
+                  }
+                >
+                  <option value="all">{t('Toutes les difficultés')}</option>
+                  {Object.entries(simpleDifficultyLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <section className="statistics-summary simple-quiz-statistics-summary">
+              <article className="statistics-card">
+                <span>{t('Parties jouées')}</span>
+                <strong>{simpleStatistics.completedGames}</strong>
+              </article>
+              <article className="statistics-card">
+                <span>{t('Score moyen')}</span>
+                <strong>
+                  {percent(
+                    simpleStatistics.averageScorePercent === null
+                      ? null
+                      : simpleStatistics.averageScorePercent / 100
+                  )}
+                </strong>
+              </article>
+              <article className="statistics-card">
+                <span>{t('Meilleur score')}</span>
+                <strong>
+                  {percent(
+                    simpleStatistics.bestScorePercent === null
+                      ? null
+                      : simpleStatistics.bestScorePercent / 100
+                  )}
+                </strong>
+              </article>
+              <article className="statistics-card statistics-card-highlight">
+                <span>{t('Dernier score')}</span>
+                <strong>
+                  {percent(
+                    simpleStatistics.latestScorePercent === null
+                      ? null
+                      : simpleStatistics.latestScorePercent / 100
+                  )}
+                </strong>
+              </article>
+            </section>
+
+            <div className="statistics-section-heading simple-quiz-statistics-history-heading">
+              <div>
+                <h2>{t('Historique des parties')}</h2>
+                <p>{t('Les filtres s’appliquent aux statistiques et à cet historique.')}</p>
+              </div>
+            </div>
+            {simpleStatistics.entries.length ? (
+              <div className="quiz-history-list">
+                {simpleStatistics.entries.map((entry) => {
+                  const settings = entry.simple!
+                  const regionLabel =
+                    quizRegions.find((region) => region.id === settings.region)?.label ??
+                    'Monde entier'
+                  return (
+                    <article className="quiz-history-card simple-quiz-history-card" key={entry.id}>
+                      <div className="quiz-history-card-heading">
+                        <div>
+                          <strong>{t(simpleCategoryLabels[settings.category])}</strong>
+                          <span>{formatHistoryDate(entry.completedAt, language)}</span>
+                        </div>
+                        <b>
+                          {formatPoints(entry.score, language)} /{' '}
+                          {formatPoints(entry.total, language)}
+                        </b>
+                      </div>
+                      <div className="quiz-history-settings">
+                        <span>{t(simplePlayStyleLabels[settings.playStyle])}</span>
+                        <span>{t(regionLabel)}</span>
+                        <span>{t(simpleDifficultyLabels[settings.difficulty])}</span>
+                        {settings.playStyle === 'choices' && (
+                          <span>
+                            {settings.choiceCount} {t('propositions')} ·{' '}
+                            {t(settings.showChoicesAtStart ? 'Dès le départ' : 'À la demande')}
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="statistics-empty-selection">
+                <h2>{t('Aucune partie ne correspond aux filtres')}</h2>
+                <p>{t('Termine une partie Simple pour la retrouver ici.')}</p>
               </div>
             )}
           </section>

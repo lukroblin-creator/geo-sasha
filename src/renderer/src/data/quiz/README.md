@@ -25,6 +25,12 @@ It attributes Estimation and Draw Borders sessions regionally only when their
 stored configuration identifies one continent or a set of countries contained
 entirely within it.
 
+Completed Simple games are tagged in `quizHistory.ts` with their category,
+play style, region, difficulty, and proposal settings. The Statistics view uses
+`simpleQuizStatistics.ts` to apply independent filters and summarize only these
+tagged games. Older history entries without Simple metadata remain valid and
+are not inferred as Simple games.
+
 Quiz history may include an optional aggregate of map-click proximity scores
 recorded while borders were hidden. The statistics screen derives its global
 “Sans frontières” average from these samples; older entries without the field

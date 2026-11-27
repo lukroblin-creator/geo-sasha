@@ -1,6 +1,6 @@
 # Règles fonctionnelles à préserver
 
-**Dernière révision : 26 novembre 2026**
+**Dernière révision : 27 novembre 2026**
 
 Ce document rassemble les comportements explicitement demandés pendant la conception. Il sert de référence lors des corrections et refactorisations. Une demande explicite plus récente de Lucas peut modifier une règle ; le document doit alors être corrigé dans la même tâche.
 
@@ -17,6 +17,7 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 
 ## Carte et calques
 
+- Le zoom de la carte fonctionne au défilement de la molette et au pincement à deux doigts du pavé tactile, y compris en mode caméra orbitale.
 - L’ordre montré dans le gestionnaire doit être le même que l’ordre réellement rendu sur la carte.
 - Désactiver un calque doit le retirer visuellement, sans délai perceptible ni résidu de rendu.
 - La surbrillance de présélection et de sélection se dessine au-dessus de la couche visible la plus haute.
@@ -53,14 +54,26 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 
 ## Quiz
 
+- À la fin de toute partie, le score final est présenté dans un bloc visuellement mis en évidence, quel que soit le mode de jeu.
 - Le quiz propose deux expériences sélectionnables dans la barre supérieure : « Curieux » conserve l’interface configurable existante ; « Simple » offre un parcours rapide séparé. Les réglages temporaires de Simple ne remplacent pas les réglages Curieux.
 - Dans Simple, les catégories Pays, Capitales et Drapeaux affichent un indice puis attendent un clic sur le territoire correspondant. Les styles Trouver, Éliminer et Propositions sont propres à cette expérience ; les propositions peuvent apparaître dès le départ ou être révélées par le joueur.
+- Dans Simple, lorsque le style Propositions attend une réponse sur la carte, les choix sont indiqués en vert sur les territoires ou zones marines ; le joueur répond en cliquant sur la carte, pas sur un bouton portant leur nom.
+- Pour une réponse par drapeau, les filtres et les drapeaux proposés sont affichés en deux colonnes ; la grille des drapeaux utilise la hauteur disponible afin de limiter les défilements répétés.
+- Le bouton « Voir la réponse » est rouge dans tous les modes de quiz et toutes les apparences.
+- Le bouton de vérification des réponses s’intitule « Valider », apparaît en vert et reste fixe juste au-dessus de « Voir la réponse » pendant le défilement du panneau.
 - La difficulté Simple classe les pays de la zone choisie par superficie : Facile retient les 20 % les plus grands, Moyen les 50 % les plus grands, Expert tous les pays. Les données de superficie absentes sont rangées après les superficies connues afin qu’Expert conserve tout le catalogue.
-- Dans Simple, les mers et océans sont reconnus par clic dans leur géométrie marine hors ligne ; un clic sur leur seul libellé ne suffit pas. Lorsque mer et océan se chevauchent, la zone marine la plus petite est retenue. La difficulté applique la même proportion de superficies décroissantes à la zone choisie.
+- Dans Simple, les mers et océans sont reconnus par clic dans leur géométrie marine hors ligne ; un clic sur leur seul libellé ne suffit pas. Lorsque mer et océan se chevauchent, la zone marine la plus petite est retenue. La difficulté applique la même proportion de superficies décroissantes à la zone choisie. Une bonne réponse fait apparaître immédiatement la zone suivante sur la carte et reste brièvement dans le panneau de droite, jusqu’à la réponse ou la révélation suivante.
+- Les parties Simple terminées apparaissent dans un onglet Statistiques dédié, à côté de l’évolution par preset. Ses filtres catégorie, style de jeu, zone et difficulté se combinent et s’appliquent à la fois aux scores globaux et à l’historique affiché en dessous.
 - Les cases de réponse de base conservent leur fonctionnement existant.
+- Quand le drapeau sert d’indice et que le joueur doit saisir le nom du pays, les suggestions de pays n’affichent pas les drapeaux à côté des noms.
+- La saisie d’une capitale propose les capitales du catalogue local correspondant au début du texte, en ignorant les accents et les espaces. Une lettre omise au milieu du nom peut être tolérée pour retrouver la suggestion.
 - Une réponse textuelle ou choisie dans une autocomplétion n’est pas déclarée correcte dès la saisie. Le joueur doit déclencher une vérification afin qu’un mauvais essai puisse être compté et qu’il ne soit pas possible de tester gratuitement une suite de pays.
 - Lorsque plusieurs champs sont présents, la vérification valide les champs renseignés sans forcer les champs encore vides. Le joueur peut donc répondre progressivement ou tout vérifier en une fois.
 - Une réponse territoriale sur la carte se valide directement au clic lorsqu’il n’existe pas de moyen de tester sans conséquence : un mauvais territoire constitue immédiatement un mauvais essai.
+- Lorsqu’une question n’attend qu’une réponse sur la carte, une bonne réponse enchaîne automatiquement sur la question suivante. Le panneau de droite conserve les détails de cette bonne réponse pendant la question suivante, jusqu’à la réponse correcte ou la révélation suivante ; le joueur peut cliquer directement sur le prochain territoire pendant que les nouveaux indices apparaissent en haut au centre de la carte. Une révélation affiche « Pas de réponse » avec les informations de la solution et remplace les détails précédents. Après une révélation, le passage manuel à la question suivante efface ces informations. Les questions avec d’autres réponses attendues conservent leur validation complète.
+- Dans un quiz sur le Monde entier, chaque nouvelle question revient au cadrage mondial de base, dézoomé à la valeur 1. Les quiz limités à un continent gardent le cadrage de ce continent.
+- Quand un territoire est donné comme indice (« Territoire sur la carte »), la carte cadre la cible et la place au centre de l’affichage, avec un zoom modéré qui conserve autant que possible des repères voisins. Cette cible prioritaire remplace le cadrage mondial ou continental pour la question.
+- Pendant une partie, les réglages d’affichage cartographique sous la carte sont masqués afin d’agrandir la carte ; les indices restent visibles dans un encadré centré en haut de la carte.
 - En quiz cartographique, chaque clic affiche brièvement au-dessus du point choisi la précision estimée par rapport au territoire cible lorsque les frontières sont masquées. Avec les frontières visibles, ce retour apparaît à partir du troisième essai de réponse. Il sert d’indice et ne modifie pas le score.
 - Les statistiques affichent une moyenne « Sans frontières » calculée à partir des précisions de clic enregistrées pendant les quiz joués frontières masquées. Les anciens historiques sans ces mesures restent valides et ne reçoivent pas de valeur estimée.
 - Dans une autocomplétion, Entrée sélectionne la première proposition active. Après validation ou passage à la question suivante, le premier champ encore attendu reprend le focus.

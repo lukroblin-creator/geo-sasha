@@ -29,6 +29,8 @@ import {
   supplementalQuizAnswerMatches,
   type CountryQuizQuestion,
   getCapitalAnswerCorrection,
+  getCapitalAutocompleteMatches,
+  getCapitalAutocompleteOptions,
   normalizeQuizAnswer
 } from '../data/quiz/countryQuiz'
 import {
@@ -39,6 +41,7 @@ import {
 } from '../data/quiz/quizTypes'
 import type { MapProximityResult } from '../data/quiz/mapProximity'
 import type { SimpleQuizChoice } from '../data/quiz/simpleQuiz'
+import { QuizScoreHighlight } from './QuizScoreHighlight'
 
 type QuizPanelFrameProps<Question> = {
   heading?: string
@@ -59,20 +62,28 @@ type QuizPanelFrameProps<Question> = {
 
 export function CorrectAnswerBanner({
   answer,
-  children
+  children,
+  title,
+  revealed = false
 }: {
   answer?: string
   children?: ReactNode
+  title?: string
+  revealed?: boolean
 }): React.JSX.Element {
   const { t } = useLanguage()
 
   return (
-    <div className="quiz-correct-banner" role="status" aria-live="polite">
+    <div
+      className={`quiz-correct-banner${revealed ? ' quiz-correct-banner-revealed' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       <span className="quiz-correct-banner-icon" aria-hidden="true">
-        ✓
+        {revealed ? '–' : '✓'}
       </span>
       <div className="quiz-correct-banner-content">
-        <strong className="quiz-correct-banner-title">{t('Bonne réponse !')}</strong>
+        <strong className="quiz-correct-banner-title">{t(title ?? 'Bonne réponse !')}</strong>
         {answer && <span className="quiz-correct-banner-answer">{answer}</span>}
         {children && <div className="quiz-correct-answer-details">{children}</div>}
       </div>
@@ -161,9 +172,10 @@ function QuizPanelFrame<Question>({
         {session.completed ? (
           <>
             <h2>{t('Quiz terminé !')}</h2>
-            <div className="answer-placeholder" aria-live="polite">
-              {t('Ton score')} : {formatQuizScore(session.score, language)} / {total}
-            </div>
+            <QuizScoreHighlight
+              label={t('Ton score')}
+              value={`${formatQuizScore(session.score, language)} / ${total}`}
+            />
             <QuizReview session={session} onSelectCountry={onSelectReviewCountry} />
             {showActions && (
               <button
@@ -516,6 +528,7 @@ type SelectedMapCountry = {
 
 type CountryQuizPanelProps = {
   session: QuizSession<CountryQuizQuestion>
+  recentMapAnswer?: CountryQuizQuestion | null
   clues: QuizClues
   answers: QuizAnswers
   supplementalAnswers?: SupplementalQuizFactSettings
@@ -525,7 +538,6 @@ type CountryQuizPanelProps = {
   simpleChoices?: SimpleQuizChoice[]
   simpleChoicesVisible?: boolean
   onRevealSimpleChoices?: () => void
-  onSelectSimpleChoice?: (alpha2: string) => void
   showPanelActions?: boolean
   onAnswer: (outcomes: Record<string, boolean>) => void
   onMultiAnswer: (
@@ -539,6 +551,51 @@ type CountryQuizPanelProps = {
   onNext: () => void
   onRestart: () => void
   onSelectReviewCountry?: (alpha2: string) => void
+}
+
+function CountryQuizAnswerResult({
+  question,
+  supplementalAnswers,
+  revealed = false
+}: {
+  question: CountryQuizQuestion
+  supplementalAnswers: SupplementalQuizFactSettings
+  revealed?: boolean
+}): React.JSX.Element {
+  const { language, t } = useLanguage()
+  const localizedCountryNames = new Intl.DisplayNames([language], { type: 'region' })
+  const countryAnswerText =
+    question.countryAnswerGroup.length > 1
+      ? question.countryAnswerGroup.map(({ name }) => name).join(', ')
+      : question.frenchCountryName
+
+  return (
+    <CorrectAnswerBanner title={revealed ? 'Pas de réponse' : undefined} revealed={revealed}>
+      <span>
+        {t('Territoire sur la carte')} : {countryAnswerText}
+      </span>
+      <span>
+        {t('Nom du pays')} : {countryAnswerText}
+      </span>
+      <span>
+        {t('Capitale')} : {question.capitalName}
+      </span>
+      {supplementalQuizFactOptions
+        .filter(({ id }) => supplementalAnswers[id])
+        .map((option) => (
+          <span key={option.id}>
+            {t(option.label)} : {question.supplementalFacts[option.id]}
+          </span>
+        ))}
+      <span className="quiz-correct-answer-flag-row">
+        {t('Drapeau')} :{' '}
+        <img
+          src={getFlagImageSource(question.alpha2)}
+          alt={`${t('Drapeau de')} ${localizedCountryNames.of(question.alpha2) ?? question.countryName}`}
+        />
+      </span>
+    </CorrectAnswerBanner>
+  )
 }
 
 export function QuizCluesInline({
@@ -628,7 +685,7 @@ function CountryQuizAnswerForm({
   simpleChoices,
   simpleChoicesVisible,
   onRevealSimpleChoices,
-  onSelectSimpleChoice,
+  flagIsClue,
   countryIsHighlighted,
   onMultiAnswer,
   onAnswer
@@ -643,7 +700,7 @@ function CountryQuizAnswerForm({
   simpleChoices?: SimpleQuizChoice[]
   simpleChoicesVisible?: boolean
   onRevealSimpleChoices?: () => void
-  onSelectSimpleChoice?: (alpha2: string) => void
+  flagIsClue: boolean
   countryIsHighlighted: boolean
   onMultiAnswer: CountryQuizPanelProps['onMultiAnswer']
   onAnswer: CountryQuizPanelProps['onAnswer']
@@ -653,6 +710,7 @@ function CountryQuizAnswerForm({
   const [countryName, setCountryName] = useState('')
   const [countryNameSuggestionsOpen, setCountryNameSuggestionsOpen] = useState(false)
   const [capital, setCapital] = useState('')
+  const [capitalSuggestionsOpen, setCapitalSuggestionsOpen] = useState(false)
   const [multiAnswerRows, setMultiAnswerRows] = useState<Record<string, string[]>>({})
   const [multiAnswerFound, setMultiAnswerFound] = useState<Record<string, string[]>>({})
   const [showMultiAnswerFeedback, setShowMultiAnswerFeedback] = useState(false)
@@ -686,9 +744,6 @@ function CountryQuizAnswerForm({
     })
   }
   const localizedCountryNames = new Intl.DisplayNames([language], { type: 'region' })
-  const countryAnswerText = multiCountryAnswer
-    ? question.countryAnswerGroup.map(({ name }) => name).join(', ')
-    : (localizedCountryNames.of(question.alpha2) ?? question.countryName)
   const answerDisclosureDependencies: Record<string, readonly string[]> = {
     countryOnMap: ['countryName'],
     countryName: ['countryOnMap']
@@ -937,6 +992,14 @@ function CountryQuizAnswerForm({
           )
       )
     : []
+  const capitalAutocompleteOptions = useMemo(
+    () => getCapitalAutocompleteOptions(language),
+    [language]
+  )
+  const capitalSuggestions = useMemo(
+    () => getCapitalAutocompleteMatches(capital, capitalAutocompleteOptions).slice(0, 8),
+    [capital, capitalAutocompleteOptions]
+  )
 
   const countryNameMatchesValue = (value: string): boolean =>
     [
@@ -1187,41 +1250,12 @@ function CountryQuizAnswerForm({
         </div>
       )}
 
-      {simpleChoices && onSelectSimpleChoice && (
+      {simpleChoices && (
         <div className="simple-quiz-answer-choices">
           {simpleChoicesVisible ? (
-            <div
-              className="simple-quiz-answer-choice-grid"
-              role="group"
-              aria-label={t('Propositions de réponse')}
-            >
-              {simpleChoices.map((choice) => {
-                const choiceFeatureId = countryCatalog.find(
-                  (country) => country.alpha2 === choice.alpha2
-                )?.sourceFeatureId
-                const isSelected =
-                  session.answerResults.countryOnMap !== null &&
-                  session.answerResults.countryOnMap !== undefined &&
-                  selectedMapCountry?.sourceFeatureId === choiceFeatureId
-                return (
-                  <button
-                    key={choice.alpha2}
-                    type="button"
-                    disabled={session.answerCorrect === true || session.answerRevealed}
-                    className={
-                      isSelected
-                        ? session.answerResults.countryOnMap
-                          ? 'is-correct'
-                          : 'is-incorrect'
-                        : undefined
-                    }
-                    onClick={() => onSelectSimpleChoice(choice.alpha2)}
-                  >
-                    {choice.name}
-                  </button>
-                )
-              })}
-            </div>
+            <p className="simple-quiz-choice-map-hint" role="status">
+              {t('Clique sur un territoire vert sur la carte.')}
+            </p>
           ) : (
             <button
               className="simple-quiz-reveal-choices"
@@ -1344,7 +1378,9 @@ function CountryQuizAnswerForm({
                       }}
                     >
                       <span>{choice.name}</span>
-                      {!answers.flag && <img src={getFlagImageSource(choice.alpha2)} alt="" />}
+                      {!answers.flag && !flagIsClue && (
+                        <img src={getFlagImageSource(choice.alpha2)} alt="" />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -1363,19 +1399,56 @@ function CountryQuizAnswerForm({
           className={`country-answer-field${capitalIsCorrect ? ' is-correct' : session.answerResults.capital === false ? ' is-incorrect' : ''}`}
         >
           <label htmlFor="quiz-capital-answer">{t('Capitale')}</label>
-          <input
-            id="quiz-capital-answer"
-            data-quiz-answer-control
-            data-quiz-answer-key="capital"
-            className="country-answer-text-input"
-            type="text"
-            autoComplete="off"
-            value={capital}
-            onChange={(event) => setCapital(event.target.value)}
-            onKeyDown={handleAnswerKeyDown}
-            disabled={questionDisabled || capitalIsCorrect}
-            placeholder={t('Écris le nom de la capitale')}
-          />
+          <div className="country-answer-input-wrap">
+            <input
+              id="quiz-capital-answer"
+              data-quiz-answer-control
+              data-quiz-answer-key="capital"
+              className="country-answer-text-input"
+              type="text"
+              autoComplete="off"
+              value={capital}
+              onFocus={() => setCapitalSuggestionsOpen(true)}
+              onBlur={() => setCapitalSuggestionsOpen(false)}
+              onChange={(event) => {
+                setCapital(event.target.value)
+                setCapitalSuggestionsOpen(true)
+              }}
+              onKeyDown={handleAnswerKeyDown}
+              disabled={questionDisabled || capitalIsCorrect}
+              placeholder={t('Écris le nom de la capitale')}
+              aria-autocomplete="list"
+              aria-expanded={capitalSuggestionsOpen && capitalSuggestions.length > 0}
+              aria-controls="quiz-capital-suggestions"
+            />
+            {capitalSuggestionsOpen &&
+              capitalSuggestions.length > 0 &&
+              !questionDisabled &&
+              !capitalIsCorrect && (
+                <div
+                  id="quiz-capital-suggestions"
+                  className="country-answer-suggestions"
+                  role="listbox"
+                >
+                  {capitalSuggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="country-answer-suggestion"
+                      role="option"
+                      aria-selected={false}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setCapital(suggestion)
+                        setCapitalSuggestionsOpen(false)
+                      }}
+                    >
+                      <span>{suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+          </div>
           {capitalIsCorrect ? (
             <>
               <span className="country-answer-field-status">✓ {t('Bonne réponse !')}</span>
@@ -1405,162 +1478,164 @@ function CountryQuizAnswerForm({
           ) : session.answerResults.flag === false ? (
             <span className="country-answer-field-error">{t('Essaie encore.')}</span>
           ) : null}
-          <div className="country-flag-filters">
-            <div className="country-flag-color-filter">
-              <label htmlFor="flag-color-picker">{t('Couleur du drapeau')}</label>
-              <input
-                id="flag-color-picker"
-                type="color"
-                value={flagColorDraft}
-                onChange={(event) => setFlagColorDraft(event.target.value)}
-                aria-label={t('Choisir une couleur de drapeau')}
-                disabled={questionDisabled || flagIsCorrect}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setFlagColorFilters((current) =>
-                    current.includes(flagColorDraft) ? current : [...current, flagColorDraft]
-                  )
-                }
-                disabled={
-                  questionDisabled || flagIsCorrect || flagColorFilters.includes(flagColorDraft)
-                }
-              >
-                {t('Ajouter')}
-              </button>
-              <div className="country-flag-color-chips">
-                {flagColorFilters.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    className="country-flag-color-chip"
-                    style={{ backgroundColor: color }}
-                    title={`${t('Retirer le filtre')} ${color}`}
-                    aria-label={`${t('Retirer le filtre de couleur')} ${color}`}
-                    onClick={() =>
-                      setFlagColorFilters((current) => current.filter((item) => item !== color))
-                    }
-                    disabled={questionDisabled || flagIsCorrect}
-                  />
-                ))}
-              </div>
-              <div className="country-flag-named-color-filter">
-                <div className="country-flag-named-color-heading">
-                  <span>{t('Couleurs par nom')}</span>
-                  <small>{t('Toutes les couleurs sélectionnées sont requises.')}</small>
-                </div>
-                <div className="country-flag-named-color-options">
-                  {flagNamedColorOptions.map((option) => {
-                    const isSelected = flagNamedColorFilters.includes(option.id)
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={`country-flag-named-color-button${isSelected ? ' is-active' : ''}`}
-                        aria-pressed={isSelected}
-                        onClick={() =>
-                          setFlagNamedColorFilters((current) =>
-                            isSelected
-                              ? current.filter((id) => id !== option.id)
-                              : [...current, option.id]
-                          )
-                        }
-                        disabled={questionDisabled || flagIsCorrect}
-                      >
-                        <span
-                          className="country-flag-named-color-swatch"
-                          style={{ backgroundColor: option.swatch }}
-                          aria-hidden="true"
-                        />
-                        {t(option.label)}
-                      </button>
+          <div className="country-flag-answer-layout">
+            <div className="country-flag-filters">
+              <div className="country-flag-color-filter">
+                <label htmlFor="flag-color-picker">{t('Couleur du drapeau')}</label>
+                <input
+                  id="flag-color-picker"
+                  type="color"
+                  value={flagColorDraft}
+                  onChange={(event) => setFlagColorDraft(event.target.value)}
+                  aria-label={t('Choisir une couleur de drapeau')}
+                  disabled={questionDisabled || flagIsCorrect}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFlagColorFilters((current) =>
+                      current.includes(flagColorDraft) ? current : [...current, flagColorDraft]
                     )
-                  })}
+                  }
+                  disabled={
+                    questionDisabled || flagIsCorrect || flagColorFilters.includes(flagColorDraft)
+                  }
+                >
+                  {t('Ajouter')}
+                </button>
+                <div className="country-flag-color-chips">
+                  {flagColorFilters.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="country-flag-color-chip"
+                      style={{ backgroundColor: color }}
+                      title={`${t('Retirer le filtre')} ${color}`}
+                      aria-label={`${t('Retirer le filtre de couleur')} ${color}`}
+                      onClick={() =>
+                        setFlagColorFilters((current) => current.filter((item) => item !== color))
+                      }
+                      disabled={questionDisabled || flagIsCorrect}
+                    />
+                  ))}
+                </div>
+                <div className="country-flag-named-color-filter">
+                  <div className="country-flag-named-color-heading">
+                    <span>{t('Couleurs par nom')}</span>
+                    <small>{t('Toutes les couleurs sélectionnées sont requises.')}</small>
+                  </div>
+                  <div className="country-flag-named-color-options">
+                    {flagNamedColorOptions.map((option) => {
+                      const isSelected = flagNamedColorFilters.includes(option.id)
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={`country-flag-named-color-button${isSelected ? ' is-active' : ''}`}
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            setFlagNamedColorFilters((current) =>
+                              isSelected
+                                ? current.filter((id) => id !== option.id)
+                                : [...current, option.id]
+                            )
+                          }
+                          disabled={questionDisabled || flagIsCorrect}
+                        >
+                          <span
+                            className="country-flag-named-color-swatch"
+                            style={{ backgroundColor: option.swatch }}
+                            aria-hidden="true"
+                          />
+                          {t(option.label)}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="country-flag-band-filter">
-              <div className="country-flag-band-heading">
-                <label htmlFor="flag-band-count">{t('Nombre de bandes')}</label>
-                <output htmlFor="flag-band-count">
-                  {flagBandCount === 0 ? t('Tous') : flagBandCount}
-                </output>
+              <div className="country-flag-band-filter">
+                <div className="country-flag-band-heading">
+                  <label htmlFor="flag-band-count">{t('Nombre de bandes')}</label>
+                  <output htmlFor="flag-band-count">
+                    {flagBandCount === 0 ? t('Tous') : flagBandCount}
+                  </output>
+                </div>
+                <input
+                  id="flag-band-count"
+                  className="country-flag-band-slider"
+                  type="range"
+                  min={0}
+                  max={maximumFlagBandCount}
+                  step={1}
+                  value={flagBandCount}
+                  onChange={(event) => setFlagBandCount(Number(event.target.value))}
+                  aria-label={t('Nombre de bandes')}
+                  disabled={questionDisabled || flagIsCorrect}
+                />
+                <div className="country-flag-band-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={flagHorizontalBandsOnly}
+                      onChange={(event) => setFlagHorizontalBandsOnly(event.target.checked)}
+                      disabled={questionDisabled || flagIsCorrect}
+                    />
+                    {t('Horizontales')}
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={flagVerticalBandsOnly}
+                      onChange={(event) => setFlagVerticalBandsOnly(event.target.checked)}
+                      disabled={questionDisabled || flagIsCorrect}
+                    />
+                    {t('Verticales')}
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={flagObliqueBandsOnly}
+                      onChange={(event) => setFlagObliqueBandsOnly(event.target.checked)}
+                      disabled={questionDisabled || flagIsCorrect}
+                    />
+                    {t('Obliques')}
+                  </label>
+                </div>
               </div>
-              <input
-                id="flag-band-count"
-                className="country-flag-band-slider"
-                type="range"
-                min={0}
-                max={maximumFlagBandCount}
-                step={1}
-                value={flagBandCount}
-                onChange={(event) => setFlagBandCount(Number(event.target.value))}
-                aria-label={t('Nombre de bandes')}
+              <FlagRatioFilter
+                availableRatios={availableFlagRatios}
+                availablePolygonShapes={availablePolygonShapes}
+                selectedRatioRange={flagAspectRatioRange}
+                selectedPolygon={flagPolygonDrawing}
+                onRatioRangeChange={setFlagAspectRatioRange}
+                onPolygonChange={setFlagPolygonDrawing}
                 disabled={questionDisabled || flagIsCorrect}
               />
-              <div className="country-flag-band-options">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={flagHorizontalBandsOnly}
-                    onChange={(event) => setFlagHorizontalBandsOnly(event.target.checked)}
-                    disabled={questionDisabled || flagIsCorrect}
-                  />
-                  {t('Horizontales')}
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={flagVerticalBandsOnly}
-                    onChange={(event) => setFlagVerticalBandsOnly(event.target.checked)}
-                    disabled={questionDisabled || flagIsCorrect}
-                  />
-                  {t('Verticales')}
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={flagObliqueBandsOnly}
-                    onChange={(event) => setFlagObliqueBandsOnly(event.target.checked)}
-                    disabled={questionDisabled || flagIsCorrect}
-                  />
-                  {t('Obliques')}
-                </label>
-              </div>
             </div>
-            <FlagRatioFilter
-              availableRatios={availableFlagRatios}
-              availablePolygonShapes={availablePolygonShapes}
-              selectedRatioRange={flagAspectRatioRange}
-              selectedPolygon={flagPolygonDrawing}
-              onRatioRangeChange={setFlagAspectRatioRange}
-              onPolygonChange={setFlagPolygonDrawing}
-              disabled={questionDisabled || flagIsCorrect}
-            />
-          </div>
-          <div className="country-flag-choices" role="group" aria-label={t('Choisir un drapeau')}>
-            {filteredFlagChoices.map((choice) => (
-              <button
-                key={choice.alpha2}
-                data-quiz-answer-control
-                data-quiz-answer-key="flag"
-                className={`country-flag-choice${flagAlpha2 === choice.alpha2 ? ' selected' : ''}`}
-                type="button"
-                onClick={() => setFlagAlpha2(choice.alpha2)}
-                onKeyDown={(event) => handleFlagAnswerKeyDown(event, choice.alpha2)}
-                disabled={questionDisabled || flagIsCorrect}
-                aria-label={`${t('Choisir le drapeau')} ${localizedCountryNames.of(choice.alpha2) ?? choice.frenchName}`}
-                aria-pressed={flagAlpha2 === choice.alpha2}
-              >
-                <img src={getFlagImageSource(choice.alpha2)} alt="" />
-              </button>
-            ))}
-            {filteredFlagChoices.length === 0 && (
-              <p className="country-flag-no-results">
-                {t('Aucun drapeau ne correspond à ces filtres.')}
-              </p>
-            )}
+            <div className="country-flag-choices" role="group" aria-label={t('Choisir un drapeau')}>
+              {filteredFlagChoices.map((choice) => (
+                <button
+                  key={choice.alpha2}
+                  data-quiz-answer-control
+                  data-quiz-answer-key="flag"
+                  className={`country-flag-choice${flagAlpha2 === choice.alpha2 ? ' selected' : ''}`}
+                  type="button"
+                  onClick={() => setFlagAlpha2(choice.alpha2)}
+                  onKeyDown={(event) => handleFlagAnswerKeyDown(event, choice.alpha2)}
+                  disabled={questionDisabled || flagIsCorrect}
+                  aria-label={`${t('Choisir le drapeau')} ${localizedCountryNames.of(choice.alpha2) ?? choice.frenchName}`}
+                  aria-pressed={flagAlpha2 === choice.alpha2}
+                >
+                  <img src={getFlagImageSource(choice.alpha2)} alt="" />
+                </button>
+              ))}
+              {filteredFlagChoices.length === 0 && (
+                <p className="country-flag-no-results">
+                  {t('Aucun drapeau ne correspond à ces filtres.')}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1623,36 +1698,12 @@ function CountryQuizAnswerForm({
           data-shortcut-action="quiz.verify"
           onClick={() => submitAnswers()}
         >
-          {t('Vérifier mes réponses')}
+          {t('Valider')}
         </button>
       )}
 
       {session.answerCorrect === true && (
-        <CorrectAnswerBanner>
-          <span>
-            {t('Territoire sur la carte')} : {countryAnswerText}
-          </span>
-          <span>
-            {t('Nom du pays')} : {countryAnswerText}
-          </span>
-          <span>
-            {t('Capitale')} : {question.capitalName}
-          </span>
-          {supplementalQuizFactOptions
-            .filter(({ id }) => supplementalAnswers[id])
-            .map((option) => (
-              <span key={option.id}>
-                {t(option.label)} : {question.supplementalFacts[option.id]}
-              </span>
-            ))}
-          <span className="quiz-correct-answer-flag-row">
-            {t('Drapeau')} :{' '}
-            <img
-              src={getFlagImageSource(question.alpha2)}
-              alt={`${t('Drapeau de')} ${localizedCountryNames.of(question.alpha2) ?? question.countryName}`}
-            />
-          </span>
-        </CorrectAnswerBanner>
+        <CountryQuizAnswerResult question={question} supplementalAnswers={supplementalAnswers} />
       )}
       {session.answerCorrect === false && !session.answerRevealed && (
         <div className="quiz-feedback quiz-feedback-incorrect" aria-live="polite">
@@ -1668,6 +1719,7 @@ function CountryQuizAnswerForm({
 
 export function CountryQuizPanel({
   session,
+  recentMapAnswer = null,
   clues,
   answers,
   supplementalAnswers = {},
@@ -1677,7 +1729,6 @@ export function CountryQuizPanel({
   simpleChoices,
   simpleChoicesVisible = false,
   onRevealSimpleChoices,
-  onSelectSimpleChoice,
   showPanelActions = true,
   onAnswer,
   onMultiAnswer,
@@ -1688,20 +1739,6 @@ export function CountryQuizPanel({
 }: CountryQuizPanelProps): React.JSX.Element {
   const { t } = useLanguage()
   const question = session.questionOrder[session.questionIndex]
-  const countryAnswerText =
-    question.countryAnswerGroup.length > 1
-      ? question.countryAnswerGroup.map(({ name }) => name).join(', ')
-      : question.frenchCountryName
-  const revealText = [
-    countryAnswerText,
-    question.capitalName,
-    flagEmojiFromAlpha2(question.alpha2),
-    ...supplementalQuizFactOptions
-      .filter(({ id }) => supplementalAnswers[id])
-      .map(({ id, label }) => `${t(label)} : ${question.supplementalFacts[id]}`)
-  ]
-    .filter(Boolean)
-    .join(' · ')
 
   return (
     <QuizPanelFrame
@@ -1718,6 +1755,15 @@ export function CountryQuizPanel({
       onRestart={onRestart}
       onSelectReviewCountry={onSelectReviewCountry}
     >
+      {recentMapAnswer && (
+        <div className="quiz-recent-map-answer">
+          <span className="quiz-recent-map-answer-label">{t('Réponse précédente')}</span>
+          <CountryQuizAnswerResult
+            question={recentMapAnswer}
+            supplementalAnswers={supplementalAnswers}
+          />
+        </div>
+      )}
       <CountryQuizAnswerForm
         key={`${question.sourceFeatureId}:${session.questionIndex}`}
         question={question}
@@ -1730,15 +1776,17 @@ export function CountryQuizPanel({
         simpleChoices={simpleChoices}
         simpleChoicesVisible={simpleChoicesVisible}
         onRevealSimpleChoices={onRevealSimpleChoices}
-        onSelectSimpleChoice={onSelectSimpleChoice}
+        flagIsClue={clues.flag}
         countryIsHighlighted={clues.countryOnMap}
         onMultiAnswer={onMultiAnswer}
         onAnswer={onAnswer}
       />
-      {session.answerRevealed && (
-        <div className="quiz-feedback quiz-feedback-revealed" aria-live="polite">
-          {t('Réponse')} : {revealText}
-        </div>
+      {(session.answerCorrect === true || session.answerRevealed) && (
+        <CountryQuizAnswerResult
+          question={question}
+          supplementalAnswers={supplementalAnswers}
+          revealed={session.answerRevealed}
+        />
       )}
     </QuizPanelFrame>
   )
@@ -1810,9 +1858,17 @@ export function QuizFullscreenBar({
               ? t('Quiz terminé')
               : `${t('Question')} ${String(Math.min(session.questionIndex + 1, total)).padStart(2, '0')} / ${total}`}
           </strong>
-          <span>
-            {t('Score :')} {formatQuizScore(session.score, language)} / {total}
-          </span>
+          {session.completed ? (
+            <QuizScoreHighlight
+              compact
+              label={t('Score :')}
+              value={`${formatQuizScore(session.score, language)} / ${total}`}
+            />
+          ) : (
+            <span>
+              {t('Score :')} {formatQuizScore(session.score, language)} / {total}
+            </span>
+          )}
           <span
             className="quiz-fullscreen-context"
             title={`${t(regionLabel)} · ${total} ${t('pays')} · ${t('Réponses')} : ${answerLabels.join(', ')}`}
@@ -1936,7 +1992,7 @@ export function QuizFullscreenBar({
               </button>
             ) : (
               <button
-                className="quiz-fullscreen-secondary"
+                className="quiz-fullscreen-secondary quiz-reveal-button"
                 type="button"
                 data-shortcut-action="quiz.revealAnswer"
                 onClick={onRevealAnswer}

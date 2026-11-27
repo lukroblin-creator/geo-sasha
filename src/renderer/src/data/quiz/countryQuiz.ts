@@ -258,6 +258,61 @@ export function normalizeQuizAnswer(value: string): string {
     .trim()
 }
 
+export function getCapitalAutocompleteOptions(language: AppLanguage = 'fr'): string[] {
+  const localizedNames = new Map(
+    countryCatalog.flatMap((country) => {
+      const capital = capitalByCountryId.get(country.sourceFeatureId)
+      return capital
+        ? [
+            [
+              country.sourceFeatureId,
+              getLocalizedCapitalName(country.alpha2, capital.capitalName, language)
+            ] as const
+          ]
+        : []
+    })
+  )
+
+  return [
+    ...new Set(
+      (countryCapitals as CapitalRecord[]).map(
+        (capital) => localizedNames.get(capital.sourceFeatureId) ?? capital.capitalName
+      )
+    )
+  ].sort((first, second) => first.localeCompare(second, language))
+}
+
+export function getCapitalAutocompleteMatches(
+  query: string,
+  options: readonly string[]
+): string[] {
+  const normalizedQuery = normalizeQuizAnswer(query).replace(/\s/g, '')
+  if (!normalizedQuery) return []
+
+  const exactPrefixMatches: string[] = []
+  const oneLetterOmissionMatches: string[] = []
+  for (const option of options) {
+    const normalizedOption = normalizeQuizAnswer(option).replace(/\s/g, '')
+    if (normalizedOption.startsWith(normalizedQuery)) {
+      exactPrefixMatches.push(option)
+      continue
+    }
+
+    if (normalizedQuery.length < 4) continue
+    const hasOneOmittedLetter = Array.from(
+      { length: Math.min(normalizedOption.length, normalizedQuery.length + 1) - 1 },
+      (_, index) => index + 1
+    ).some((omittedIndex) =>
+      `${normalizedOption.slice(0, omittedIndex)}${normalizedOption.slice(omittedIndex + 1)}`.startsWith(
+        normalizedQuery
+      )
+    )
+    if (hasOneOmittedLetter) oneLetterOmissionMatches.push(option)
+  }
+
+  return [...exactPrefixMatches, ...oneLetterOmissionMatches]
+}
+
 function getCapitalTypoDistance(first: string, second: string): number {
   const distances = Array.from({ length: first.length + 1 }, () =>
     Array<number>(second.length + 1).fill(0)

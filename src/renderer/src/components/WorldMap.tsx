@@ -59,7 +59,6 @@ import {
   selectedPolygonAreaSquareMeters,
   selectedPathLengthMeters,
   sphericalPolygonAreaSquareMeters,
-  splitLineAtAntimeridian,
   type AreaUnit,
   type DistanceUnit,
   type GeographicCoordinate
@@ -69,6 +68,8 @@ import type { MapProximityResult } from '../data/quiz/mapProximity'
 import { MapFlagOverlay } from './MapFlagOverlay'
 import { MapMagnifier } from './MapMagnifier'
 import { MapMeasurementPanel } from './MapMeasurementPanel'
+import { createMeasurementLineData, createMeasurementPointData } from './worldMapMeasurementData'
+import { getRiverLabelCoordinate } from './worldMapRiverLabels'
 import { MapResourceOverlay } from './MapResourceOverlay'
 import { WorldMapCameraControls } from './WorldMapCameraControls'
 import { getResourceIndustryFactsForMapFeature } from '../data/geography/resources'
@@ -168,83 +169,7 @@ import {
   type MountainRangeRecord
 } from '../data/geography/physical/mountainRanges'
 
-type RiverLineRecord = {
-  properties: { name?: string; nameEn?: string; nameEs?: string }
-  geometry:
-    | { type: 'LineString'; coordinates: Position[] }
-    | { type: 'MultiLineString'; coordinates: Position[][] }
-}
-
-function normalizePhysicalName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase()
-    .trim()
-}
-
-const riverCoordinatesByName = (() => {
-  const byName = new globalThis.Map<string, Position[][]>()
-  for (const feature of riverData.features as unknown as RiverLineRecord[]) {
-    const paths =
-      feature.geometry.type === 'LineString'
-        ? [feature.geometry.coordinates]
-        : feature.geometry.coordinates
-    for (const rawName of [
-      feature.properties.name,
-      feature.properties.nameEn,
-      feature.properties.nameEs
-    ]) {
-      if (!rawName) continue
-      const key = normalizePhysicalName(rawName)
-      const current = byName.get(key) ?? []
-      current.push(...paths)
-      byName.set(key, current)
-    }
-  }
-  return byName
-})()
-
-function getRiverLabelCoordinate(
-  map: MapLibreMap,
-  name: string,
-  fallback: [number, number]
-): [number, number] {
-  const canvas = map.getCanvas()
-  const original = map.project(fallback)
-  const margin = 56
-  if (
-    original.x >= margin &&
-    original.x <= canvas.clientWidth - margin &&
-    original.y >= margin &&
-    original.y <= canvas.clientHeight - margin
-  )
-    return fallback
-
-  const paths = riverCoordinatesByName.get(normalizePhysicalName(name)) ?? []
-  const targetX = Math.max(margin, Math.min(canvas.clientWidth - margin, original.x))
-  const targetY = Math.max(margin, Math.min(canvas.clientHeight - margin, original.y))
-  let nearest: { coordinate: [number, number]; distance: number } | null = null
-  for (const path of paths) {
-    const stride = Math.max(1, Math.floor(path.length / 180))
-    for (let index = 0; index < path.length; index += stride) {
-      const coordinate = path[index]
-      const point = map.project([coordinate[0], coordinate[1]])
-      if (
-        point.x < margin ||
-        point.x > canvas.clientWidth - margin ||
-        point.y < margin ||
-        point.y > canvas.clientHeight - margin
-      )
-        continue
-      const distance = Math.hypot(point.x - targetX, point.y - targetY)
-      if (!nearest || distance < nearest.distance) {
-        nearest = { coordinate: [coordinate[0], coordinate[1]], distance }
-      }
-    }
-  }
-  return nearest?.coordinate ?? fallback
-}
+const WORLD_BASE_ZOOM = 1
 
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -289,9 +214,11 @@ type WorldMapProps = {
   onOpacityMaskSelectionConfirm?: () => void
   showSelectionFeedback?: boolean
   quizEliminatedFeatureIds?: number[]
+  quizChoiceFeatureIds?: Array<string | number>
   marineQuizActive?: boolean
   onMarineQuizClick?: (marineId: string | null) => void
   quizEliminatedMarineIds?: string[]
+  quizChoiceMarineIds?: string[]
   showWrongAnswerFeedback?: boolean
   concealMapSelectionName?: boolean
   quizTargetFeatureId?: string | number | null
@@ -395,83 +322,6 @@ type WorkerResponse = {
 
 type MarineBoundaryProperties = { marineId: string }
 type MarineOutlineProperties = MarineBoundaryProperties & { minZoom: number }
-type MeasurementLineProperties = { role: 'path' | 'selected' | 'preview' }
-type MeasurementPointProperties = {
-  pointIndex: number
-  label: string
-  selected: boolean
-  first: boolean
-  snapped: boolean
-}
-
-function createMeasurementLineData(
-  points: readonly GeographicCoordinate[],
-  cursor: GeographicCoordinate | null,
-  closed: boolean,
-  selectedIndexes: readonly number[]
-): FeatureCollection<MultiLineString, MeasurementLineProperties> {
-  const features: FeatureCollection<MultiLineString, MeasurementLineProperties>['features'] = []
-  const orderedSelected = [...new Set(selectedIndexes)]
-    .filter((index) => index >= 0 && index < points.length)
-    .sort((first, second) => first - second)
-  const addLine = (
-    coordinates: GeographicCoordinate[],
-    role: MeasurementLineProperties['role']
-  ): void => {
-    for (const segment of splitLineAtAntimeridian(coordinates)) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'MultiLineString', coordinates: [segment] },
-        properties: { role }
-      })
-    }
-  }
-  for (let index = 1; index < points.length; index += 1) {
-    addLine([points[index - 1], points[index]], 'path')
-  }
-  if (closed && points.length > 2) {
-    addLine([points[points.length - 1], points[0]], 'path')
-  } else if (points.length > 0 && cursor) {
-    addLine([points[points.length - 1], cursor], 'preview')
-  }
-  if (orderedSelected.length === 2) {
-    addLine([points[orderedSelected[0]], points[orderedSelected[1]]], 'selected')
-  } else if (orderedSelected.length >= 3) {
-    for (let index = 0; index < orderedSelected.length; index += 1) {
-      addLine(
-        [
-          points[orderedSelected[index]],
-          points[orderedSelected[(index + 1) % orderedSelected.length]]
-        ],
-        'selected'
-      )
-    }
-  }
-  return { type: 'FeatureCollection', features }
-}
-
-function createMeasurementPointData(
-  points: readonly GeographicCoordinate[],
-  selectedIndexes: readonly number[],
-  snapActive: boolean
-): FeatureCollection<Point, MeasurementPointProperties> {
-  const selected = new Set(selectedIndexes)
-  return {
-    type: 'FeatureCollection',
-    features: points.map((coordinate, pointIndex) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: coordinate },
-      properties: {
-        pointIndex,
-        label: String(pointIndex + 1),
-        selected: selected.has(pointIndex),
-        first: pointIndex === 0,
-        snapped: pointIndex === 0 && snapActive
-      }
-    }))
-  }
-}
-
 const marineRegions = getSimpleMarineRegions()
 const marineGeometryById = new globalThis.Map(
   marineRegions.features.map((area) => [area.properties.marineId ?? '', area.geometry])
@@ -982,9 +832,11 @@ function WorldMap({
   onOpacityMaskSelectionConfirm,
   showSelectionFeedback = false,
   quizEliminatedFeatureIds = [],
+  quizChoiceFeatureIds = [],
   marineQuizActive = false,
   onMarineQuizClick,
   quizEliminatedMarineIds = [],
+  quizChoiceMarineIds = [],
   showWrongAnswerFeedback = false,
   concealMapSelectionName = false,
   quizTargetFeatureId = null,
@@ -2788,6 +2640,18 @@ function WorldMap({
       const deltaY = event.deltaY * unit
       const primaryDelta = Math.abs(deltaY) >= Math.abs(deltaX) ? deltaY : deltaX
 
+      if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const bounds = container.getBoundingClientRect()
+        const around = mapInstance.unproject([
+          event.clientX - bounds.left,
+          event.clientY - bounds.top
+        ])
+        mapInstance.zoomTo(mapInstance.getZoom() - event.deltaY * 0.01, { around, duration: 0 })
+        return
+      }
+
       const requestsFreeCamera = event.metaKey && (event.altKey || event.ctrlKey || event.shiftKey)
       if (event.metaKey && !requestsFreeCamera) {
         event.preventDefault()
@@ -3336,6 +3200,11 @@ function WorldMap({
     const map = mapRef.current?.getMap()
     if (!map) return
 
+    if (quizBaseRegion === 'world') {
+      map.easeTo({ center: [0, 0], zoom: WORLD_BASE_ZOOM, duration: 650 })
+      return
+    }
+
     const regionBounds = quizBaseRegion ? getQuizRegionFocusBounds(quizBaseRegion) : null
     if (regionBounds) {
       // Keep the quick target-view button available while the base view frames
@@ -3361,7 +3230,7 @@ function WorldMap({
     if (
       quizTargetFeatureId !== null ||
       quizTargetFeatureIds.length > 0 ||
-      (quizBaseRegion !== null && quizBaseRegion !== 'world')
+      quizBaseRegion !== null
     ) {
       focusOnQuizBaseView()
       return
@@ -3370,7 +3239,7 @@ function WorldMap({
     if (interactionResetKey !== undefined) {
       mapRef.current?.getMap().easeTo({
         center: [0, 0],
-        zoom: 1.5,
+        zoom: WORLD_BASE_ZOOM,
         duration: 650
       })
     }
@@ -4522,6 +4391,12 @@ function WorldMap({
   }
   if (selectedFeatureExpressions.length === 0) selectedFeatureExpressions.push(false)
 
+  const quizChoiceFeatureExpressions = quizChoiceFeatureIds.map((featureId) => [
+    '==',
+    ['to-number', ['get', 'sourceId']],
+    Number(featureId)
+  ])
+
   const hoveredFeatureExpressions: unknown[] = []
   if (hoveredCountry?.entityId) {
     hoveredFeatureExpressions.push(['==', ['get', 'entityId'], hoveredCountry.entityId])
@@ -4567,6 +4442,9 @@ function WorldMap({
 
   const selectedFillColor = [
     'case',
+    ...(quizChoiceFeatureExpressions.length > 0
+      ? [['any', ...quizChoiceFeatureExpressions], isMatrixSkin ? '#39f078' : '#36a866']
+      : []),
     ['any', ...selectedFeatureExpressions],
     isMinimalSkin
       ? imageLayerActive
@@ -5034,6 +4912,15 @@ function WorldMap({
     }),
     [quizEliminatedMarineIds]
   )
+  const marineChoiceAreas = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: marineRegions.features.filter((feature) =>
+        quizChoiceMarineIds.includes(feature.properties.marineId ?? '')
+      )
+    }),
+    [quizChoiceMarineIds]
+  )
 
   useEffect(() => {
     if (
@@ -5275,7 +5162,7 @@ function WorldMap({
         initialViewState={{
           longitude: 0,
           latitude: 0,
-          zoom: 1.5
+          zoom: WORLD_BASE_ZOOM
         }}
         minZoom={0}
         maxZoom={12}
@@ -5732,6 +5619,28 @@ function WorldMap({
                 'fill-color': isMinimalSkin ? '#6f6a5f' : isMatrixSkin ? '#07110a' : '#080f16',
                 'fill-opacity': 0.58,
                 'fill-antialias': false
+              }}
+            />
+          </Source>
+        )}
+        {quizChoiceMarineIds.length > 0 && (
+          <Source id="marine-quiz-choices" type="geojson" data={marineChoiceAreas}>
+            <Layer
+              id="marine-quiz-choices-fill"
+              type="fill"
+              paint={{
+                'fill-color': isMatrixSkin ? '#39f078' : '#36a866',
+                'fill-opacity': 0.48,
+                'fill-antialias': false
+              }}
+            />
+            <Layer
+              id="marine-quiz-choices-outline"
+              type="line"
+              paint={{
+                'line-color': isMatrixSkin ? '#74ff9f' : '#7ce3a5',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.2, 5, 2.2],
+                'line-opacity': 0.95
               }}
             />
           </Source>

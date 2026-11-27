@@ -11,6 +11,7 @@ import {
 } from '../data/quiz/quizTiming'
 import { getEstimationPrecision, type EstimationQuestion } from '../data/quiz/estimationQuiz'
 import { useAdvanceQuestionOnEnter } from './useAdvanceQuestionOnEnter'
+import { QuizScoreHighlight } from './QuizScoreHighlight'
 
 type EstimationQuizViewProps = {
   questions: EstimationQuestion[]
@@ -272,8 +273,10 @@ export function EstimationQuizView({
             </>
           ) : completedScore !== null ? (
             <div className="special-quiz-finish">
-              <span className="special-quiz-kicker">{t('Score moyen')}</span>
-              <strong>{formatQuizScore(completedScore, language)} %</strong>
+              <QuizScoreHighlight
+                label={t('Score moyen')}
+                value={`${formatQuizScore(completedScore, language)} %`}
+              />
               <p>{t('Ta précision moyenne sur les estimations de cette partie.')}</p>
               <button
                 className="quiz-start-button"

@@ -13,6 +13,15 @@ export type QuizTimingOutcome = {
   expired: boolean
 }
 
+export type QuizTimingHistory = {
+  settings: QuizTimingSettings
+  elapsedMilliseconds: number
+  remainingMilliseconds: number | null
+  expired: boolean
+  timedOutQuestions: number
+  notReachedQuestions: number
+}
+
 export const noQuizTiming: QuizTimingSettings = {
   mode: 'none',
   scope: 'session',
@@ -44,6 +53,31 @@ export function getElapsedMilliseconds(startedAt: number, now: number): number {
 export function getRemainingMilliseconds(deadline: number, now: number): number {
   if (!Number.isFinite(deadline) || !Number.isFinite(now)) return 0
   return Math.max(0, Math.ceil(deadline - now))
+}
+
+export function createQuizTimingHistory(
+  settings: QuizTimingSettings,
+  startedAt: number | null,
+  endedAt: number,
+  timedOutQuestions: number,
+  notReachedQuestions: number
+): QuizTimingHistory | undefined {
+  if (settings.mode === 'none' || startedAt === null) return undefined
+  const elapsedMilliseconds = getElapsedMilliseconds(startedAt, endedAt)
+  const remainingMilliseconds =
+    settings.mode === 'countdown' && settings.scope === 'session'
+      ? getRemainingMilliseconds(startedAt + settings.limitSeconds * 1000, endedAt)
+      : null
+
+  return {
+    settings: { ...settings },
+    elapsedMilliseconds,
+    remainingMilliseconds,
+    expired:
+      remainingMilliseconds === 0 && settings.mode === 'countdown' && settings.scope === 'session',
+    timedOutQuestions,
+    notReachedQuestions
+  }
 }
 
 export function formatDuration(milliseconds: number, language: string): string {

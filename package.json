@@ -1,10 +1,9 @@
 {
   "name": "world-atlas",
-  "version": "1.0.0",
-  "description": "An Electron application with React and TypeScript",
+  "version": "2.0.0",
+  "description": "Atlas géographique interactif hors ligne et quiz de géographie",
   "main": "./out/main/index.js",
-  "author": "example.com",
-  "homepage": "https://electron-vite.org",
+  "author": "Lucas Roblin",
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\" \"scripts/**/*.{mjs,cjs,js}\" \"tests/**/*.mts\" \"*.mjs\" \"*.ts\" \"docs/**/*.md\" \"README.md\" \".github/**/*.yml\" \"package.json\" \".c8rc.json\" \"electron-builder.yml\"",

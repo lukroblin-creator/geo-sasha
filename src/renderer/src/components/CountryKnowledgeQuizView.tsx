@@ -15,6 +15,7 @@ import { AppModeSwitcher, type AppPrimaryMode } from './AppModeSwitcher'
 import countryCatalog from '../data/quiz/countryCatalog.json'
 import { getExplorationDetails } from '../data/geography/exploration'
 import { QuizReviewCountryCard } from './QuizPanels'
+import { QuizScoreHighlight } from './QuizScoreHighlight'
 
 type CountryKnowledgeQuizViewProps = {
   alpha2: string
@@ -142,12 +143,10 @@ export function CountryKnowledgeQuizView({
             <div className="country-knowledge-complete">
               <div className="section-label">{t('QUIZ TERMINÉ')}</div>
               <h2>{t('Bien joué !')}</h2>
-              <p>
-                {t('Score :')}{' '}
-                <strong>
-                  {formatQuizScore(session.score, language)} / {total}
-                </strong>
-              </p>
+              <QuizScoreHighlight
+                label={t('Score :')}
+                value={`${formatQuizScore(session.score, language)} / ${total}`}
+              />
               <QuizReview session={session} onSelectCountry={setReviewAlpha2} />
               <div className="country-knowledge-complete-actions">
                 <button

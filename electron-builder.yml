@@ -1,5 +1,5 @@
 appId: com.worldatlas.desktop
-productName: world-atlas
+productName: World Atlas
 directories:
   buildResources: build
 files:

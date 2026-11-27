@@ -7,6 +7,8 @@ type CountryAreaRecord = {
 }
 
 export type SimpleQuizDifficulty = 'easy' | 'medium' | 'expert'
+export type SimpleQuizCategory = 'country' | 'capital' | 'flag' | 'marine'
+export type SimpleQuizPlayStyle = 'find' | 'eliminate' | 'choices'
 
 const areaByAlpha2 = new Map(
   (countryExplorationData.countries as CountryAreaRecord[])

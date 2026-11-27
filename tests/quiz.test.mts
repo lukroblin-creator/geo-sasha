@@ -294,6 +294,43 @@ test('les historiques plus anciens sans chrono restent lisibles', (): void => {
   assert.equal(entry?.timing, undefined)
 })
 
+test('l’historique conserve la configuration complète d’une partie Simple', (): void => {
+  setLocalStorage({
+    'world-atlas:quiz-history:v1': JSON.stringify([
+      {
+        id: 'simple-marine-history',
+        completedAt: '2026-11-26T00:00:00.000Z',
+        mode: 'custom',
+        score: 2,
+        total: 3,
+        presetId: null,
+        presetName: null,
+        region: 'Europe',
+        settings: [],
+        questions: [],
+        simple: {
+          category: 'marine',
+          playStyle: 'choices',
+          region: 'europe',
+          difficulty: 'medium',
+          choiceCount: 5,
+          showChoicesAtStart: false
+        }
+      }
+    ])
+  })
+
+  const [entry] = loadQuizHistory()
+  assert.deepEqual(entry?.simple, {
+    category: 'marine',
+    playStyle: 'choices',
+    region: 'europe',
+    difficulty: 'medium',
+    choiceCount: 5,
+    showChoicesAtStart: false
+  })
+})
+
 test('l’historique reste consultable en mémoire si localStorage échoue', (): void => {
   setLocalStorage({
     'world-atlas:quiz-history:v1': JSON.stringify([

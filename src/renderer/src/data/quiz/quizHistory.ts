@@ -1,5 +1,7 @@
 import type { QuizMode } from './progress'
 import { isQuizTimingSettings, type QuizTimingSettings } from './quizTiming.ts'
+import type { SimpleQuizCategory, SimpleQuizDifficulty, SimpleQuizPlayStyle } from './simpleQuiz.ts'
+import type { QuizRegion } from './countryContinents.ts'
 
 export type QuizHistoryQuestionStatus = 'completed' | 'timed-out' | 'not-reached'
 
@@ -10,6 +12,15 @@ export type QuizHistoryTiming = {
   expired: boolean
   timedOutQuestions: number
   notReachedQuestions: number
+}
+
+export type QuizHistorySimpleSettings = {
+  category: SimpleQuizCategory
+  playStyle: SimpleQuizPlayStyle
+  region: QuizRegion
+  difficulty: SimpleQuizDifficulty
+  choiceCount: number
+  showChoicesAtStart: boolean
 }
 
 export type QuizHistoryQuestion = {
@@ -40,6 +51,7 @@ export type QuizHistoryEntry = {
   timing?: QuizHistoryTiming
   /** Aggregate click accuracy samples recorded while map borders were hidden. */
   borderlessMapPrecision?: { total: number; samples: number }
+  simple?: QuizHistorySimpleSettings
 }
 
 export type QuizHistorySourceRow = {
@@ -146,7 +158,25 @@ function isHistoryEntry(value: unknown): value is QuizHistoryEntry {
     (entry.comparisonKey === undefined || typeof entry.comparisonKey === 'string') &&
     (entry.borderlessMapPrecision === undefined ||
       isBorderlessMapPrecision(entry.borderlessMapPrecision)) &&
-    (entry.timing === undefined || isHistoryTiming(entry.timing))
+    (entry.timing === undefined || isHistoryTiming(entry.timing)) &&
+    (entry.simple === undefined || isSimpleQuizHistorySettings(entry.simple))
+  )
+}
+
+function isSimpleQuizHistorySettings(value: unknown): value is QuizHistorySimpleSettings {
+  if (!value || typeof value !== 'object') return false
+  const settings = value as Record<string, unknown>
+  return (
+    ['country', 'capital', 'flag', 'marine'].includes(String(settings.category)) &&
+    ['find', 'eliminate', 'choices'].includes(String(settings.playStyle)) &&
+    ['world', 'africa', 'north-america', 'south-america', 'asia', 'europe', 'oceania'].includes(
+      String(settings.region)
+    ) &&
+    ['easy', 'medium', 'expert'].includes(String(settings.difficulty)) &&
+    typeof settings.choiceCount === 'number' &&
+    Number.isInteger(settings.choiceCount) &&
+    settings.choiceCount >= 2 &&
+    typeof settings.showChoicesAtStart === 'boolean'
   )
 }
 

@@ -18,11 +18,7 @@ import {
   type AppPrimaryMode,
   type QuizExperience
 } from './components/AppModeSwitcher'
-import {
-  SimpleQuizSetup,
-  type SimpleQuizCategory,
-  type SimpleQuizPlayStyle
-} from './components/SimpleQuizSetup'
+import { SimpleQuizSetup } from './components/SimpleQuizSetup'
 import { SimpleMarineQuizView } from './components/SimpleMarineQuizView'
 import { CountryKnowledgeQuizView } from './components/CountryKnowledgeQuizView'
 import { CountryComparatorView } from './components/CountryComparatorView'
@@ -72,7 +68,12 @@ import {
   type ContinentId
 } from './data/quiz/countryContinents'
 import { createEstimationQuestions, type EstimationQuestion } from './data/quiz/estimationQuiz'
-import { createSimpleQuizChoices, type SimpleQuizDifficulty } from './data/quiz/simpleQuiz'
+import {
+  createSimpleQuizChoices,
+  type SimpleQuizCategory,
+  type SimpleQuizDifficulty,
+  type SimpleQuizPlayStyle
+} from './data/quiz/simpleQuiz'
 import type { SimpleMarineQuizQuestion } from './data/quiz/simpleMarineQuiz'
 import { loadQuizProgress, saveCompletedQuiz, type QuizMode } from './data/quiz/progress'
 import {
@@ -105,6 +106,7 @@ import {
   summarizeQuizHistoryQuestions,
   type QuizHistoryEntry,
   type QuizHistoryQuestion,
+  type QuizHistorySimpleSettings,
   type QuizHistorySourceRow
 } from './data/quiz/quizHistory'
 import {
@@ -115,6 +117,7 @@ import {
 } from './data/geography/mapLayerDensity'
 import { mountainRanges } from './data/geography/physical/mountainRanges'
 import {
+  createQuizTimingHistory,
   formatDuration,
   getElapsedMilliseconds,
   getQuizConfigurationKey,
@@ -139,8 +142,9 @@ type QuizRunSnapshot = {
   presetName: string | null
   region: string
   settings: string[]
-  comparisonKey: string
-  timing: QuizTimingSettings
+  comparisonKey?: string
+  timing?: QuizTimingSettings
+  simple?: QuizHistorySimpleSettings
 }
 function normalizeCountrySourceFeatureId(sourceFeatureId: string | number): string {
   const value = String(sourceFeatureId)
@@ -252,12 +256,11 @@ function App(): React.JSX.Element {
     choiceCount: number
     showChoicesAtStart: boolean
     eligibleAlpha2s: string[]
+    simple: QuizHistorySimpleSettings
   } | null>(null)
   const [simpleMarineConfiguration, setSimpleMarineConfiguration] = useState<{
     questions: SimpleMarineQuizQuestion[]
-    playStyle: SimpleQuizPlayStyle
-    choiceCount: number
-    showChoicesAtStart: boolean
+    simple: QuizHistorySimpleSettings
   } | null>(null)
   const [simpleChoicesVisible, setSimpleChoicesVisible] = useState(false)
   const [simpleEliminatedFeatureIds, setSimpleEliminatedFeatureIds] = useState<number[]>([])
@@ -374,6 +377,10 @@ function App(): React.JSX.Element {
     entityId: string | null
     revealed?: boolean
   } | null>(null)
+  const [recentCorrectMapAnswer, setRecentCorrectMapAnswer] = useState<CountryQuizQuestion | null>(
+    null
+  )
+  const autoAdvanceMapQuestionRef = useRef<number | null>(null)
   const [selectedMapAnswerAlpha2s, setSelectedMapAnswerAlpha2s] = useState<string[]>([])
   const [mapProximity, setMapProximity] = useState<MapProximityResult | null>(null)
   const borderlessMapPrecisionRef = useRef({ total: 0, samples: 0 })
@@ -472,6 +479,7 @@ function App(): React.JSX.Element {
     settings: snapshot?.settings ?? [],
     questions,
     ...(comparisonKey ? { comparisonKey } : {}),
+    ...(snapshot?.simple ? { simple: snapshot.simple } : {}),
     ...(mode !== 'estimation' &&
     mode !== 'draw-borders' &&
     borderlessMapPrecisionRef.current.samples > 0
@@ -496,33 +504,44 @@ function App(): React.JSX.Element {
   const getCurrentQuizTimingHistory = (
     questions: readonly QuizHistorySourceRow[]
   ): QuizHistoryEntry['timing'] => {
-    if (activeQuizTiming.mode === 'none' || timerStartedAtRef.current === null) return undefined
     const endedAt = timerStoppedAtRef.current ?? performance.now()
-    const elapsedMilliseconds = getElapsedMilliseconds(timerStartedAtRef.current, endedAt)
     const timedOutQuestions = questions.filter((question) => question.timedOut).length
     const notReachedQuestions = questions.filter((question) => question.notReached).length
-    const remainingMilliseconds =
-      activeQuizTiming.mode === 'countdown' && activeQuizTiming.scope === 'session'
-        ? getRemainingMilliseconds(
-            timerStartedAtRef.current + activeQuizTiming.limitSeconds * 1000,
-            endedAt
-          )
-        : null
-    return {
-      settings: { ...activeQuizTiming },
-      elapsedMilliseconds,
-      remainingMilliseconds,
-      expired:
-        remainingMilliseconds === 0 &&
-        activeQuizTiming.mode === 'countdown' &&
-        activeQuizTiming.scope === 'session',
+    return createQuizTimingHistory(
+      activeQuizTiming,
+      timerStartedAtRef.current,
+      endedAt,
       timedOutQuestions,
       notReachedQuestions
-    }
+    )
   }
 
   const appendQuizHistory = (entry: QuizHistoryEntry): void => {
     setQuizHistory(saveQuizHistoryEntry(entry))
+  }
+
+  const recordSimpleMarineQuiz = (
+    score: number,
+    total: number,
+    simple: QuizHistorySimpleSettings
+  ): void => {
+    const regionLabel =
+      quizRegions.find((region) => region.id === simple.region)?.label ?? 'Monde entier'
+    appendQuizHistory(
+      createHistoryEntry(
+        'custom',
+        score,
+        total,
+        {
+          presetId: null,
+          presetName: null,
+          region: t(regionLabel),
+          settings: [],
+          simple
+        },
+        []
+      )
+    )
   }
 
   const toggleGlobeMode = (): void => setGlobeMode((current) => !current)
@@ -1158,7 +1177,8 @@ function App(): React.JSX.Element {
     setup: QuizSetup,
     clearSelectedPreset = false,
     presetOverride?: QuizPreset,
-    eligibleAlpha2s?: readonly string[]
+    eligibleAlpha2s?: readonly string[],
+    simpleSettings?: QuizHistorySimpleSettings
   ): void => {
     const selectedTiming = setup.timing ?? quizTiming
     const hasClue =
@@ -1171,6 +1191,8 @@ function App(): React.JSX.Element {
       return
     }
 
+    autoAdvanceMapQuestionRef.current = null
+    setRecentCorrectMapAnswer(null)
     borderlessMapPrecisionRef.current = { total: 0, samples: 0 }
 
     const questionCount = Math.min(setup.questionCount, getAvailableQuizQuestionCount(setup.region))
@@ -1278,7 +1300,10 @@ function App(): React.JSX.Element {
     if (!quizQuestions.length) return
 
     const runSetup = { ...setup, timing: selectedTiming, questionCount: quizQuestions.length }
-    setActiveQuizHistorySnapshot(createBaseRunSnapshot(runSetup, matchedPreset))
+    setActiveQuizHistorySnapshot({
+      ...createBaseRunSnapshot(runSetup, matchedPreset),
+      ...(simpleSettings ? { simple: simpleSettings } : {})
+    })
     setReviewQuizCountryAlpha2(null)
     setQuizRegion(setup.region)
     setQuizGameMode('base')
@@ -1325,12 +1350,18 @@ function App(): React.JSX.Element {
     eligibleAlpha2s: string[]
     marineQuestions: SimpleMarineQuizQuestion[]
   }): void => {
+    const simpleSettings: QuizHistorySimpleSettings = {
+      category: configuration.category,
+      playStyle: configuration.playStyle,
+      region: configuration.setup.region,
+      difficulty: configuration.difficulty,
+      choiceCount: configuration.choiceCount,
+      showChoicesAtStart: configuration.showChoicesAtStart
+    }
     if (configuration.category === 'marine') {
       setSimpleMarineConfiguration({
         questions: configuration.marineQuestions,
-        playStyle: configuration.playStyle,
-        choiceCount: configuration.choiceCount,
-        showChoicesAtStart: configuration.showChoicesAtStart
+        simple: simpleSettings
       })
       setAppView('simple-marine')
       return
@@ -1353,18 +1384,31 @@ function App(): React.JSX.Element {
       playStyle: configuration.playStyle,
       choiceCount: configuration.choiceCount,
       showChoicesAtStart: configuration.showChoicesAtStart,
-      eligibleAlpha2s: configuration.eligibleAlpha2s
+      eligibleAlpha2s: configuration.eligibleAlpha2s,
+      simple: simpleSettings
     })
     setSimpleChoicesVisible(configuration.showChoicesAtStart)
     setSimpleEliminatedFeatureIds([])
-    startQuizWithSetup(configuration.setup, true, undefined, configuration.eligibleAlpha2s)
+    startQuizWithSetup(
+      configuration.setup,
+      true,
+      undefined,
+      configuration.eligibleAlpha2s,
+      simpleSettings
+    )
   }
 
   const replaySimpleQuiz = (): void => {
     if (!activeSimpleQuiz) return
     setSimpleChoicesVisible(activeSimpleQuiz.showChoicesAtStart)
     setSimpleEliminatedFeatureIds([])
-    startQuizWithSetup(activeSimpleQuiz.setup, true, undefined, activeSimpleQuiz.eligibleAlpha2s)
+    startQuizWithSetup(
+      activeSimpleQuiz.setup,
+      true,
+      undefined,
+      activeSimpleQuiz.eligibleAlpha2s,
+      activeSimpleQuiz.simple
+    )
   }
 
   const restoreCuriousQuizSettings = (): void => {
@@ -1821,6 +1865,18 @@ function App(): React.JSX.Element {
       return false
     }
 
+    if (activeSimpleQuiz?.playStyle === 'choices' && simpleChoicesVisible) {
+      const choice = countryCatalog.find(
+        (item) =>
+          Number(item.sourceFeatureId) === Number(sourceFeatureId) &&
+          simpleAnswerChoices.some((candidate) => candidate.alpha2 === item.alpha2)
+      )
+      if (choice) {
+        selectSimpleQuizChoice(choice.alpha2)
+        return choice.alpha2 === question.alpha2
+      }
+    }
+
     if (question.countryAnswerGroup.length > 1) {
       const country = countryCatalog.find(
         (item) => Number(item.sourceFeatureId) === Number(sourceFeatureId)
@@ -1866,6 +1922,9 @@ function App(): React.JSX.Element {
           : [...current, question.sourceFeatureId]
       )
     }
+    if (mapAnswerIsCorrect && Object.keys(quiz.session.answerWeights).length === 1) {
+      autoAdvanceMapQuestionRef.current = quiz.session.questionIndex
+    }
     return mapAnswerIsCorrect
   }
 
@@ -1891,6 +1950,9 @@ function App(): React.JSX.Element {
       })
     }
     const isCorrect = alpha2 === question.alpha2
+    if (isCorrect && Object.keys(quiz.session.answerWeights).length === 1) {
+      autoAdvanceMapQuestionRef.current = quiz.session.questionIndex
+    }
     quiz.answerItems({ countryOnMap: isCorrect }, JSON.stringify({ countryOnMap: alpha2 }))
   }
 
@@ -1930,6 +1992,7 @@ function App(): React.JSX.Element {
     const question = quiz.session.questionOrder[quiz.session.questionIndex]
     if (!question) return
 
+    setRecentCorrectMapAnswer(null)
     quiz.revealAnswer()
     setMapProximity(null)
     setFullscreenAnswersOpen(false)
@@ -1984,8 +2047,9 @@ function App(): React.JSX.Element {
     }
   }
 
-  const nextQuizQuestion = (): void => {
+  const nextQuizQuestion = (automaticMapAdvance = false): void => {
     if (!isQuizRunning) return
+    if (!automaticMapAdvance) setRecentCorrectMapAnswer(null)
     setSelectedMapAnswerAlpha2s([])
     setSelectedMapCountry(null)
     recordCurrentQuestionResult()
@@ -1993,9 +2057,38 @@ function App(): React.JSX.Element {
     setMapProximity(null)
     setShowQuizRevealCard(false)
     setShowExpandedQuizCountry(false)
-    setFullscreenAnswersOpen(isQuizFullscreen)
+    setFullscreenAnswersOpen(isQuizFullscreen && !automaticMapAdvance)
     quiz.next()
   }
+
+  useEffect(() => {
+    const answeredIndex = autoAdvanceMapQuestionRef.current
+    if (answeredIndex === null) return
+    if (
+      !isQuizRunning ||
+      appView !== 'quiz' ||
+      quizGameMode !== 'base' ||
+      quiz.session.questionIndex !== answeredIndex ||
+      quiz.session.answerCorrect !== true
+    ) {
+      return
+    }
+
+    autoAdvanceMapQuestionRef.current = null
+    const nextQuestionExists = answeredIndex + 1 < quiz.session.questionOrder.length
+    if (nextQuestionExists) {
+      setRecentCorrectMapAnswer(quiz.session.questionOrder[answeredIndex])
+    }
+    nextQuizQuestion(true)
+  }, [
+    appView,
+    isQuizRunning,
+    nextQuizQuestion,
+    quiz.session.answerCorrect,
+    quiz.session.questionIndex,
+    quiz.session.questionOrder,
+    quizGameMode
+  ])
 
   const recordCurrentQuestionResult = (): void => {
     const current = quiz.session
@@ -2028,6 +2121,8 @@ function App(): React.JSX.Element {
     timerStartedAtRef.current = null
     timerStoppedAtRef.current = null
     questionTimerStartedAtRef.current = null
+    autoAdvanceMapQuestionRef.current = null
+    setRecentCorrectMapAnswer(null)
     recordCurrentQuestionResult()
     quiz.restart([])
     setSelectedQuizCountry(null)
@@ -2063,9 +2158,9 @@ function App(): React.JSX.Element {
     return (
       <SimpleMarineQuizView
         questions={simpleMarineConfiguration.questions}
-        playStyle={simpleMarineConfiguration.playStyle}
-        choiceCount={simpleMarineConfiguration.choiceCount}
-        showChoicesAtStart={simpleMarineConfiguration.showChoicesAtStart}
+        playStyle={simpleMarineConfiguration.simple.playStyle}
+        choiceCount={simpleMarineConfiguration.simple.choiceCount}
+        showChoicesAtStart={simpleMarineConfiguration.simple.showChoicesAtStart}
         globeMode={globeMode}
         onToggleGlobeMode={toggleGlobeMode}
         onModeChange={(mode) => {
@@ -2073,6 +2168,9 @@ function App(): React.JSX.Element {
           openPrimaryMode(mode)
         }}
         onOpenStatistics={openStatistics}
+        onCompleted={(score, total) =>
+          recordSimpleMarineQuiz(score, total, simpleMarineConfiguration.simple)
+        }
         onStop={() => {
           setSimpleMarineConfiguration(null)
           setAppView('quiz')
@@ -3305,6 +3403,7 @@ function App(): React.JSX.Element {
         <div
           className={[
             'workspace',
+            isQuizRunning ? 'is-quiz-running' : '',
             isQuizSetupOpen ? 'is-quiz-configuring' : '',
             quizExperience === 'simple' && !isQuizRunning ? 'is-simple-setup' : ''
           ]
@@ -3312,22 +3411,25 @@ function App(): React.JSX.Element {
             .join(' ')}
         >
           <section className="map-section">
-            <div className={`map-toolbar${isQuizRunning ? ' quiz-map-toolbar-running' : ''}`}>
-              {isQuizRunning ? (
-                <QuizCluesInline
-                  session={quiz.session}
-                  clues={activeQuizClues}
-                  supplementalClues={activeSupplementalQuizClues}
-                />
-              ) : (
+            {!isQuizRunning && (
+              <div className="map-toolbar">
                 <div
                   className="perspective-comparison-toolbar-slot"
                   ref={setPerspectiveComparisonPortal}
                 />
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="map-canvas">
+              {isQuizRunning && !quiz.session.completed && (
+                <div className="quiz-map-clues-overlay">
+                  <QuizCluesInline
+                    session={quiz.session}
+                    clues={activeQuizClues}
+                    supplementalClues={activeSupplementalQuizClues}
+                  />
+                </div>
+              )}
               <WorldMap
                 showBorders={mapLayers.borders}
                 showLabels={mapLayers.labels}
@@ -3346,6 +3448,18 @@ function App(): React.JSX.Element {
                 showSelectionFeedback={isQuizRunning && activeQuizAnswers.countryOnMap}
                 quizEliminatedFeatureIds={
                   activeSimpleQuiz?.playStyle === 'eliminate' ? simpleEliminatedFeatureIds : []
+                }
+                quizChoiceFeatureIds={
+                  activeSimpleQuiz?.playStyle === 'choices' &&
+                  simpleChoicesVisible &&
+                  quiz.session.answerResults.countryOnMap !== true &&
+                  !quiz.session.answerRevealed
+                    ? simpleAnswerChoices.map(
+                        (choice) =>
+                          countryCatalog.find((country) => country.alpha2 === choice.alpha2)
+                            ?.sourceFeatureId ?? ''
+                      )
+                    : []
                 }
                 mapProximityAttempts={quiz.session.answerAttempts.countryOnMap ?? 0}
                 showWrongAnswerFeedback={
@@ -3372,7 +3486,11 @@ function App(): React.JSX.Element {
                 }
                 quizTargetFeatureIds={quizRevealTargetFeatureIds}
                 quizBaseRegion={
-                  isQuizRunning && !quiz.session.answerRevealed ? activeQuizRegion : null
+                  isQuizRunning &&
+                  !quiz.session.answerRevealed &&
+                  !activeQuizClues.countryOnMap
+                    ? activeQuizRegion
+                    : null
                 }
                 quizTargetMaxZoom={
                   reviewQuizCountry
@@ -3451,6 +3569,7 @@ function App(): React.JSX.Element {
           {isQuizRunning && !isQuizFullscreen && (
             <CountryQuizPanel
               session={quiz.session}
+              recentMapAnswer={recentCorrectMapAnswer}
               clues={activeQuizClues}
               answers={activeQuizAnswers}
               supplementalAnswers={activeSupplementalQuizAnswers}
@@ -3462,7 +3581,6 @@ function App(): React.JSX.Element {
               }
               simpleChoicesVisible={simpleChoicesVisible}
               onRevealSimpleChoices={() => setSimpleChoicesVisible(true)}
-              onSelectSimpleChoice={selectSimpleQuizChoice}
               onAnswer={submitCountryQuizAnswers}
               onMultiAnswer={submitMultiCountryQuizAnswer}
               onRevealAnswer={revealQuizAnswer}
@@ -3487,6 +3605,7 @@ function App(): React.JSX.Element {
             </div>
             <CountryQuizPanel
               session={quiz.session}
+              recentMapAnswer={recentCorrectMapAnswer}
               clues={activeQuizClues}
               answers={activeQuizAnswers}
               supplementalAnswers={activeSupplementalQuizAnswers}
@@ -3498,7 +3617,6 @@ function App(): React.JSX.Element {
               }
               simpleChoicesVisible={simpleChoicesVisible}
               onRevealSimpleChoices={() => setSimpleChoicesVisible(true)}
-              onSelectSimpleChoice={selectSimpleQuizChoice}
               showPanelActions={false}
               onAnswer={submitCountryQuizAnswers}
               onMultiAnswer={submitMultiCountryQuizAnswer}

@@ -1,4 +1,5 @@
 import { useKeyboardShortcut } from '../data/keyboardShortcuts'
+import { QuizScoreHighlight } from './QuizScoreHighlight'
 import { useCallback, useEffect, useState } from 'react'
 import WorldMap from './WorldMapLoader'
 import { SkinSelector } from './AppModeSwitcher'
@@ -141,9 +142,10 @@ export function DrawBordersQuizView({
             </button>
           ) : (
             <div className="draw-borders-result" role="status">
-              <strong>
-                {t('Précision')} : {score.toLocaleString(language)} %
-              </strong>
+              <QuizScoreHighlight
+                label={t('Précision')}
+                value={`${score.toLocaleString(language)} %`}
+              />
               <button
                 className="quiz-start-button"
                 type="button"

@@ -19,6 +19,10 @@ import {
   toggleSelectedMeasurementPoint,
   type GeographicCoordinate
 } from '../src/renderer/src/data/geography/mapMeasurement.ts'
+import {
+  createMeasurementLineData,
+  createMeasurementPointData
+} from '../src/renderer/src/components/worldMapMeasurementData.ts'
 
 const equatorialDegree = 111_195
 
@@ -159,4 +163,78 @@ test('le clic simple isole un point et Option-clic ajoute ou retire des points s
   assert.deepEqual(selectMeasurementPoint([1], 2), [2])
   assert.deepEqual(selectMeasurementPoint([1], 2, true), [1, 2])
   assert.deepEqual(selectMeasurementPoint([1, 2], 2, true), [1])
+})
+
+test('les GeoJSON de mesure séparent tracé, aperçu, sélection et fermeture', (): void => {
+  const points: GeographicCoordinate[] = [
+    [0, 0],
+    [1, 0],
+    [1, 1]
+  ]
+
+  const open = createMeasurementLineData(points, [2, 1], false, [2, 0])
+  assert.deepEqual(
+    open.features.map((feature) => feature.properties.role),
+    ['path', 'path', 'preview', 'selected']
+  )
+  assert.deepEqual(open.features[3].geometry.coordinates, [
+    [
+      [0, 0],
+      [1, 1]
+    ]
+  ])
+
+  const closed = createMeasurementLineData(points, [2, 1], true, [])
+  assert.deepEqual(
+    closed.features.map((feature) => feature.properties.role),
+    ['path', 'path', 'path']
+  )
+})
+
+test('les GeoJSON de mesure coupent les segments sélectionnés à l’antiméridien', (): void => {
+  const data = createMeasurementLineData(
+    [
+      [179, 0],
+      [-179, 0]
+    ],
+    null,
+    false,
+    [0, 1]
+  )
+
+  assert.deepEqual(
+    data.features.map((feature) => feature.properties.role),
+    ['path', 'path', 'selected', 'selected']
+  )
+  assert.deepEqual(data.features[0].geometry.coordinates, [
+    [
+      [179, 0],
+      [180, 0]
+    ]
+  ])
+  assert.deepEqual(data.features[1].geometry.coordinates, [
+    [
+      [-180, 0],
+      [-179, 0]
+    ]
+  ])
+})
+
+test('les points GeoJSON portent leur index, sélection et état d’aimantation', (): void => {
+  const data = createMeasurementPointData(
+    [
+      [4, 5],
+      [6, 7]
+    ],
+    [1],
+    true
+  )
+
+  assert.deepEqual(
+    data.features.map((feature) => feature.properties),
+    [
+      { pointIndex: 0, label: '1', selected: false, first: true, snapped: true },
+      { pointIndex: 1, label: '2', selected: true, first: false, snapped: false }
+    ]
+  )
 })
