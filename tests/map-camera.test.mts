@@ -9,6 +9,70 @@ import {
   normalizeCameraAngle,
   normalizeCameraLatitude
 } from '../src/renderer/src/components/worldMapCamera.ts'
+import { getCameraWheelIntent } from '../src/renderer/src/components/worldMapCameraInteractions.ts'
+
+const wheelInput = (
+  overrides: Partial<Parameters<typeof getCameraWheelIntent>[0]> = {}
+): ReturnType<typeof getCameraWheelIntent> =>
+  getCameraWheelIntent({
+    deltaX: 0,
+    deltaY: 10,
+    deltaMode: 0,
+    containerHeight: 800,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    cameraFreeMode: false,
+    cameraPanMode: false,
+    ...overrides
+  })
+
+test('la molette respecte les unités pixel, ligne et page', (): void => {
+  assert.deepEqual(wheelInput({ deltaMode: 1 }), {
+    type: 'rotate',
+    deltaX: 0,
+    deltaY: 160,
+    primaryDelta: 160,
+    axis: 'orbit',
+    useFreeCamera: false
+  })
+  assert.deepEqual(wheelInput({ deltaMode: 2 }), {
+    type: 'rotate',
+    deltaX: 0,
+    deltaY: 8000,
+    primaryDelta: 8000,
+    axis: 'orbit',
+    useFreeCamera: false
+  })
+})
+
+test('les gestes de zoom gardent priorité sur la rotation orbitale', (): void => {
+  assert.deepEqual(wheelInput({ ctrlKey: true }), { type: 'zoom-at-cursor', zoomOffset: -0.1 })
+  assert.deepEqual(wheelInput({ metaKey: true }), { type: 'zoom', zoomOffset: -0.025 })
+})
+
+test('les commandes de rotation distinguent les axes, la caméra libre et le déplacement', (): void => {
+  assert.deepEqual(wheelInput({ altKey: true, metaKey: true }), {
+    type: 'rotate',
+    deltaX: 0,
+    deltaY: 10,
+    primaryDelta: 10,
+    axis: 'yaw',
+    useFreeCamera: true
+  })
+  assert.deepEqual(wheelInput({ ctrlKey: true, metaKey: true }), {
+    type: 'rotate',
+    deltaX: 0,
+    deltaY: 10,
+    primaryDelta: 10,
+    axis: 'pitch',
+    useFreeCamera: true
+  })
+  assert.deepEqual(wheelInput({ shiftKey: true, metaKey: true }).type, 'rotate')
+  assert.deepEqual(wheelInput({ cameraPanMode: true }), { type: 'pass-through' })
+  assert.equal(wheelInput({ cameraPanMode: true, metaKey: true, altKey: true }).type, 'rotate')
+})
 
 test('les angles affichés se replient proprement après plusieurs tours', (): void => {
   assert.equal(normalizeCameraAngle(540), -180)

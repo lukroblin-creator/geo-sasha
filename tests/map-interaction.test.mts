@@ -42,6 +42,10 @@ import {
   togglePerspectiveSelection,
   type PerspectiveSelectionFeature
 } from '../src/renderer/src/data/geography/perspectiveSelection.ts'
+import {
+  getWrongAnswerAnimationFrame,
+  getWrongAnswerFeatureFilter
+} from '../src/renderer/src/components/worldMapQuizInteractions.ts'
 
 const screenMap = {
   getZoom: () => 0,
@@ -591,4 +595,46 @@ test('la texture polaire conserve son bord et se fond vers une couleur commune a
   assert.deepEqual([...north.slice(0, 4)], [...north.slice(4, 8)])
   assert.deepEqual([...south.slice(-8, -4)], [...south.slice(-4)])
   assert.notDeepEqual([...north.slice(8, 16)], [...edge])
+})
+
+test('le retour de mauvaise réponse garde son immobilité, son secouement et son fondu', (): void => {
+  assert.deepEqual(getWrongAnswerAnimationFrame(0), { opacity: 1, translateX: 0 })
+  assert.deepEqual(getWrongAnswerAnimationFrame(50), { opacity: 1, translateX: 0 })
+  const firstShake = getWrongAnswerAnimationFrame(75)
+  assert.ok(Math.abs(firstShake.opacity - (1 - 25 / 370)) < 1e-10)
+  assert.equal(firstShake.translateX, -2)
+  const firstSide = getWrongAnswerAnimationFrame(100)
+  assert.ok(Math.abs(firstSide.opacity - (1 - 50 / 370)) < 1e-10)
+  assert.equal(firstSide.translateX, -4)
+  const secondSide = getWrongAnswerAnimationFrame(150)
+  assert.ok(Math.abs(secondSide.opacity - (1 - 100 / 370)) < 1e-10)
+  assert.equal(secondSide.translateX, 4)
+  assert.equal(getWrongAnswerAnimationFrame(200).translateX, 0)
+  assert.deepEqual(getWrongAnswerAnimationFrame(420), { opacity: 0, translateX: 0 })
+})
+
+test('le filtre de mauvaise réponse privilégie l’entité, puis l’identifiant source', (): void => {
+  assert.deepEqual(
+    getWrongAnswerFeatureFilter({
+      sourceFeatureId: 250,
+      entityId: 'territory:guadeloupe',
+      id: 1,
+      interactionResetKey: 'quiz-1'
+    }),
+    ['==', ['get', 'entityId'], 'territory:guadeloupe']
+  )
+  assert.deepEqual(
+    getWrongAnswerFeatureFilter({
+      sourceFeatureId: '004',
+      entityId: null,
+      id: 2,
+      interactionResetKey: 'quiz-1'
+    }),
+    ['==', ['to-string', ['get', 'sourceId']], '004']
+  )
+  assert.deepEqual(getWrongAnswerFeatureFilter(null), [
+    '==',
+    ['to-string', ['get', 'sourceId']],
+    '__no_wrong_answer_target__'
+  ])
 })

@@ -50,6 +50,7 @@ import { createMarineBoundaryAtProgress } from '../data/geography/marineBoundary
 import { findSimpleMarineQuizRegion, getSimpleMarineRegions } from '../data/quiz/simpleMarineQuiz'
 import {
   appendMeasurementPoint,
+  findMeasurementSegmentInsertion,
   getMeasurementClickIntent,
   getMeasurementPointIndexesInRect,
   getMeasurementRangeSelection,
@@ -72,6 +73,13 @@ import { createMeasurementLineData, createMeasurementPointData } from './worldMa
 import { getRiverLabelCoordinate } from './worldMapRiverLabels'
 import { MapResourceOverlay } from './MapResourceOverlay'
 import { WorldMapCameraControls } from './WorldMapCameraControls'
+import { getCameraWheelIntent } from './worldMapCameraInteractions'
+import {
+  getWrongAnswerFeatureFilter,
+  wrongAnswerFillLayerIds,
+  type WrongAnswerTarget
+} from './worldMapQuizInteractions'
+import { useWorldMapWrongAnswerFeedback } from './useWorldMapWrongAnswerFeedback'
 import { getResourceIndustryFactsForMapFeature } from '../data/geography/resources'
 import {
   formatShortcutBinding,
@@ -350,13 +358,6 @@ const marineBoundaryLayerData: FeatureCollection<MultiLineString, MarineOutlineP
   })
 }
 
-type WrongAnswerTarget = {
-  sourceFeatureId: string | number
-  entityId: string | null
-  id: number
-  interactionResetKey: string | number | undefined
-}
-
 type ActiveMapMagnifier = {
   position: MapMagnifierPoint
   size: MapMagnifierSize
@@ -364,11 +365,6 @@ type ActiveMapMagnifier = {
   zoom: number
 }
 
-const wrongAnswerFillLayerIds = [
-  'countries-wrong-answer-110m',
-  'countries-wrong-answer-50m',
-  'countries-wrong-answer-10m'
-] as const
 const countrySelectionBoundaryLayerIds = [
   'countries-selected-boundary-110m',
   'countries-selected-boundary-50m',
@@ -1518,7 +1514,6 @@ function WorldMap({
   const clickMarkerIdRef = useRef(0)
   const proximityMarkerIdRef = useRef(0)
   const proximityMarkerTimeoutRef = useRef<number | null>(null)
-  const wrongAnswerAnimationFrameRef = useRef<number | null>(null)
   const wrongAnswerIdRef = useRef(0)
   const [interactionState, setInteractionState] = useState<MapInteractionState>(() => ({
     resetKey: interactionResetKey,
@@ -2572,6 +2567,9 @@ function WorldMap({
   const [marineBoundaryLines, setMarineBoundaryLines] = useState<
     FeatureCollection<LineString, MarineBoundaryProperties>
   >({ type: 'FeatureCollection', features: [] })
+  const [selectedMarineBoundaryLines, setSelectedMarineBoundaryLines] = useState<
+    FeatureCollection<LineString, MarineBoundaryProperties>
+  >({ type: 'FeatureCollection', features: [] })
   const marineHoverNameRef = useRef<string | null>(null)
   const marineHoverTimeoutRef = useRef<number | null>(null)
   const marineAnimationFrameRef = useRef<number | null>(null)
@@ -2635,12 +2633,20 @@ function WorldMap({
     const container = mapInstance.getCanvasContainer()
     const handleCameraWheel = (event: WheelEvent): void => {
       if ((event.target as HTMLElement | null)?.closest('.map-camera-adjustments')) return
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientHeight : 1
-      const deltaX = event.deltaX * unit
-      const deltaY = event.deltaY * unit
-      const primaryDelta = Math.abs(deltaY) >= Math.abs(deltaX) ? deltaY : deltaX
+      const intent = getCameraWheelIntent({
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        containerHeight: container.clientHeight,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        cameraFreeMode,
+        cameraPanMode
+      })
 
-      if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      if (intent.type === 'zoom-at-cursor') {
         event.preventDefault()
         event.stopImmediatePropagation()
         const bounds = container.getBoundingClientRect()
@@ -2648,22 +2654,21 @@ function WorldMap({
           event.clientX - bounds.left,
           event.clientY - bounds.top
         ])
-        mapInstance.zoomTo(mapInstance.getZoom() - event.deltaY * 0.01, { around, duration: 0 })
+        mapInstance.zoomTo(mapInstance.getZoom() + intent.zoomOffset, { around, duration: 0 })
         return
       }
 
-      const requestsFreeCamera = event.metaKey && (event.altKey || event.ctrlKey || event.shiftKey)
-      if (event.metaKey && !requestsFreeCamera) {
+      if (intent.type === 'zoom') {
         event.preventDefault()
-        mapInstance.zoomTo(mapInstance.getZoom() - primaryDelta * 0.0025, { duration: 0 })
+        mapInstance.zoomTo(mapInstance.getZoom() + intent.zoomOffset, { duration: 0 })
         return
       }
 
-      if (cameraPanMode && !requestsFreeCamera) return
+      if (intent.type === 'pass-through') return
 
       event.preventDefault()
-      const useFreeCamera = cameraFreeMode || requestsFreeCamera
-      if (requestsFreeCamera && !cameraFreeMode) {
+      const useFreeCamera = intent.useFreeCamera
+      if (intent.useFreeCamera && !cameraFreeMode) {
         // Freeze the camera's actual position in space before changing its view
         // direction. Reusing a geographic surface point here makes the globe
         // slide when the camera rotates.
@@ -2690,15 +2695,15 @@ function WorldMap({
       if (useFreeCamera) {
         const previousPitch = cameraFreePitchRef.current
         let unwrappedPitch = previousPitch
-        if (event.altKey) {
-          next.yaw += primaryDelta * sensitivity
-        } else if (event.ctrlKey) {
-          unwrappedPitch -= primaryDelta * sensitivity
-        } else if (event.shiftKey) {
-          next.roll += primaryDelta * sensitivity
+        if (intent.axis === 'yaw') {
+          next.yaw += intent.primaryDelta * sensitivity
+        } else if (intent.axis === 'pitch') {
+          unwrappedPitch -= intent.primaryDelta * sensitivity
+        } else if (intent.axis === 'roll') {
+          next.roll += intent.primaryDelta * sensitivity
         } else {
-          next.yaw += deltaX * sensitivity
-          unwrappedPitch -= deltaY * sensitivity
+          next.yaw += intent.deltaX * sensitivity
+          unwrappedPitch -= intent.deltaY * sensitivity
         }
 
         const wrappedPitch = ((unwrappedPitch % 360) + 360) % 360
@@ -2711,15 +2716,19 @@ function WorldMap({
         cameraFreePitchRef.current = unwrappedPitch
         applyFreeCameraRotation(mapInstance, next)
       } else {
-        if (event.altKey) {
-          rotateGlobeAroundItsCenter(mapInstance, primaryDelta * sensitivity, 0)
-        } else if (event.ctrlKey) {
-          rotateGlobeAroundItsCenter(mapInstance, 0, primaryDelta * sensitivity)
-        } else if (event.shiftKey) {
-          next.roll += primaryDelta * sensitivity
+        if (intent.axis === 'yaw') {
+          rotateGlobeAroundItsCenter(mapInstance, intent.primaryDelta * sensitivity, 0)
+        } else if (intent.axis === 'pitch') {
+          rotateGlobeAroundItsCenter(mapInstance, 0, intent.primaryDelta * sensitivity)
+        } else if (intent.axis === 'roll') {
+          next.roll += intent.primaryDelta * sensitivity
           mapInstance.jumpTo({ roll: next.roll })
         } else {
-          rotateGlobeAroundItsCenter(mapInstance, deltaX * sensitivity, deltaY * sensitivity)
+          rotateGlobeAroundItsCenter(
+            mapInstance,
+            intent.deltaX * sensitivity,
+            intent.deltaY * sensitivity
+          )
         }
       }
 
@@ -2839,75 +2848,15 @@ function WorldMap({
       : null
   const selectionBoundaryOpacity = selectionBoundaryResetKey === interactionResetKey ? 1 : 0
 
-  const wrongAnswerFeatureFilter = (activeWrongAnswerTarget
-    ? activeWrongAnswerTarget.entityId
-      ? ['==', ['get', 'entityId'], activeWrongAnswerTarget.entityId]
-      : ['==', ['to-string', ['get', 'sourceId']], String(activeWrongAnswerTarget.sourceFeatureId)]
-    : [
-        '==',
-        ['to-string', ['get', 'sourceId']],
-        '__no_wrong_answer_target__'
-      ]) as unknown as FilterSpecification
+  const wrongAnswerFeatureFilter = getWrongAnswerFeatureFilter(activeWrongAnswerTarget) as
+    FilterSpecification | undefined
 
-  useEffect(() => {
-    const map = mapRef.current?.getMap()
-    if (!mapLoaded || !map) return
-
-    const setWrongAnswerFrame = (opacity: number, translate: [number, number]): void => {
-      for (const layerId of wrongAnswerFillLayerIds) {
-        if (map.getLayer(layerId)) {
-          map.setPaintProperty(layerId, 'fill-opacity', opacity, { validate: false })
-          map.setPaintProperty(layerId, 'fill-translate', translate, { validate: false })
-        }
-      }
-    }
-
-    const target = activeWrongAnswerTarget
-    if (!target) {
-      setWrongAnswerFrame(0, [0, 0])
-      return
-    }
-
-    setWrongAnswerFrame(1, [0, 0])
-    const startedAt = performance.now()
-    const holdDuration = 50
-    const totalDuration = 420
-    const movementDuration = 150
-    const animate = (now: number): void => {
-      const elapsed = now - startedAt
-      const opacity =
-        elapsed <= holdDuration
-          ? 1
-          : Math.max(0, 1 - (elapsed - holdDuration) / (totalDuration - holdDuration))
-      const movementElapsed = elapsed - holdDuration
-      const movementProgress = Math.min(1, Math.max(0, movementElapsed / movementDuration))
-      const segmentProgress = movementProgress * 3
-      const segmentIndex = Math.min(2, Math.floor(segmentProgress))
-      const segmentFraction = Math.min(1, segmentProgress - segmentIndex)
-      const shakePositions = [0, -4, 4, 0]
-      const horizontalNudge =
-        shakePositions[segmentIndex]! +
-        (shakePositions[segmentIndex + 1]! - shakePositions[segmentIndex]!) * segmentFraction
-      setWrongAnswerFrame(opacity, [horizontalNudge, 0])
-
-      if (elapsed >= totalDuration) {
-        wrongAnswerAnimationFrameRef.current = null
-        setWrongAnswerTarget((current) => (current?.id === target.id ? null : current))
-        return
-      }
-
-      wrongAnswerAnimationFrameRef.current = window.requestAnimationFrame(animate)
-    }
-
-    wrongAnswerAnimationFrameRef.current = window.requestAnimationFrame(animate)
-    return () => {
-      if (wrongAnswerAnimationFrameRef.current !== null) {
-        window.cancelAnimationFrame(wrongAnswerAnimationFrameRef.current)
-        wrongAnswerAnimationFrameRef.current = null
-      }
-      setWrongAnswerFrame(0, [0, 0])
-    }
-  }, [activeWrongAnswerTarget, mapLoaded])
+  useWorldMapWrongAnswerFeedback({
+    map: mapInstance,
+    mapLoaded,
+    target: activeWrongAnswerTarget,
+    setTarget: setWrongAnswerTarget
+  })
 
   useEffect(() => {
     scheduleFlagOverlayUpdate()
@@ -3900,6 +3849,21 @@ function WorldMap({
     )
   }, [])
 
+  const handleMarineLabelClick = (point: MapLibrePoint): boolean => {
+    if (!showMarineLabels || !mapInstance?.getLayer('marine-place-labels')) return false
+    const feature = mapInstance.queryRenderedFeatures(point, {
+      layers: ['marine-place-labels']
+    })[0]
+    const marineId = String(feature?.properties?.marineId ?? '')
+    const geometry = marineId ? marineGeometryById.get(marineId) : null
+    if (!marineId || !geometry) {
+      setSelectedMarineBoundaryLines({ type: 'FeatureCollection', features: [] })
+      return false
+    }
+    setSelectedMarineBoundaryLines(createMarineBoundaryAtProgress(geometry, marineId, 1))
+    return true
+  }
+
   const handleMarineLabelHover = (point: MapLibrePoint): void => {
     if (!showMarineLabels || !mapInstance?.getLayer('marine-place-labels')) {
       if (marineHoverNameRef.current) clearMarineBoundaryHover()
@@ -4039,6 +4003,30 @@ function WorldMap({
     if (hasNearestPoint) {
       setSelectedMeasurementPoints([nearestPointIndex])
       measurementLastSelectedIndexRef.current = nearestPointIndex
+      return
+    }
+    const segmentInsertion = findMeasurementSegmentInsertion(
+      measurementPoints.map((point) => {
+        const projected = mapInstance.project(point)
+        return { x: projected.x, y: projected.y }
+      }),
+      screenPoint,
+      measurementClosed
+    )
+    if (segmentInsertion) {
+      const coordinate = mapInstance.unproject([
+        segmentInsertion.point.x,
+        segmentInsertion.point.y
+      ])
+      const insertedPoint: GeographicCoordinate = [coordinate.lng, coordinate.lat]
+      const insertionIndex = segmentInsertion.insertionIndex
+      setMeasurementPoints((current) => [
+        ...current.slice(0, insertionIndex),
+        insertedPoint,
+        ...current.slice(insertionIndex)
+      ])
+      setSelectedMeasurementPoints([insertionIndex])
+      measurementLastSelectedIndexRef.current = insertionIndex
       return
     }
     if (clickIntent === 'ignore') return
@@ -4287,6 +4275,10 @@ function WorldMap({
         findSimpleMarineQuizRegion(marineRegions, event.lngLat.lng, event.lngLat.lat)
       )
       return
+    }
+    if (!isMeasurementActive && !mapMagnifierRef.current) {
+      const marineLabelClicked = handleMarineLabelClick(event.point)
+      if (marineLabelClicked) return
     }
     const active = mapMagnifierRef.current
     if (!active || !mapInstance) {
@@ -4721,7 +4713,10 @@ function WorldMap({
 
   useEffect(() => {
     if (showMarineLabels) return
-    const frame = window.requestAnimationFrame(clearMarineBoundaryHover)
+    const frame = window.requestAnimationFrame(() => {
+      clearMarineBoundaryHover()
+      setSelectedMarineBoundaryLines({ type: 'FeatureCollection', features: [] })
+    })
     return () => window.cancelAnimationFrame(frame)
   }, [clearMarineBoundaryHover, showMarineLabels])
 
@@ -5181,7 +5176,11 @@ function WorldMap({
         dragRotate={!perspectiveCorrectionEnabled && !cameraOrbitMode}
         touchZoomRotate={!perspectiveCorrectionEnabled && !cameraOrbitMode}
         touchPitch={!perspectiveCorrectionEnabled && !cameraOrbitMode}
-        interactiveLayerIds={[...countryFillLayerIds, ...(showRivers ? physicalRiverLayerIds : [])]}
+        interactiveLayerIds={[
+          ...countryFillLayerIds,
+          ...(showRivers ? physicalRiverLayerIds : []),
+          ...(showMarineLabels ? ['marine-place-labels'] : [])
+        ]}
         onClick={handleWorldMapClick}
         style={{
           width: '100%',
@@ -5660,7 +5659,14 @@ function WorldMap({
           </Source>
         )}
         {showMarineLabels && (
-          <Source id="marine-hover-boundaries" type="geojson" data={marineBoundaryLines}>
+          <Source
+            id="marine-hover-boundaries"
+            type="geojson"
+            data={{
+              type: 'FeatureCollection',
+              features: [...selectedMarineBoundaryLines.features, ...marineBoundaryLines.features]
+            }}
+          >
             <Layer
               id="marine-hover-boundary-line"
               type="line"

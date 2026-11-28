@@ -5,6 +5,7 @@ import {
   appendMeasurementPoint,
   convertAreaFromSquareMeters,
   convertDistanceFromMeters,
+  findMeasurementSegmentInsertion,
   getMeasurementClickIntent,
   getMeasurementPointIndexesInRect,
   getMeasurementRangeSelection,
@@ -135,6 +136,25 @@ test('la sélection rectangulaire retient seulement les points à l’intérieur
     ),
     [0, 1, 2]
   )
+})
+
+test('un clic sur un segment insère un point projeté dans le tracé, y compris sa fermeture', (): void => {
+  const openPath = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 }
+  ]
+  assert.deepEqual(findMeasurementSegmentInsertion(openPath, { x: 50, y: 4 }), {
+    insertionIndex: 1,
+    point: { x: 50, y: 0 },
+    distance: 4
+  })
+  assert.deepEqual(findMeasurementSegmentInsertion(openPath, { x: 49, y: 51 }, true), {
+    insertionIndex: 3,
+    point: { x: 50, y: 50 },
+    distance: Math.sqrt(2)
+  })
+  assert.equal(findMeasurementSegmentInsertion(openPath, { x: 50, y: 20 }), null)
 })
 
 test('la sélection des points est basculable et les lignes affichées sont coupées à l’antiméridien', (): void => {

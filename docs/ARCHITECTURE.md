@@ -12,7 +12,7 @@ Le renderer est organisé par domaine :
 
 - `components/` contient les vues et les contrôles visibles : exploration, quiz, statistiques, comparateur et gestion des calques.
 - `AppModeSwitcher.tsx` porte la navigation compacte commune, les commandes système et le titre de page ; dans certaines vues, sa barre reste visible et repliable, avec un menu qui gère séparément le survol et l’épinglage au clic.
-- `WorldMapLoader.tsx` charge le moteur cartographique uniquement lorsqu'une vue qui contient une carte est affichée. Les contrôles de caméra et ses calculs d'orientation sont isolés dans `WorldMapCameraControls.tsx` et `worldMapCamera.ts`.
+- `WorldMapLoader.tsx` charge le moteur cartographique uniquement lorsqu'une vue qui contient une carte est affichée. Les contrôles de caméra et ses calculs d'orientation sont isolés dans `WorldMapCameraControls.tsx` et `worldMapCamera.ts` ; `worldMapCameraInteractions.ts` transforme les gestes de molette et modificateurs en intentions pures couvertes par `tests/map-camera.test.mts`.
 - La sélection cartographique est répartie entre `worldMapCountrySelection.ts`, `useWorldMapCountrySelection.ts` et `data/geography/countryHitTesting.ts`.
 - `mapMagnifierUtils.ts` calcule le grossissement, le ralentissement du pointeur et les dimensions de la loupe ; `MapMagnifier.tsx` rend la vue cartographique agrandie partagée par les modes. `WorldMap.tsx` relie les gestes verticaux au zoom, les gestes horizontaux à la taille, traite le pincement du pavé tactile comme un zoom en caméra orbitale et utilise Pointer Lock pour garder un déplacement continu aux bords de fenêtre.
 - Les masques utilisent `worldMapOpacityMasks.ts`, `worldMapMaskGeometry.ts` et `data/geography/opacityMaskLogic.ts`, tandis que `MapLayerManager.tsx` porte leur interface de pile.
@@ -20,8 +20,9 @@ Le renderer est organisé par domaine :
 - Le système de raccourcis est centralisé dans `data/keyboardShortcuts.tsx` et `data/shortcutKeys.ts`. `SettingsMenu.tsx` et `ShortcutKeyboardDialog.tsx` éditent les associations via le même fournisseur ; `shortcutKeyboardLayout.ts` décrit le clavier visuel.
 - `data/geography/` regroupe les entités, géométries, données physiques et règles de calques.
 - `worldMapRiverLabels.ts` indexe les noms multilingues des cours d’eau et replace une ancre d’étiquette hors champ sur un point visible du cours d’eau correspondant.
+- `worldMapQuizInteractions.ts` calcule le filtre de la mauvaise réponse et les images de son animation ; `useWorldMapWrongAnswerFeedback.ts` applique le fondu et le secouement aux couches MapLibre. Les règles déterministes sont couvertes dans `tests/map-interaction.test.mts`.
 - `data/geography/perspectiveSelection.ts` gère la sélection temporaire, l’ajout des sélections rectangulaires, le regroupement géométrique et le facteur de déformation Mercator du mode « Perspective corrigée » ; `WorldMap.tsx` reprend la sélection existante de la carte, interroge les géométries visibles dans le rectangle et orchestre le glissement et le rendu des aperçus sans modifier les géométries sources.
-- `data/geography/mapMeasurement.ts` porte les calculs géodésiques, conversions d’unités et règles de sélection des segments ; `worldMapMeasurementData.ts` prépare les GeoJSON des lignes et points à rendre ; `MapMeasurementPanel.tsx` présente les coordonnées et mesures ; `WorldMap.tsx` connecte l’outil au pointeur et aux couches MapLibre en Exploration.
+- `data/geography/mapMeasurement.ts` porte les calculs géodésiques, conversions d’unités, règles de sélection et insertion d’un point sur un segment ; `worldMapMeasurementData.ts` prépare les GeoJSON des lignes et points à rendre ; `MapMeasurementPanel.tsx` présente les coordonnées et mesures ; `WorldMap.tsx` connecte l’outil au pointeur et aux couches MapLibre en Exploration.
 - `data/geography/marineLabels.json` fournit les géométries hors ligne des mers et océans. `marineRegions.ts` fusionne les entrées hémisphériques ayant le même nom localisé ; `marineLabelAnchors.ts`, appelé par `labelWorker.ts`, calcule leurs ancrages visibles ; `marineBoundaryAnimation.ts` produit le contour progressif survolé. `MapLayerControls.tsx` expose séparément les noms et le sous-calque des frontières marines ; `WorldMap.tsx` gère leur rendu MapLibre.
 - `data/geography/explorationViews.ts` place la vue système « Global » devant les vues personnelles sans modifier leur stockage.
 - `data/geography/countryComparatorTextQuery.ts` analyse et complète les requêtes textuelles du comparateur ; `CountryComparatorView.tsx` traduit ces expressions en critères du comparateur existant.
@@ -68,6 +69,8 @@ Pour les quiz, `data/quiz/` fournit les données et la logique de session. `Quiz
 ## Persistance locale
 
 La persistance passe actuellement par `localStorage`, avec des clés versionnées :
+
+Le processus Electron fixe le dossier `userData` à `appData/world-atlas`, l’emplacement utilisé avant le changement du nom produit affiché. Cette identité de stockage doit rester stable pour conserver les profils, l’historique et les préférences lors des mises à jour.
 
 - langue et skin dans leurs providers ;
 - raccourcis dans `data/keyboardShortcuts.tsx` ;

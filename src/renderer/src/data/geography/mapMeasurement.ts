@@ -5,6 +5,48 @@ export type AreaUnit = 'm2' | 'km2' | 'ha' | 'acre' | 'mi2'
 export type MeasurementClickIntent = 'select-point' | 'add-point' | 'close-polygon' | 'ignore'
 export type MeasurementScreenPoint = { x: number; y: number }
 export type MeasurementScreenRect = { left: number; top: number; right: number; bottom: number }
+export type MeasurementSegmentInsertion = {
+  insertionIndex: number
+  point: MeasurementScreenPoint
+  distance: number
+}
+
+/** Finds the nearest place on a measured segment where a new point can be inserted. */
+export function findMeasurementSegmentInsertion(
+  points: readonly MeasurementScreenPoint[],
+  target: MeasurementScreenPoint,
+  closed = false,
+  maximumDistance = 14
+): MeasurementSegmentInsertion | null {
+  if (points.length < 2) return null
+  let nearest: MeasurementSegmentInsertion | null = null
+  const segmentCount = closed && points.length > 2 ? points.length : points.length - 1
+
+  for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
+    const start = points[segmentIndex]
+    const end = points[(segmentIndex + 1) % points.length]
+    const deltaX = end.x - start.x
+    const deltaY = end.y - start.y
+    const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY
+    const progress =
+      segmentLengthSquared === 0
+        ? 0
+        : Math.max(
+            0,
+            Math.min(
+              1,
+              ((target.x - start.x) * deltaX + (target.y - start.y) * deltaY) / segmentLengthSquared
+            )
+          )
+    const point = { x: start.x + deltaX * progress, y: start.y + deltaY * progress }
+    const distance = Math.hypot(target.x - point.x, target.y - point.y)
+    if (distance <= maximumDistance && (!nearest || distance < nearest.distance)) {
+      nearest = { insertionIndex: segmentIndex + 1, point, distance }
+    }
+  }
+
+  return nearest
+}
 
 export function isMeasurementRangeSelectionGesture(
   controlHeld: boolean,

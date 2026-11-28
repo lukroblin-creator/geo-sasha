@@ -16837,26 +16837,6 @@ html[data-skin='matrix']
   color: #aaffbf;
 }
 
-@media (max-width: 760px) {
-  .country-flag-answer-layout {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-
-  .country-flag-filters {
-    height: auto;
-    max-height: 45vh;
-  }
-
-  .country-flag-choices {
-    height: min(48vh, 420px);
-  }
-
-  .quiz-fullscreen-answer-popover .country-flag-answer-layout {
-    height: auto;
-  }
-}
-
 html[data-skin='minimal'] #root .quiz-reveal-button,
 html[data-skin='matrix'] #root .quiz-reveal-button,
 html[data-skin='minimal'] #root .quiz-fullscreen-actions .quiz-reveal-button,
