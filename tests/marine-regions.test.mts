@@ -108,3 +108,64 @@ test('Natural Earth Atlantic and Pacific remove their duplicated equatorial bord
     assert.ok(sharedEdges.every((edge) => !mergedEdges.has(edge)))
   }
 })
+
+test('IHO v3 geometry overrides only matching marine labels and preserves the source properties', async () => {
+  const source = JSON.parse(
+    await readFile(
+      new URL('../src/renderer/src/data/geography/marineLabels.json', import.meta.url),
+      'utf8'
+    )
+  ) as Parameters<typeof prepareMarineRegions>[0]
+  const iho = JSON.parse(
+    await readFile(
+      new URL('../src/renderer/src/data/geography/ihoSeaAreas.json', import.meta.url),
+      'utf8'
+    )
+  ) as {
+    metadata: { sourceFeatureCount: number; matchedFeatureCount: number; license: string }
+    features: {
+      geometry: Parameters<typeof prepareMarineRegions>[0][number]['geometry']
+      properties: { name: string }
+    }[]
+  }
+  const overrides = new Map(
+    iho.features.map((feature) => [feature.properties.name, feature.geometry])
+  )
+  const regions = prepareMarineRegions(source, overrides)
+  const balticSource = iho.features.find((feature) => feature.properties.name === 'Baltic Sea')
+  const balticRegion = regions.features.find((feature) => feature.properties.name === 'Baltic Sea')
+  const caspianRegion = regions.features.find(
+    (feature) => feature.properties.name === 'Caspian Sea'
+  )
+  const caspianSource = source.find((feature) => feature.name === 'Caspian Sea')
+
+  assert.equal(iho.metadata.sourceFeatureCount, 101)
+  assert.equal(iho.metadata.matchedFeatureCount, 60)
+  assert.equal(iho.metadata.license, 'CC BY-NC-SA 4.0')
+  const signedArea = (ring: number[][]): number =>
+    ring.reduce((sum, coordinate, index) => {
+      const previous = ring[index - 1]
+      return previous ? sum + previous[0] * coordinate[1] - coordinate[0] * previous[1] : sum
+    }, 0) / 2
+  for (const feature of iho.features) {
+    const polygons =
+      feature.geometry.type === 'Polygon'
+        ? [feature.geometry.coordinates]
+        : feature.geometry.type === 'MultiPolygon'
+          ? feature.geometry.coordinates
+          : []
+    for (const polygon of polygons) {
+      assert.ok(signedArea(polygon[0]) > 0, `${feature.properties.name} outer ring must be CCW`)
+      for (const hole of polygon.slice(1)) {
+        assert.ok(signedArea(hole) < 0, `${feature.properties.name} holes must be clockwise`)
+      }
+    }
+  }
+  assert.ok(balticSource)
+  assert.ok(balticRegion)
+  assert.deepEqual(balticRegion.geometry, balticSource.geometry)
+  assert.ok(caspianRegion)
+  assert.ok(caspianSource)
+  assert.deepEqual(caspianRegion.geometry, caspianSource.geometry)
+  assert.equal(caspianRegion.properties.nameFr, caspianSource.nameFr)
+})

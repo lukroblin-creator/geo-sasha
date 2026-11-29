@@ -3486,9 +3486,7 @@ function App(): React.JSX.Element {
                 }
                 quizTargetFeatureIds={quizRevealTargetFeatureIds}
                 quizBaseRegion={
-                  isQuizRunning &&
-                  !quiz.session.answerRevealed &&
-                  !activeQuizClues.countryOnMap
+                  isQuizRunning && !quiz.session.answerRevealed && !activeQuizClues.countryOnMap
                     ? activeQuizRegion
                     : null
                 }

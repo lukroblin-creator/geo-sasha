@@ -1,0 +1,2765 @@
+{
+  "source": {
+    "title": "A global geospatial dataset of freshwater fish species at the drainage-basin scale",
+    "creators": ["Ding, Liuyong"],
+    "updatedThrough": "December 2024",
+    "doi": "10.5281/zenodo.19511163",
+    "license": "CC BY 4.0",
+    "scope": "Freshwater fish recorded at drainage-basin scale; not a reach-specific species list."
+  },
+  "rivers": {
+    "adige": {
+      "basinName": "Adige",
+      "speciesCount": 19,
+      "scientificNames": [
+        "Alburnus arborella",
+        "Barbus meridionalis",
+        "Barbus plebejus",
+        "Chelon ramada",
+        "Cobitis bilineata"
+      ]
+    },
+    "aksu": {
+      "basinName": "Aksu",
+      "speciesCount": 46,
+      "scientificNames": [
+        "Alosa fallax",
+        "Anatolichthys anatoliae",
+        "Anatolichthys chantrei",
+        "Anatolichthys iconii",
+        "Anatolichthys splendens"
+      ]
+    },
+    "alabama": {
+      "basinName": "Alabama",
+      "speciesCount": 245,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Acipenser oxyrinchus",
+        "Alburnops asperifrons",
+        "Alburnops baileyi",
+        "Alburnops candidus"
+      ]
+    },
+    "albany": {
+      "basinName": "Albany",
+      "speciesCount": 36,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Chrosomus eos",
+        "Chrosomus neogaeus"
+      ]
+    },
+    "aliakmon": {
+      "basinName": "Aliakmon",
+      "speciesCount": 39,
+      "scientificNames": [
+        "Alburnoides bipunctatus",
+        "Alburnoides thessalicus",
+        "Alburnus alburnus",
+        "Alosa fallax",
+        "Anguilla anguilla"
+      ]
+    },
+    "alsek": {
+      "basinName": "Alsek",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus catostomus",
+        "Coregonus clupeaformis",
+        "Cottus aleuticus"
+      ]
+    },
+    "altamaha": {
+      "basinName": "Altamaha",
+      "speciesCount": 107,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni"
+      ]
+    },
+    "amazon": {
+      "basinName": "Amazon",
+      "speciesCount": 2815,
+      "scientificNames": [
+        "Abramites hypselonotus",
+        "Acanthicus hystrix",
+        "Acanthobunocephalus nicoi",
+        "Acanthobunocephalus scruggsi",
+        "Acanthodoras cataphractus"
+      ]
+    },
+    "amu darya": {
+      "basinName": "Amu.Darya",
+      "speciesCount": 64,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser nudiventris",
+        "Alburnoides bipunctatus",
+        "Alburnoides eichwaldii",
+        "Alburnus chalcoides"
+      ]
+    },
+    "amur": {
+      "basinName": "Amur",
+      "speciesCount": 169,
+      "scientificNames": [
+        "Abbottina lalinensis",
+        "Abbottina rivularis",
+        "Acheilognathus amurensis",
+        "Acheilognathus asmussii",
+        "Acheilognathus chankaensis"
+      ]
+    },
+    "anabar": {
+      "basinName": "Anabar",
+      "speciesCount": 30,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Brachymystax lenok",
+        "Coregonus albula",
+        "Coregonus autumnalis"
+      ]
+    },
+    "anadyr": {
+      "basinName": "Anadyr",
+      "speciesCount": 31,
+      "scientificNames": [
+        "Coregonus albula",
+        "Coregonus anaulorum",
+        "Coregonus lavaretus",
+        "Coregonus nasus",
+        "Cottus cognatus"
+      ]
+    },
+    "anderson": {
+      "basinName": "Anderson",
+      "speciesCount": 19,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Clupea pallasii",
+        "Coregonus albula",
+        "Coregonus autumnalis",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "angermanalven": {
+      "basinName": "Angermanalven",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Carassius carassius",
+        "Coregonus lavaretus"
+      ]
+    },
+    "arnaud": {
+      "basinName": "Arnaud",
+      "speciesCount": 6,
+      "scientificNames": [
+        "Esox lucius",
+        "Gasterosteus aculeatus",
+        "Pungitius pungitius",
+        "Salvelinus alpinus",
+        "Salvelinus fontinalis"
+      ]
+    },
+    "atrak": {
+      "basinName": "Atrak",
+      "speciesCount": 32,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser gueldenstaedtii",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alburnus chalcoides"
+      ]
+    },
+    "atrato": {
+      "basinName": "Atrato",
+      "speciesCount": 170,
+      "scientificNames": [
+        "Achirus mazatlanus",
+        "Ageneiosus pardalis",
+        "Anablepsoides hartii",
+        "Ancistrus centrolepis",
+        "Ancistrus gymnorhynchus"
+      ]
+    },
+    "back": {
+      "basinName": "Back",
+      "speciesCount": 13,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Coregonus albula",
+        "Coregonus artedi",
+        "Coregonus clupeaformis",
+        "Coregonus nasus"
+      ]
+    },
+    "balsas": {
+      "basinName": "Balsas",
+      "speciesCount": 65,
+      "scientificNames": [
+        "Alloophorus robustus",
+        "Allotoca catarinae",
+        "Allotoca diazi",
+        "Allotoca dugesii",
+        "Allotoca meeki"
+      ]
+    },
+    "bandama": {
+      "basinName": "Bandama",
+      "speciesCount": 125,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Amphilius atesuensis",
+        "Amphilius platychir",
+        "Aplocheilichthys spilauchen",
+        "Auchenoglanis occidentalis"
+      ]
+    },
+    "barito": {
+      "basinName": "Barito",
+      "speciesCount": 78,
+      "scientificNames": [
+        "Achiroides melanorhynchus",
+        "Acrochordonichthys guttatus",
+        "Albulichthys albuloides",
+        "Amblyrhynchichthys truncatus",
+        "Anguilla borneensis"
+      ]
+    },
+    "barwon": {
+      "basinName": "Barwon",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Afurcagobius tamarensis",
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Atherinosoma microstoma",
+        "Gadopsis marmorata"
+      ]
+    },
+    "betsiboka": {
+      "basinName": "Betsiboka",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Anguilla mossambica",
+        "Awaous aeneofuscus",
+        "Bedotia madagascariensis",
+        "Betancurichthys festinus",
+        "Coptodon zillii"
+      ]
+    },
+    "biobio": {
+      "basinName": "Biobio",
+      "speciesCount": 21,
+      "scientificNames": [
+        "Aplochiton zebra",
+        "Basilichthys australis",
+        "Brachygalaxias bullocki",
+        "Bullockia maldonadoi",
+        "Cheirodon galusdae"
+      ]
+    },
+    "black": {
+      "basinName": "Black",
+      "speciesCount": 7,
+      "scientificNames": [
+        "Anguilla australis",
+        "Gadopsis marmorata",
+        "Galaxias brevipinnis",
+        "Galaxias maculatus",
+        "Galaxias truttaceus"
+      ]
+    },
+    "blackwood": {
+      "basinName": "Blackwood",
+      "speciesCount": 14,
+      "scientificNames": [
+        "Afurcagobius suppositus",
+        "Aldrichetta forsteri",
+        "Bostockia porosa",
+        "Elops hawaiensis",
+        "Galaxias maculatus"
+      ]
+    },
+    "brazos": {
+      "basinName": "Brazos",
+      "speciesCount": 106,
+      "scientificNames": [
+        "Alburnops potteri",
+        "Alburnops texanus",
+        "Alosa chrysochloris",
+        "Ameiurus melas",
+        "Ameiurus natalis"
+      ]
+    },
+    "buller": {
+      "basinName": "Buller",
+      "speciesCount": 23,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "burdekin": {
+      "basinName": "Burdekin",
+      "speciesCount": 54,
+      "scientificNames": [
+        "Amniataba percoides",
+        "Anguilla obscura",
+        "Anguilla reinhardtii",
+        "Arrhamphus sclerolepis",
+        "Awaous acritosus"
+      ]
+    },
+    "burnett": {
+      "basinName": "Burnett",
+      "speciesCount": 51,
+      "scientificNames": [
+        "Ambassis marianus",
+        "Amniataba percoides",
+        "Anguilla australis",
+        "Anguilla reinhardtii",
+        "Arrhamphus sclerolepis"
+      ]
+    },
+    "cagayan": {
+      "basinName": "Cagayan",
+      "speciesCount": 8,
+      "scientificNames": [
+        "Anguilla luzonensis",
+        "Glossogobius biorbitalis",
+        "Ilogton ilogton",
+        "Mugil cephalus",
+        "Neostethus villadolidi"
+      ]
+    },
+    "caniapiscau": {
+      "basinName": "Caniapiscau",
+      "speciesCount": 17,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis",
+        "Cottus bairdii"
+      ]
+    },
+    "cape fear": {
+      "basinName": "Cape.Fear",
+      "speciesCount": 102,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni"
+      ]
+    },
+    "caroni": {
+      "basinName": "Caroni",
+      "speciesCount": 44,
+      "scientificNames": [
+        "Anablepsoides hartii",
+        "Ancistrus cirrhosus",
+        "Ancistrus trinitatis",
+        "Andinoacara pulcher",
+        "Astyanax bimaculatus"
+      ]
+    },
+    "cedar": {
+      "basinName": "Cedar",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus catostomus",
+        "Catostomus macrocheilus",
+        "Clupea pallasii"
+      ]
+    },
+    "chao phraya": {
+      "basinName": "Chao.Phraya",
+      "speciesCount": 490,
+      "scientificNames": [
+        "Acanthopsoides delphax",
+        "Acanthopsoides gracilentus",
+        "Acanthopsoides gracilis",
+        "Acanthopsoides hapalias",
+        "Acantopsis dialuzona"
+      ]
+    },
+    "chico": {
+      "basinName": "Chico",
+      "speciesCount": 4,
+      "scientificNames": [
+        "Galaxias maculatus",
+        "Galaxias platei",
+        "Odontesthes hatcheri",
+        "Percichthys trucha"
+      ]
+    },
+    "chubut": {
+      "basinName": "Chubut",
+      "speciesCount": 12,
+      "scientificNames": [
+        "Aplochiton taeniatus",
+        "Aplochiton zebra",
+        "Diplomystes mesembrinus",
+        "Diplomystes viedmensis",
+        "Galaxias maculatus"
+      ]
+    },
+    "churchill": {
+      "basinName": "Churchill",
+      "speciesCount": 32,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "clutha": {
+      "basinName": "Clutha",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias anomalus"
+      ]
+    },
+    "coatzacoalcos": {
+      "basinName": "Coatzacoalcos",
+      "speciesCount": 83,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Amphilophus trimaculatus",
+        "Ariopsis assimilis",
+        "Ariopsis felis",
+        "Astyanax aeneus"
+      ]
+    },
+    "coco": {
+      "basinName": "Coco",
+      "speciesCount": 37,
+      "scientificNames": [
+        "Alfaro cultratus",
+        "Alfaro huberi",
+        "Amatitlania nigrofasciata",
+        "Amatitlania siquia",
+        "Archocentrus centrarchus"
+      ]
+    },
+    "columbia": {
+      "basinName": "Columbia",
+      "speciesCount": 74,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Carcharhinus leucas",
+        "Catostomus ardens",
+        "Catostomus catostomus"
+      ]
+    },
+    "colville": {
+      "basinName": "Colville",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Coregonus albula",
+        "Coregonus autumnalis",
+        "Coregonus clupeaformis",
+        "Coregonus laurettae"
+      ]
+    },
+    "comoe": {
+      "basinName": "Comoe",
+      "speciesCount": 132,
+      "scientificNames": [
+        "Afronandus sheljuzhkoi",
+        "Alestes baremoze",
+        "Amphilius atesuensis",
+        "Aplocheilichthys spilauchen",
+        "Auchenoglanis occidentalis"
+      ]
+    },
+    "congo": {
+      "basinName": "Congo",
+      "speciesCount": 1232,
+      "scientificNames": [
+        "Acanthocleithron chapini",
+        "Acapoeta tanganicae",
+        "Alestes inferus",
+        "Alestes liebrechtsii",
+        "Alestes macrophthalmus"
+      ]
+    },
+    "connecticut": {
+      "basinName": "Connecticut",
+      "speciesCount": 72,
+      "scientificNames": [
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alosa aestivalis",
+        "Alosa mediocris",
+        "Alosa pseudoharengus"
+      ]
+    },
+    "cooper": {
+      "basinName": "Cooper",
+      "speciesCount": 61,
+      "scientificNames": [
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni",
+        "Alosa aestivalis"
+      ]
+    },
+    "copiapo": {
+      "basinName": "Copiapo",
+      "speciesCount": 5,
+      "scientificNames": [
+        "Basilichthys australis",
+        "Basilichthys microlepidotus",
+        "Cheirodon pisciculus",
+        "Mugil cephalus",
+        "Trichomycterus areolatus"
+      ]
+    },
+    "copper": {
+      "basinName": "Copper",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Alosa sapidissima",
+        "Catostomus catostomus",
+        "Clupea pallasii"
+      ]
+    },
+    "coppermine": {
+      "basinName": "Coppermine",
+      "speciesCount": 15,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Coregonus albula",
+        "Coregonus artedi",
+        "Coregonus autumnalis",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "dalalven": {
+      "basinName": "Dalalven",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Blicca bjoerkna"
+      ]
+    },
+    "daly": {
+      "basinName": "Daly",
+      "speciesCount": 68,
+      "scientificNames": [
+        "Ambassis vachellii",
+        "Amniataba percoides",
+        "Anodontiglanis dahli",
+        "Butis butis",
+        "Carcharhinus leucas"
+      ]
+    },
+    "dam": {
+      "basinName": "Dam",
+      "speciesCount": 13,
+      "scientificNames": [
+        "Ambassis interrupta",
+        "Ambassis macracanthus",
+        "Ambassis vachellii",
+        "Anabas testudineus",
+        "Aplocheilus panchax"
+      ]
+    },
+    "danube": {
+      "basinName": "Danube",
+      "speciesCount": 138,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser colchicus",
+        "Acipenser gueldenstaedtii",
+        "Acipenser nudiventris",
+        "Acipenser ruthenus"
+      ]
+    },
+    "delaware": {
+      "basinName": "Delaware",
+      "speciesCount": 86,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alosa aestivalis"
+      ]
+    },
+    "deseado": {
+      "basinName": "Deseado",
+      "speciesCount": 9,
+      "scientificNames": [
+        "Aplochiton taeniatus",
+        "Galaxias maculatus",
+        "Galaxias platei",
+        "Hatcheria macraei",
+        "Odontesthes argentinensis"
+      ]
+    },
+    "digul": {
+      "basinName": "Digul",
+      "speciesCount": 46,
+      "scientificNames": [
+        "Arrhamphus sclerolepis",
+        "Bostrychus strigogenys",
+        "Brachirus villosus",
+        "Cinetodus froggatti",
+        "Clupeoides papuensis"
+      ]
+    },
+    "doce": {
+      "basinName": "Doce",
+      "speciesCount": 127,
+      "scientificNames": [
+        "Astyanax bimaculatus",
+        "Astyanax lacustris",
+        "Astyanax turmalinensis",
+        "Australoheros facetus",
+        "Australoheros ipatinguensis"
+      ]
+    },
+    "don": {
+      "basinName": "Don",
+      "speciesCount": 21,
+      "scientificNames": [
+        "Amniataba percoides",
+        "Anguilla reinhardtii",
+        "Chanos chanos",
+        "Craterocephalus stercusmuscarum",
+        "Eleutheronema tetradactylum"
+      ]
+    },
+    "dordogne": {
+      "basinName": "Dordogne",
+      "speciesCount": 35,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnus alburnus",
+        "Alosa alosa",
+        "Anguilla anguilla"
+      ]
+    },
+    "douro": {
+      "basinName": "Douro",
+      "speciesCount": 28,
+      "scientificNames": [
+        "Achondrostoma arcasii",
+        "Achondrostoma asturicense",
+        "Achondrostoma garzonorum",
+        "Achondrostoma numantinum",
+        "Achondrostoma oligolepis"
+      ]
+    },
+    "eastmain": {
+      "basinName": "Eastmain",
+      "speciesCount": 18,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "ebro": {
+      "basinName": "Ebro",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Achondrostoma arcasii",
+        "Acipenser sturio",
+        "Alosa fallax",
+        "Anguilla anguilla",
+        "Apricaphanius iberus"
+      ]
+    },
+    "eel": {
+      "basinName": "Eel",
+      "speciesCount": 16,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Catostomus occidentalis",
+        "Cottus aleuticus",
+        "Cottus asper",
+        "Cymatogaster aggregata"
+      ]
+    },
+    "elbe": {
+      "basinName": "Elbe",
+      "speciesCount": 53,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser ruthenus",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus"
+      ]
+    },
+    "ems": {
+      "basinName": "Ems",
+      "speciesCount": 19,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Anguilla anguilla",
+        "Barbatula barbatula",
+        "Barbus barbus"
+      ]
+    },
+    "esclavos": {
+      "basinName": "Esclavos",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Amatitlania nigrofasciata",
+        "Amatitlania siquia",
+        "Amphilophus trimaculatus",
+        "Anableps dowii",
+        "Astyanax aeneus"
+      ]
+    },
+    "essequibo": {
+      "basinName": "Essequibo",
+      "speciesCount": 605,
+      "scientificNames": [
+        "Acanthocharax microlepis",
+        "Acanthodoras cataphractus",
+        "Acarichthys heckelii",
+        "Acaronia nassa",
+        "Acestrorhynchus falcatus"
+      ]
+    },
+    "exploits": {
+      "basinName": "Exploits",
+      "speciesCount": 10,
+      "scientificNames": [
+        "Alosa pseudoharengus",
+        "Anguilla rostrata",
+        "Gasterosteus aculeatus",
+        "Microgadus tomcod",
+        "Osmerus mordax"
+      ]
+    },
+    "fitzroy": {
+      "basinName": "Fitzroy",
+      "speciesCount": 9,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Atherinosoma microstoma",
+        "Galaxias maculatus",
+        "Galaxiella pusilla",
+        "Nannoperca australis"
+      ]
+    },
+    "fly": {
+      "basinName": "Fly",
+      "speciesCount": 122,
+      "scientificNames": [
+        "Acanthopagrus berda",
+        "Ambassis interrupta",
+        "Amniataba affinis",
+        "Amniataba percoides",
+        "Arrhamphus sclerolepis"
+      ]
+    },
+    "fraser": {
+      "basinName": "Fraser",
+      "speciesCount": 40,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus catostomus",
+        "Catostomus columbianus",
+        "Catostomus commersonii"
+      ]
+    },
+    "gambia": {
+      "basinName": "Gambia",
+      "speciesCount": 124,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Alestes dentex",
+        "Amphilius platychir",
+        "Amphilius rheophilus",
+        "Aplocheilichthys spilauchen"
+      ]
+    },
+    "ganges": {
+      "basinName": "Ganges",
+      "speciesCount": 630,
+      "scientificNames": [
+        "Aborichthys bajpaii",
+        "Aborichthys barapensis",
+        "Aborichthys boutanensis",
+        "Aborichthys cataracta",
+        "Aborichthys elongatus"
+      ]
+    },
+    "garonne": {
+      "basinName": "Garonne",
+      "speciesCount": 36,
+      "scientificNames": [
+        "Acipenser sturio",
+        "Alburnus alburnus",
+        "Alosa alosa",
+        "Alosa fallax",
+        "Anguilla anguilla"
+      ]
+    },
+    "geba": {
+      "basinName": "Geba",
+      "speciesCount": 100,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Amphilius platychir",
+        "Amphilius rheophilus",
+        "Aplocheilichthys spilauchen",
+        "Auchenoglanis occidentalis"
+      ]
+    },
+    "glomma": {
+      "basinName": "Glomma",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Blicca bjoerkna"
+      ]
+    },
+    "godavari": {
+      "basinName": "Godavari",
+      "speciesCount": 107,
+      "scientificNames": [
+        "Amblypharyngodon mola",
+        "Anabas testudineus",
+        "Anguilla bengalensis",
+        "Awaous ocellaris",
+        "Badis badis"
+      ]
+    },
+    "gota alv": {
+      "basinName": "Gota.alv",
+      "speciesCount": 41,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Ballerus ballerus"
+      ]
+    },
+    "gourits": {
+      "basinName": "Gourits",
+      "speciesCount": 13,
+      "scientificNames": [
+        "Anguilla mossambica",
+        "Chelon dumerili",
+        "Chelon richardsonii",
+        "Enteromius anoplus",
+        "Enteromius lineomaculatus"
+      ]
+    },
+    "great kei": {
+      "basinName": "Great.Kei",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Acanthopagrus berda",
+        "Amatolacypris trevelyani",
+        "Amphilius uranoscopus",
+        "Anguilla mossambica",
+        "Awaous aeneofuscus"
+      ]
+    },
+    "green": {
+      "basinName": "Green",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus macrocheilus",
+        "Cottus aleuticus",
+        "Cottus asper"
+      ]
+    },
+    "guadalquivir": {
+      "basinName": "Guadalquivir",
+      "speciesCount": 29,
+      "scientificNames": [
+        "Acipenser sturio",
+        "Alosa alosa",
+        "Alosa fallax",
+        "Anaecypris hispanica",
+        "Anguilla anguilla"
+      ]
+    },
+    "guadiana": {
+      "basinName": "Guadiana",
+      "speciesCount": 29,
+      "scientificNames": [
+        "Acipenser sturio",
+        "Alosa alosa",
+        "Alosa fallax",
+        "Anaecypris hispanica",
+        "Anguilla anguilla"
+      ]
+    },
+    "hai he": {
+      "basinName": "Hai.He",
+      "speciesCount": 100,
+      "scientificNames": [
+        "Abbottina rivularis",
+        "Acheilognathus barbatulus",
+        "Acheilognathus barbatus",
+        "Acheilognathus binidentatus",
+        "Acheilognathus chankaensis"
+      ]
+    },
+    "han": {
+      "basinName": "Han",
+      "speciesCount": 91,
+      "scientificNames": [
+        "Abbottina rivularis",
+        "Acanthogobius lactipes",
+        "Acheilognathus chankaensis",
+        "Acheilognathus coreanus",
+        "Acheilognathus macropterus"
+      ]
+    },
+    "helmand": {
+      "basinName": "Helmand",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Aborichthys boutanensis",
+        "Capoeta capoeta",
+        "Capoeta fusca",
+        "Capoeta gracilis",
+        "Cyprinion watsoni"
+      ]
+    },
+    "hudson": {
+      "basinName": "Hudson",
+      "speciesCount": 99,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alosa aestivalis"
+      ]
+    },
+    "humboldt": {
+      "basinName": "Humboldt",
+      "speciesCount": 15,
+      "scientificNames": [
+        "Catostomus columbianus",
+        "Catostomus tahoensis",
+        "Chasmistes cujus",
+        "Cottus beldingii",
+        "Gambusia affinis"
+      ]
+    },
+    "indigirka": {
+      "basinName": "Indigirka",
+      "speciesCount": 33,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Brachymystax lenok",
+        "Carassius auratus"
+      ]
+    },
+    "indus": {
+      "basinName": "Indus",
+      "speciesCount": 246,
+      "scientificNames": [
+        "Ailia coila",
+        "Ailiichthys punctata",
+        "Amblyceps mangois",
+        "Amblypharyngodon mola",
+        "Aphaniops dispar"
+      ]
+    },
+    "irrawaddy": {
+      "basinName": "Irrawaddy",
+      "speciesCount": 414,
+      "scientificNames": [
+        "Acantopsis spectabilis",
+        "Acheilognathus barbatulus",
+        "Acheilognathus tonkinensis",
+        "Akysis manipurensis",
+        "Akysis prashadi"
+      ]
+    },
+    "ishikari": {
+      "basinName": "Ishikari",
+      "speciesCount": 14,
+      "scientificNames": [
+        "Acipenser mikadoi",
+        "Barbatula barbatula",
+        "Barbatula oreas",
+        "Cottus nozawae",
+        "Gasterosteus nipponicus"
+      ]
+    },
+    "james": {
+      "basinName": "James",
+      "speciesCount": 87,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser oxyrinchus",
+        "Alosa aestivalis",
+        "Alosa mediocris",
+        "Alosa pseudoharengus"
+      ]
+    },
+    "jequitinhonha": {
+      "basinName": "Jequitinhonha",
+      "speciesCount": 85,
+      "scientificNames": [
+        "Achirus lineatus",
+        "Acinocheirodon melanogramma",
+        "Anchoviella lepidentostole",
+        "Astyanax bimaculatus",
+        "Astyanax brevirhinus"
+      ]
+    },
+    "kamchatka": {
+      "basinName": "Kamchatka",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Barbatula toni",
+        "Gasterosteus aculeatus",
+        "Hypomesus olidus",
+        "Lethenteron camtschaticum",
+        "Lethenteron reissneri"
+      ]
+    },
+    "kapuas": {
+      "basinName": "Kapuas",
+      "speciesCount": 317,
+      "scientificNames": [
+        "Acanthopsoides gracilis",
+        "Acanthopsoides robertsi",
+        "Achiroides leucorhynchos",
+        "Achiroides melanorhynchus",
+        "Acrochordonichthys chamaeleon"
+      ]
+    },
+    "kayan river": {
+      "basinName": "Kayan.River",
+      "speciesCount": 8,
+      "scientificNames": [
+        "Clarias microstomus",
+        "Gastromyzon russulus",
+        "Kryptopterus lumholtzi",
+        "Leiocassis tenebrica",
+        "Lobocheilos kajanensis"
+      ]
+    },
+    "kei": {
+      "basinName": "Kei",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Amatolacypris trevelyani",
+        "Anguilla marmorata",
+        "Anguilla mossambica",
+        "Atherina breviceps",
+        "Awaous aeneofuscus"
+      ]
+    },
+    "kemijoki": {
+      "basinName": "Kemijoki",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Coregonus albula"
+      ]
+    },
+    "khatanga": {
+      "basinName": "Khatanga",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Brachymystax lenok",
+        "Carassius auratus"
+      ]
+    },
+    "klamath": {
+      "basinName": "Klamath",
+      "speciesCount": 36,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Catostomus rimiculus",
+        "Catostomus snyderi",
+        "Chasmistes brevirostris",
+        "Cottus aleuticus"
+      ]
+    },
+    "kokemaenjoki": {
+      "basinName": "Kokemaenjoki",
+      "speciesCount": 33,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Anguilla anguilla",
+        "Ballerus ballerus",
+        "Barbatula barbatula"
+      ]
+    },
+    "kolyma": {
+      "basinName": "Kolyma",
+      "speciesCount": 39,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Brachymystax lenok",
+        "Carassius auratus"
+      ]
+    },
+    "krishna": {
+      "basinName": "Krishna",
+      "speciesCount": 176,
+      "scientificNames": [
+        "Ailia coila",
+        "Amblyceps accari",
+        "Amblypharyngodon mola",
+        "Anguilla bengalensis",
+        "Aplocheilus lineatus"
+      ]
+    },
+    "kuban": {
+      "basinName": "Kuban",
+      "speciesCount": 70,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser gueldenstaedtii",
+        "Acipenser nudiventris",
+        "Acipenser ruthenus",
+        "Acipenser stellatus"
+      ]
+    },
+    "kunene": {
+      "basinName": "Kunene",
+      "speciesCount": 62,
+      "scientificNames": [
+        "Barbodes semifasciolatus",
+        "Brachyalestes lateralis",
+        "Chetia welwitschi",
+        "Chiloglanis neumanni",
+        "Clarias gariepinus"
+      ]
+    },
+    "kura": {
+      "basinName": "Kura",
+      "speciesCount": 96,
+      "scientificNames": [
+        "Abramis brama",
+        "Acanthobrama microlepis",
+        "Acipenser gueldenstaedtii",
+        "Acipenser nudiventris",
+        "Acipenser persicus"
+      ]
+    },
+    "kuskokwim": {
+      "basinName": "Kuskokwim",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Coregonus albula",
+        "Coregonus clupeaformis",
+        "Coregonus laurettae",
+        "Coregonus nasus"
+      ]
+    },
+    "la grande": {
+      "basinName": "La.Grande",
+      "speciesCount": 17,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "lempa": {
+      "basinName": "Lempa",
+      "speciesCount": 37,
+      "scientificNames": [
+        "Alfaro huberi",
+        "Amatitlania coatepeque",
+        "Amatitlania nigrofasciata",
+        "Amatitlania siquia",
+        "Amphilophus trimaculatus"
+      ]
+    },
+    "lena": {
+      "basinName": "Lena",
+      "speciesCount": 57,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Alpinocottus szanaga",
+        "Barbatula toni",
+        "Brachymystax czerskii"
+      ]
+    },
+    "limpopo": {
+      "basinName": "Limpopo",
+      "speciesCount": 103,
+      "scientificNames": [
+        "Amatolacypris trevelyani",
+        "Amphilius natalensis",
+        "Amphilius platychir",
+        "Amphilius uranoscopus",
+        "Anguilla bengalensis"
+      ]
+    },
+    "loire": {
+      "basinName": "Loire",
+      "speciesCount": 44,
+      "scientificNames": [
+        "Acipenser sturio",
+        "Alburnus alburnus",
+        "Alosa alosa",
+        "Alosa fallax",
+        "Anguilla anguilla"
+      ]
+    },
+    "mackenzie": {
+      "basinName": "Mackenzie",
+      "speciesCount": 42,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Catostomus macrocheilus",
+        "Chrosomus eos",
+        "Chrosomus neogaeus"
+      ]
+    },
+    "madre de dios": {
+      "basinName": "Madre.de.Dios",
+      "speciesCount": 18,
+      "scientificNames": [
+        "Alfaro cultratus",
+        "Amatitlania nigrofasciata",
+        "Awaous tajasica",
+        "Brachyrhaphis holdridgei",
+        "Brycon guatemalensis"
+      ]
+    },
+    "magdalena": {
+      "basinName": "Magdalena",
+      "speciesCount": 322,
+      "scientificNames": [
+        "Ablennes hians",
+        "Abramites eques",
+        "Acestrocephalus anomalus",
+        "Achirus lineatus",
+        "Ageneiosus pardalis"
+      ]
+    },
+    "mahakam": {
+      "basinName": "Mahakam",
+      "speciesCount": 208,
+      "scientificNames": [
+        "Acanthopsoides molobrion",
+        "Achiroides melanorhynchus",
+        "Acrochordonichthys ischnosoma",
+        "Acrochordonichthys mahakamensis",
+        "Acrochordonichthys pachyderma"
+      ]
+    },
+    "mahanadi": {
+      "basinName": "Mahanadi",
+      "speciesCount": 30,
+      "scientificNames": [
+        "Ailia coila",
+        "Amblyceps crassioris",
+        "Amblypharyngodon microlepis",
+        "Awaous motla",
+        "Bagarius bagarius"
+      ]
+    },
+    "mahaweli ganga": {
+      "basinName": "Mahaweli.Ganga",
+      "speciesCount": 85,
+      "scientificNames": [
+        "Amblypharyngodon melettinus",
+        "Anabas testudineus",
+        "Anguilla bicolor",
+        "Anguilla nebulosa",
+        "Aplocheilus parvus"
+      ]
+    },
+    "mahi": {
+      "basinName": "Mahi",
+      "speciesCount": 32,
+      "scientificNames": [
+        "Amblypharyngodon melettinus",
+        "Anabas testudineus",
+        "Aplocheilus lineatus",
+        "Bhava vittata",
+        "Clarias batrachus"
+      ]
+    },
+    "mamberamo": {
+      "basinName": "Mamberamo",
+      "speciesCount": 65,
+      "scientificNames": [
+        "Allomogurnda nesolepis",
+        "Ambassis miops",
+        "Anguilla marmorata",
+        "Belobranchus belobranchus",
+        "Brustiarius solidus"
+      ]
+    },
+    "mana": {
+      "basinName": "Mana",
+      "speciesCount": 239,
+      "scientificNames": [
+        "Ablennes hians",
+        "Acestrorhynchus falcatus",
+        "Acestrorhynchus microlepis",
+        "Achirus achirus",
+        "Achirus declivis"
+      ]
+    },
+    "manawatu": {
+      "basinName": "Manawatu",
+      "speciesCount": 22,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "maroni": {
+      "basinName": "Maroni",
+      "speciesCount": 351,
+      "scientificNames": [
+        "Acanthodoras cataphractus",
+        "Acestrorhynchus falcatus",
+        "Acestrorhynchus microlepis",
+        "Achirus achirus",
+        "Acnodon oligacanthus"
+      ]
+    },
+    "mataura": {
+      "basinName": "Mataura",
+      "speciesCount": 15,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "mekong": {
+      "basinName": "Mekong",
+      "speciesCount": 929,
+      "scientificNames": [
+        "Aaptosyax grypus",
+        "Acanthopsoides delphax",
+        "Acanthopsoides gracilentus",
+        "Acanthopsoides gracilis",
+        "Acanthopsoides hapalias"
+      ]
+    },
+    "merrimack": {
+      "basinName": "Merrimack",
+      "speciesCount": 52,
+      "scientificNames": [
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alosa aestivalis",
+        "Alosa mediocris",
+        "Alosa pseudoharengus"
+      ]
+    },
+    "meuse": {
+      "basinName": "Meuse",
+      "speciesCount": 48,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alosa alosa"
+      ]
+    },
+    "mississippi": {
+      "basinName": "Mississippi",
+      "speciesCount": 490,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Acipenser oxyrinchus",
+        "Alburnops baileyi",
+        "Alburnops blennius",
+        "Alburnops candidus"
+      ]
+    },
+    "mitchell": {
+      "basinName": "Mitchell",
+      "speciesCount": 10,
+      "scientificNames": [
+        "Hephaestus jenkinsi",
+        "Hypseleotris hutchinsi",
+        "Leiopotherapon unicolor",
+        "Melanotaenia australis",
+        "Melanotaenia gracilis"
+      ]
+    },
+    "mogami": {
+      "basinName": "Mogami",
+      "speciesCount": 3,
+      "scientificNames": ["Pseudaspius hakonensis", "Pungitius modestus", "Salvelinus leucomaenis"]
+    },
+    "mohaka": {
+      "basinName": "Mohaka",
+      "speciesCount": 14,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias brevipinnis"
+      ]
+    },
+    "moose": {
+      "basinName": "Moose",
+      "speciesCount": 35,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Ambloplites rupestris",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Chrosomus eos"
+      ]
+    },
+    "motagua": {
+      "basinName": "Motagua",
+      "speciesCount": 49,
+      "scientificNames": [
+        "Ablennes hians",
+        "Alfaro huberi",
+        "Astyanax aeneus",
+        "Astyanax brevimanus",
+        "Atherinella meeki"
+      ]
+    },
+    "murray": {
+      "basinName": "Murray",
+      "speciesCount": 19,
+      "scientificNames": [
+        "Afurcagobius suppositus",
+        "Aldrichetta forsteri",
+        "Amniataba caudavittata",
+        "Bostockia porosa",
+        "Ellochelon vaigiensis"
+      ]
+    },
+    "nadym": {
+      "basinName": "Nadym",
+      "speciesCount": 30,
+      "scientificNames": [
+        "Alpinocottus poecilopus",
+        "Brachymystax lenok",
+        "Coregonus albula",
+        "Coregonus autumnalis",
+        "Coregonus lavaretus"
+      ]
+    },
+    "nakdong": {
+      "basinName": "Nakdong",
+      "speciesCount": 115,
+      "scientificNames": [
+        "Abbottina rivularis",
+        "Acanthogobius flavimanus",
+        "Acanthogobius lactipes",
+        "Acheilognathus asmussii",
+        "Acheilognathus chankaensis"
+      ]
+    },
+    "narmada": {
+      "basinName": "Narmada",
+      "speciesCount": 98,
+      "scientificNames": [
+        "Amblyceps mangois",
+        "Amblypharyngodon mola",
+        "Anabas testudineus",
+        "Anguilla bengalensis",
+        "Awaous ocellaris"
+      ]
+    },
+    "natashquan": {
+      "basinName": "Natashquan",
+      "speciesCount": 23,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Alosa pseudoharengus",
+        "Alosa sapidissima",
+        "Anguilla rostrata",
+        "Apeltes quadracus"
+      ]
+    },
+    "nelson": {
+      "basinName": "Nelson",
+      "speciesCount": 101,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Alburnops blennius",
+        "Alburnops texanus",
+        "Ambloplites rupestris",
+        "Ameiurus melas"
+      ]
+    },
+    "ness": {
+      "basinName": "Ness",
+      "speciesCount": 11,
+      "scientificNames": [
+        "Acipenser sturio",
+        "Anguilla anguilla",
+        "Esox lucius",
+        "Gasterosteus aculeatus",
+        "Lampetra planeri"
+      ]
+    },
+    "neva": {
+      "basinName": "Neva",
+      "speciesCount": 51,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla"
+      ]
+    },
+    "niemen": {
+      "basinName": "Niemen",
+      "speciesCount": 50,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alosa alosa"
+      ]
+    },
+    "niger": {
+      "basinName": "Niger",
+      "speciesCount": 399,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Alestes dentex",
+        "Alestes macrophthalmus",
+        "Alestopetersius leopoldianus",
+        "Alestopetersius smykalai"
+      ]
+    },
+    "nile": {
+      "basinName": "Nile",
+      "speciesCount": 194,
+      "scientificNames": [
+        "Afronemacheilus abyssinicus",
+        "Alestes baremoze",
+        "Alestes dentex",
+        "Alosa agone",
+        "Amphilius lujani"
+      ]
+    },
+    "ob": {
+      "basinName": "Ob",
+      "speciesCount": 57,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Acipenser ruthenus",
+        "Alpinocottus poecilopus",
+        "Barbatula altayensis",
+        "Barbatula barbatula"
+      ]
+    },
+    "ogooue": {
+      "basinName": "Ogooue",
+      "speciesCount": 309,
+      "scientificNames": [
+        "Aapticheilichthys websteri",
+        "Alestes macrophthalmus",
+        "Amphilius brevis",
+        "Amphilius caudosignatus",
+        "Amphilius lamani"
+      ]
+    },
+    "okavango": {
+      "basinName": "Okavango",
+      "speciesCount": 127,
+      "scientificNames": [
+        "Amphilius cubangoensis",
+        "Amphilius uranoscopus",
+        "Anguilla mossambica",
+        "Atherina breviceps",
+        "Austroglanis sclateri"
+      ]
+    },
+    "olifants": {
+      "basinName": "Olifants",
+      "speciesCount": 16,
+      "scientificNames": [
+        "Austroglanis barnardi",
+        "Austroglanis gilli",
+        "Cheilobarbus capensis",
+        "Cheilobarbus serra",
+        "Chelon richardsonii"
+      ]
+    },
+    "onega": {
+      "basinName": "Onega",
+      "speciesCount": 36,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Anguilla anguilla",
+        "Ballerus ballerus",
+        "Barbatula barbatula"
+      ]
+    },
+    "orange": {
+      "basinName": "Orange",
+      "speciesCount": 21,
+      "scientificNames": [
+        "Austroglanis sclateri",
+        "Chelon richardsonii",
+        "Clarias gariepinus",
+        "Coptodon rendalli",
+        "Engraulicypris brevianalis"
+      ]
+    },
+    "ord": {
+      "basinName": "Ord",
+      "speciesCount": 72,
+      "scientificNames": [
+        "Amniataba percoides",
+        "Anguilla bicolor",
+        "Arrhamphus sclerolepis",
+        "Boleophthalmus caeruleomaculatus",
+        "Butis butis"
+      ]
+    },
+    "oreti": {
+      "basinName": "Oreti",
+      "speciesCount": 14,
+      "scientificNames": [
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus",
+        "Galaxias brevipinnis"
+      ]
+    },
+    "orinoco": {
+      "basinName": "Orinoco",
+      "speciesCount": 1217,
+      "scientificNames": [
+        "Abramites hypselonotus",
+        "Acanthicus hystrix",
+        "Acanthobunocephalus nicoi",
+        "Acanthocharax microlepis",
+        "Acanthodoras cataphractus"
+      ]
+    },
+    "oueme": {
+      "basinName": "Oueme",
+      "speciesCount": 139,
+      "scientificNames": [
+        "Ablennes hians",
+        "Aphyosemion bitaeniatum",
+        "Aphyosemion bivittatum",
+        "Aphyosemion calliurum",
+        "Aplocheilichthys spilauchen"
+      ]
+    },
+    "oulujoki": {
+      "basinName": "Oulujoki",
+      "speciesCount": 29,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alpinocottus poecilopus",
+        "Anguilla anguilla",
+        "Barbatula barbatula"
+      ]
+    },
+    "pahang": {
+      "basinName": "Pahang",
+      "speciesCount": 215,
+      "scientificNames": [
+        "Acanthopsoides molobrion",
+        "Acantopsis dialuzona",
+        "Achiroides leucorhynchos",
+        "Achiroides melanorhynchus",
+        "Acrochordonichthys rugosus"
+      ]
+    },
+    "paljavaam": {
+      "basinName": "Paljavaam",
+      "speciesCount": 18,
+      "scientificNames": [
+        "Coregonus albula",
+        "Coregonus lavaretus",
+        "Coregonus nasus",
+        "Hypomesus olidus",
+        "Lethenteron kessleri"
+      ]
+    },
+    "pangani": {
+      "basinName": "Pangani",
+      "speciesCount": 43,
+      "scientificNames": [
+        "Aliteranodon stuhlmanni",
+        "Amphilius grandis",
+        "Amphilius krefftii",
+        "Amphilius uranoscopus",
+        "Astatotilapia bloyeti"
+      ]
+    },
+    "panuco": {
+      "basinName": "Panuco",
+      "speciesCount": 113,
+      "scientificNames": [
+        "Achirus lineatus",
+        "Acipenser oxyrinchus",
+        "Alburnops aguirrepequenoi",
+        "Algansea tincella",
+        "Anchoa mitchilli"
+      ]
+    },
+    "papaloapan": {
+      "basinName": "Papaloapan",
+      "speciesCount": 116,
+      "scientificNames": [
+        "Achirus lineatus",
+        "Acipenser oxyrinchus",
+        "Aplodinotus grunniens",
+        "Ariopsis felis",
+        "Astyanax aeneus"
+      ]
+    },
+    "paraiba": {
+      "basinName": "Paraiba",
+      "speciesCount": 17,
+      "scientificNames": [
+        "Apareiodon davisi",
+        "Astyanax bimaculatus",
+        "Characidium bimaculatum",
+        "Cichlasoma orientale",
+        "Compsura heterura"
+      ]
+    },
+    "parana": {
+      "basinName": "Parana",
+      "speciesCount": 1199,
+      "scientificNames": [
+        "Abramites hypselonotus",
+        "Acestrorhynchus altus",
+        "Acestrorhynchus falcatus",
+        "Acestrorhynchus lacustris",
+        "Acestrorhynchus pantaneiro"
+      ]
+    },
+    "parnaiba": {
+      "basinName": "Parnaiba",
+      "speciesCount": 131,
+      "scientificNames": [
+        "Acestrorhynchus falcatus",
+        "Achirus declivis",
+        "Aequidens tetramerus",
+        "Ageneiosus inermis",
+        "Ageneiosus ucayalensis"
+      ]
+    },
+    "peace": {
+      "basinName": "Peace",
+      "speciesCount": 50,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni",
+        "Ameiurus catus",
+        "Ameiurus natalis"
+      ]
+    },
+    "pearl": {
+      "basinName": "Pearl",
+      "speciesCount": 147,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Alburnops baileyi",
+        "Alburnops chalybaeus",
+        "Alburnops texanus",
+        "Alosa alabamae"
+      ]
+    },
+    "pennar": {
+      "basinName": "Pennar",
+      "speciesCount": 78,
+      "scientificNames": [
+        "Amblypharyngodon microlepis",
+        "Anguilla bengalensis",
+        "Awaous guamensis",
+        "Bangana dero",
+        "Cabdio morar"
+      ]
+    },
+    "petchora": {
+      "basinName": "Petchora",
+      "speciesCount": 33,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser ruthenus",
+        "Anguilla anguilla",
+        "Barbatula barbatula",
+        "Carassius carassius"
+      ]
+    },
+    "piasina": {
+      "basinName": "Piasina",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Coregonus albula",
+        "Coregonus autumnalis",
+        "Coregonus lavaretus",
+        "Coregonus muksun"
+      ]
+    },
+    "po": {
+      "basinName": "Po",
+      "speciesCount": 53,
+      "scientificNames": [
+        "Acipenser naccarii",
+        "Acipenser sturio",
+        "Alburnus arborella",
+        "Alburnus maximus",
+        "Alosa agone"
+      ]
+    },
+    "pongola": {
+      "basinName": "Pongola",
+      "speciesCount": 71,
+      "scientificNames": [
+        "Acanthopagrus berda",
+        "Amphilius natalensis",
+        "Amphilius platychir",
+        "Amphilius uranoscopus",
+        "Anguilla bengalensis"
+      ]
+    },
+    "poronai": {
+      "basinName": "Poronai",
+      "speciesCount": 33,
+      "scientificNames": [
+        "Barbatula toni",
+        "Chaenogobius annularis",
+        "Cobitis lutheri",
+        "Cobitis melanoleuca",
+        "Cottus amblystomopsis"
+      ]
+    },
+    "potomac": {
+      "basinName": "Potomac",
+      "speciesCount": 81,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alosa aestivalis",
+        "Alosa mediocris"
+      ]
+    },
+    "purari": {
+      "basinName": "Purari",
+      "speciesCount": 49,
+      "scientificNames": [
+        "Allomogurnda hoesei",
+        "Anguilla reinhardtii",
+        "Arrhamphus sclerolepis",
+        "Butis butis",
+        "Chilatherina campsi"
+      ]
+    },
+    "rangitikei": {
+      "basinName": "Rangitikei",
+      "speciesCount": 18,
+      "scientificNames": [
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus",
+        "Galaxias brevipinnis"
+      ]
+    },
+    "red": {
+      "basinName": "Red",
+      "speciesCount": 157,
+      "scientificNames": [
+        "Alburnops blennius",
+        "Alburnops chalybaeus",
+        "Alburnops texanus",
+        "Alosa alabamae",
+        "Alosa chrysochloris"
+      ]
+    },
+    "rhine": {
+      "basinName": "Rhine",
+      "speciesCount": 84,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alosa alosa"
+      ]
+    },
+    "rhone": {
+      "basinName": "Rhone",
+      "speciesCount": 53,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alosa alosa"
+      ]
+    },
+    "rio cuanza": {
+      "basinName": "Rio.Cuanza",
+      "speciesCount": 119,
+      "scientificNames": [
+        "Alestes ansorgii",
+        "Alestes macrophthalmus",
+        "Amphilius pagei",
+        "Brachyalestes humilis",
+        "Brachyalestes lateralis"
+      ]
+    },
+    "roanoke": {
+      "basinName": "Roanoke",
+      "speciesCount": 110,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alosa aestivalis"
+      ]
+    },
+    "rogue": {
+      "basinName": "Rogue",
+      "speciesCount": 25,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus rimiculus",
+        "Catostomus snyderi",
+        "Cottus aleuticus"
+      ]
+    },
+    "roper": {
+      "basinName": "Roper",
+      "speciesCount": 54,
+      "scientificNames": [
+        "Ambassis vachellii",
+        "Amniataba percoides",
+        "Anodontiglanis dahli",
+        "Arrhamphus sclerolepis",
+        "Brachirus selheimi"
+      ]
+    },
+    "ruaha": {
+      "basinName": "Ruaha",
+      "speciesCount": 105,
+      "scientificNames": [
+        "Alestes stuhlmannii",
+        "Amphilius chalei",
+        "Amphilius crassus",
+        "Amphilius grandis",
+        "Amphilius jacksonii"
+      ]
+    },
+    "rupert": {
+      "basinName": "Rupert",
+      "speciesCount": 24,
+      "scientificNames": [
+        "Acipenser fulvescens",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis"
+      ]
+    },
+    "ruvuma": {
+      "basinName": "Ruvuma",
+      "speciesCount": 54,
+      "scientificNames": [
+        "Amphilius uranoscopus",
+        "Anguilla bengalensis",
+        "Astatotilapia calliptera",
+        "Awaous aeneofuscus",
+        "Bagrus orientalis"
+      ]
+    },
+    "sabine": {
+      "basinName": "Sabine",
+      "speciesCount": 122,
+      "scientificNames": [
+        "Alburnops chalybaeus",
+        "Alburnops texanus",
+        "Alosa chrysochloris",
+        "Ameiurus melas",
+        "Ameiurus natalis"
+      ]
+    },
+    "sacramento": {
+      "basinName": "Sacramento",
+      "speciesCount": 41,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Archoplites interruptus",
+        "Catostomus microps",
+        "Catostomus occidentalis"
+      ]
+    },
+    "saguenay": {
+      "basinName": "Saguenay",
+      "speciesCount": 15,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus clupeaformis",
+        "Cottus bairdii",
+        "Esox lucius"
+      ]
+    },
+    "saint john": {
+      "basinName": "Saint.John",
+      "speciesCount": 82,
+      "scientificNames": [
+        "Amphilius atesuensis",
+        "Amphilius platychir",
+        "Anomalochromis thomasi",
+        "Aphyosemion cameronense",
+        "Aplocheilichthys spilauchen"
+      ]
+    },
+    "saint johns": {
+      "basinName": "Saint.Johns",
+      "speciesCount": 91,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni"
+      ]
+    },
+    "saint mary s": {
+      "basinName": "Saint.Mary.s",
+      "speciesCount": 65,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni"
+      ]
+    },
+    "saint paul": {
+      "basinName": "Saint.Paul",
+      "speciesCount": 104,
+      "scientificNames": [
+        "Amphilius atesuensis",
+        "Amphilius platychir",
+        "Archiaphyosemion guineense",
+        "Bathygobius soporator",
+        "Bostrychus africanus"
+      ]
+    },
+    "sainte croix": {
+      "basinName": "Sainte.Croix",
+      "speciesCount": 42,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Alosa aestivalis",
+        "Alosa mediocris",
+        "Alosa pseudoharengus",
+        "Alosa sapidissima"
+      ]
+    },
+    "sakarya": {
+      "basinName": "Sakarya",
+      "speciesCount": 63,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser gueldenstaedtii",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnoides kosswigi"
+      ]
+    },
+    "salado": {
+      "basinName": "Salado",
+      "speciesCount": 55,
+      "scientificNames": [
+        "Acestrorhynchus pantaneiro",
+        "Ageneiosus militaris",
+        "Australoheros facetus",
+        "Austrolebias bellottii",
+        "Bryconamericus iheringii"
+      ]
+    },
+    "salween": {
+      "basinName": "Salween",
+      "speciesCount": 340,
+      "scientificNames": [
+        "Acanthopsoides delphax",
+        "Acantopsis dialuzona",
+        "Acantopsis spectabilis",
+        "Acheilognathus elongatus",
+        "Acrossocheilus longipinnis"
+      ]
+    },
+    "san joaquin": {
+      "basinName": "San.Joaquin",
+      "speciesCount": 32,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Archoplites interruptus",
+        "Catostomus fumeiventris",
+        "Catostomus occidentalis"
+      ]
+    },
+    "san lorenzo": {
+      "basinName": "San.Lorenzo",
+      "speciesCount": 12,
+      "scientificNames": [
+        "Atherinella crystallina",
+        "Awaous banana",
+        "Awaous transandeanus",
+        "Dormitator maculatus",
+        "Dorosoma smithi"
+      ]
+    },
+    "sanaga": {
+      "basinName": "Sanaga",
+      "speciesCount": 227,
+      "scientificNames": [
+        "Alestes macrophthalmus",
+        "Amphilius longirostris",
+        "Aphyosemion ahli",
+        "Aphyosemion amoenum",
+        "Aphyosemion bamilekorum"
+      ]
+    },
+    "santa cruz": {
+      "basinName": "Santa.Cruz",
+      "speciesCount": 9,
+      "scientificNames": [
+        "Aplochiton taeniatus",
+        "Galaxias maculatus",
+        "Galaxias platei",
+        "Geotria australis",
+        "Hatcheria macraei"
+      ]
+    },
+    "santa maria": {
+      "basinName": "Santa.Maria",
+      "speciesCount": 6,
+      "scientificNames": [
+        "Cyprinella formosa",
+        "Cyprinodon albivelis",
+        "Gambusia affinis",
+        "Gila nigrescens",
+        "Pantosteus plebeius"
+      ]
+    },
+    "sao francisco": {
+      "basinName": "Sao.Francisco",
+      "speciesCount": 359,
+      "scientificNames": [
+        "Acestrorhynchus britskii",
+        "Acestrorhynchus lacustris",
+        "Acinocheirodon melanogramma",
+        "Anablepsoides bahianus",
+        "Anchoviella lepidentostole"
+      ]
+    },
+    "sassandra": {
+      "basinName": "Sassandra",
+      "speciesCount": 89,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Amphilius atesuensis",
+        "Amphilius platychir",
+        "Aplocheilichthys spilauchen",
+        "Auchenoglanis occidentalis"
+      ]
+    },
+    "savannah": {
+      "basinName": "Savannah",
+      "speciesCount": 130,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops hypsilepis"
+      ]
+    },
+    "save": {
+      "basinName": "Save",
+      "speciesCount": 42,
+      "scientificNames": [
+        "Amphilius uranoscopus",
+        "Astatotilapia calliptera",
+        "Brachyalestes imberi",
+        "Clarias gariepinus",
+        "Clarias ngamensis"
+      ]
+    },
+    "sebou": {
+      "basinName": "Sebou",
+      "speciesCount": 15,
+      "scientificNames": [
+        "Alosa alosa",
+        "Alosa fallax",
+        "Atherina boyeri",
+        "Atlantor reinii",
+        "Carasobarbus fritschii"
+      ]
+    },
+    "seine": {
+      "basinName": "Seine",
+      "speciesCount": 36,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser sturio",
+        "Alburnoides bipunctatus",
+        "Alburnus alburnus",
+        "Alosa alosa"
+      ]
+    },
+    "senegal": {
+      "basinName": "Senegal",
+      "speciesCount": 188,
+      "scientificNames": [
+        "Ablennes hians",
+        "Alestes baremoze",
+        "Alestes dentex",
+        "Amphilius grammatophorus",
+        "Amphilius platychir"
+      ]
+    },
+    "sepik": {
+      "basinName": "Sepik",
+      "speciesCount": 87,
+      "scientificNames": [
+        "Allomogurnda multicincta",
+        "Allomogurnda nesolepis",
+        "Ambassis buruensis",
+        "Ambassis interrupta",
+        "Anguilla bicolor"
+      ]
+    },
+    "shatt al arab": {
+      "basinName": "Shatt.al.Arab",
+      "speciesCount": 165,
+      "scientificNames": [
+        "Acanthobrama marmid",
+        "Acanthobrama persidis",
+        "Alburnoides bipunctatus",
+        "Alburnoides diclensis",
+        "Alburnoides emineae"
+      ]
+    },
+    "skeena": {
+      "basinName": "Skeena",
+      "speciesCount": 42,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Catostomus macrocheilus"
+      ]
+    },
+    "stikine": {
+      "basinName": "Stikine",
+      "speciesCount": 28,
+      "scientificNames": [
+        "Acipenser medirostris",
+        "Acipenser transmontanus",
+        "Catostomus catostomus",
+        "Cottus aleuticus",
+        "Cottus asper"
+      ]
+    },
+    "surinam": {
+      "basinName": "Surinam",
+      "speciesCount": 275,
+      "scientificNames": [
+        "Acanthodoras cataphractus",
+        "Acestrorhynchus falcatus",
+        "Acestrorhynchus microlepis",
+        "Achirus achirus",
+        "Achirus declivis"
+      ]
+    },
+    "susitna": {
+      "basinName": "Susitna",
+      "speciesCount": 13,
+      "scientificNames": [
+        "Esox lucius",
+        "Lota lota",
+        "Oncorhynchus gorbuscha",
+        "Oncorhynchus keta",
+        "Oncorhynchus kisutch"
+      ]
+    },
+    "susquehanna": {
+      "basinName": "Susquehanna",
+      "speciesCount": 87,
+      "scientificNames": [
+        "Acipenser brevirostrum",
+        "Acipenser oxyrinchus",
+        "Alosa aestivalis",
+        "Alosa mediocris",
+        "Alosa pseudoharengus"
+      ]
+    },
+    "suwannee": {
+      "basinName": "Suwannee",
+      "speciesCount": 81,
+      "scientificNames": [
+        "Acantharchus pomotis",
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni",
+        "Alburnops texanus"
+      ]
+    },
+    "swan": {
+      "basinName": "Swan",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Afurcagobius suppositus",
+        "Aldrichetta forsteri",
+        "Amniataba caudavittata",
+        "Bidyanus welchi",
+        "Bostockia porosa"
+      ]
+    },
+    "tagus": {
+      "basinName": "Tagus",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Achondrostoma arcasii",
+        "Achondrostoma oligolepis",
+        "Alosa alosa",
+        "Alosa fallax",
+        "Anguilla anguilla"
+      ]
+    },
+    "taieri": {
+      "basinName": "Taieri",
+      "speciesCount": 19,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Galaxias anomalus",
+        "Galaxias argenteus"
+      ]
+    },
+    "tamar": {
+      "basinName": "Tamar",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Afurcagobius tamarensis",
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla reinhardtii",
+        "Atherinosoma microstoma"
+      ]
+    },
+    "tana": {
+      "basinName": "Tana",
+      "speciesCount": 79,
+      "scientificNames": [
+        "Ablennes hians",
+        "Aliteranodon ndoano",
+        "Aliteranodon stuhlmanni",
+        "Amphilius athiensis",
+        "Amphilius grandis"
+      ]
+    },
+    "tarim": {
+      "basinName": "Tarim",
+      "speciesCount": 26,
+      "scientificNames": [
+        "Aspiorhynchus laticeps",
+        "Diptychus maculatus",
+        "Diptychus sewerzowi",
+        "Gambusia affinis",
+        "Gymnodiptychus dybowskii"
+      ]
+    },
+    "taz": {
+      "basinName": "Taz",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Brachymystax lenok",
+        "Carassius auratus"
+      ]
+    },
+    "thelon": {
+      "basinName": "Thelon",
+      "speciesCount": 14,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Coregonus artedi",
+        "Coregonus clupeaformis",
+        "Cottus cognatus"
+      ]
+    },
+    "thompson": {
+      "basinName": "Thompson",
+      "speciesCount": 4,
+      "scientificNames": [
+        "Glossamia aprion",
+        "Hephaestus fuliginosus",
+        "Leiopotherapon unicolor",
+        "Nematalosa erebi"
+      ]
+    },
+    "tocantins": {
+      "basinName": "Tocantins",
+      "speciesCount": 686,
+      "scientificNames": [
+        "Abramites hypselonotus",
+        "Acanthicus adonis",
+        "Acarichthys heckelii",
+        "Acaronia nassa",
+        "Acestrocephalus acutus"
+      ]
+    },
+    "tone": {
+      "basinName": "Tone",
+      "speciesCount": 50,
+      "scientificNames": [
+        "Abbottina rivularis",
+        "Acheilognathus melanogaster",
+        "Acheilognathus tabira",
+        "Acheilognathus typus",
+        "Anguilla japonica"
+      ]
+    },
+    "trinity": {
+      "basinName": "Trinity",
+      "speciesCount": 105,
+      "scientificNames": [
+        "Alburnops potteri",
+        "Alburnops texanus",
+        "Alosa chrysochloris",
+        "Ameiurus melas",
+        "Ameiurus natalis"
+      ]
+    },
+    "tugela": {
+      "basinName": "Tugela",
+      "speciesCount": 40,
+      "scientificNames": [
+        "Amphilius natalensis",
+        "Amphilius uranoscopus",
+        "Anguilla bengalensis",
+        "Anguilla mossambica",
+        "Austroglanis sclateri"
+      ]
+    },
+    "uda": {
+      "basinName": "Uda",
+      "speciesCount": 21,
+      "scientificNames": [
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Carassius auratus",
+        "Entosphenus tridentatus",
+        "Gasterosteus aculeatus"
+      ]
+    },
+    "ural": {
+      "basinName": "Ural",
+      "speciesCount": 49,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser gueldenstaedtii",
+        "Acipenser persicus",
+        "Acipenser ruthenus",
+        "Alburnus alburnus"
+      ]
+    },
+    "uruguay": {
+      "basinName": "Uruguay",
+      "speciesCount": 461,
+      "scientificNames": [
+        "Acantholebias luteoflammulatus",
+        "Acantholebias quirogai",
+        "Acestrorhynchus altus",
+        "Acestrorhynchus falcatus",
+        "Acestrorhynchus pantaneiro"
+      ]
+    },
+    "usumacinta": {
+      "basinName": "Usumacinta",
+      "speciesCount": 150,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Amphilophus trimaculatus",
+        "Anchoa mitchilli",
+        "Anguilla rostrata",
+        "Aplodinotus grunniens"
+      ]
+    },
+    "verde": {
+      "basinName": "Verde",
+      "speciesCount": 24,
+      "scientificNames": [
+        "Amphilophus istlanus",
+        "Astyanax aeneus",
+        "Astyanax salvatoris",
+        "Awaous banana",
+        "Cynodonichthys tenuis"
+      ]
+    },
+    "victoria": {
+      "basinName": "Victoria",
+      "speciesCount": 57,
+      "scientificNames": [
+        "Ambassis interrupta",
+        "Amniataba percoides",
+        "Anodontiglanis dahli",
+        "Arrhamphus sclerolepis",
+        "Butis butis"
+      ]
+    },
+    "volga": {
+      "basinName": "Volga",
+      "speciesCount": 84,
+      "scientificNames": [
+        "Abramis brama",
+        "Acipenser gueldenstaedtii",
+        "Acipenser nudiventris",
+        "Acipenser persicus",
+        "Acipenser ruthenus"
+      ]
+    },
+    "volta": {
+      "basinName": "Volta",
+      "speciesCount": 213,
+      "scientificNames": [
+        "Alestes baremoze",
+        "Alestes dentex",
+        "Amphilius atesuensis",
+        "Aplocheilichthys spilauchen",
+        "Auchenoglanis biscutatus"
+      ]
+    },
+    "waikato": {
+      "basinName": "Waikato",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "waimakariri": {
+      "basinName": "Waimakariri",
+      "speciesCount": 20,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "wairau": {
+      "basinName": "Wairau",
+      "speciesCount": 23,
+      "scientificNames": [
+        "Aldrichetta forsteri",
+        "Anguilla australis",
+        "Anguilla dieffenbachii",
+        "Cheimarrichthys fosteri",
+        "Galaxias argenteus"
+      ]
+    },
+    "weser": {
+      "basinName": "Weser",
+      "speciesCount": 27,
+      "scientificNames": [
+        "Abramis brama",
+        "Alburnus alburnus",
+        "Alosa fallax",
+        "Anguilla anguilla",
+        "Barbus barbus"
+      ]
+    },
+    "yalu": {
+      "basinName": "Yalu",
+      "speciesCount": 126,
+      "scientificNames": [
+        "Abbottina lalinensis",
+        "Abbottina rivularis",
+        "Acanthogobius flavimanus",
+        "Acanthogobius lactipes",
+        "Acheilognathus asmussii"
+      ]
+    },
+    "yana": {
+      "basinName": "Yana",
+      "speciesCount": 35,
+      "scientificNames": [
+        "Acipenser baerii",
+        "Alpinocottus poecilopus",
+        "Barbatula toni",
+        "Brachymystax lenok",
+        "Carassius auratus"
+      ]
+    },
+    "yangtse": {
+      "basinName": "Yangtse",
+      "speciesCount": 589,
+      "scientificNames": [
+        "Abbottina lalinensis",
+        "Abbottina rivularis",
+        "Acheilognathus barbatulus",
+        "Acheilognathus barbatus",
+        "Acheilognathus brevicaudatus"
+      ]
+    },
+    "yaqui": {
+      "basinName": "Yaqui",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Achirus mazatlanus",
+        "Agosia chrysogaster",
+        "Awaous banana",
+        "Awaous transandeanus",
+        "Campostoma ornatum"
+      ]
+    },
+    "yellow": {
+      "basinName": "Yellow",
+      "speciesCount": 89,
+      "scientificNames": [
+        "Acipenser oxyrinchus",
+        "Alburnops chalybaeus",
+        "Alburnops petersoni",
+        "Alburnops texanus",
+        "Alosa alabamae"
+      ]
+    },
+    "yenisey": {
+      "basinName": "Yenisey",
+      "speciesCount": 100,
+      "scientificNames": [
+        "Abyssocottus elochini",
+        "Abyssocottus fuscus",
+        "Abyssocottus gibbosus",
+        "Abyssocottus korotneffi",
+        "Abyssocottus pumilus"
+      ]
+    },
+    "yukon": {
+      "basinName": "Yukon",
+      "speciesCount": 34,
+      "scientificNames": [
+        "Catostomus catostomus",
+        "Catostomus commersonii",
+        "Chrosomus eos",
+        "Chrosomus neogaeus",
+        "Coregonus albula"
+      ]
+    },
+    "zambezi": {
+      "basinName": "Zambezi",
+      "speciesCount": 292,
+      "scientificNames": [
+        "Ablennes hians",
+        "Acanthopagrus berda",
+        "Acanthopagrus vagus",
+        "Ambassis natalensis",
+        "Amphilius frieli"
+      ]
+    }
+  }
+}

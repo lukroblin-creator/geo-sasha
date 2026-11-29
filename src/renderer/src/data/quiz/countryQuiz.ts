@@ -282,10 +282,7 @@ export function getCapitalAutocompleteOptions(language: AppLanguage = 'fr'): str
   ].sort((first, second) => first.localeCompare(second, language))
 }
 
-export function getCapitalAutocompleteMatches(
-  query: string,
-  options: readonly string[]
-): string[] {
+export function getCapitalAutocompleteMatches(query: string, options: readonly string[]): string[] {
   const normalizedQuery = normalizeQuizAnswer(query).replace(/\s/g, '')
   if (!normalizedQuery) return []
 

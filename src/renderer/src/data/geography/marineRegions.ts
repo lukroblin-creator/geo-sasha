@@ -38,16 +38,18 @@ export function prepareMarineRegions(
     kind: string
     minZoom: number
     geometry: Geometry
-  }[]
+  }[],
+  geometryOverrides: ReadonlyMap<string, Geometry> = new globalThis.Map()
 ): FeatureCollection<Geometry, MarineAreaProperties> {
   const groupedAreas = new globalThis.Map<string, Feature<Geometry, MarineAreaProperties>[]>()
 
   for (const area of areas) {
     const key = `${area.kind}:${area.nameFr}:${area.nameEs}`
     const group = groupedAreas.get(key) ?? []
+    const geometry = geometryOverrides.get(area.name) ?? area.geometry
     group.push({
       type: 'Feature',
-      geometry: area.geometry,
+      geometry,
       properties: {
         name: area.name,
         nameFr: area.nameFr,

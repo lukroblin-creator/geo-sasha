@@ -330,6 +330,12 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Modifier la langue du logiciel': 'Change the app language',
     'Sens de défilement de la loupe': 'Magnifier scroll direction',
     'Choisir le sens de défilement de la loupe': 'Choose the magnifier scroll direction',
+    'Sources intégrées et références des fiches': 'Bundled sources and profile citations',
+    'Rechercher une source…': 'Search sources…',
+    'Rechercher une source': 'Search sources',
+    'Aucune source correspondante.': 'No matching sources.',
+    'Sources des jeux de données': 'Dataset sources',
+    'Citations des fiches pays et territoires': 'Country and territory profile citations',
     Naturel: 'Natural',
     Inversé: 'Inverted',
     'Raccourcis clavier': 'Keyboard shortcuts',
@@ -552,13 +558,13 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Principales chaînes de montagnes documentées': 'Show the main documented mountain ranges',
     'Sommets recensés': 'Catalogued summits',
     'Longueur approximative': 'Approximate length',
+    Fleuve: 'River',
     Paysage: 'Landscape',
     Fréquentation: 'Visitor levels',
     Randonnée: 'Hiking',
     Alpinisme: 'Mountaineering',
     'Décompte indicatif du catalogue local dans une emprise approximative.':
       'Indicative count from the local catalogue within an approximate area.',
-    Fleuve: 'River',
     Relief: 'Landform',
     Altitude: 'Elevation',
     'Pays ou territoire': 'Country or territory',
@@ -957,6 +963,60 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Relief indisponible : aucun sommet vérifié dans les données locales.':
       'Landforms unavailable: no verified peaks in the local data.',
     'Autres informations': 'Other information',
+    Mer: 'Sea',
+    Océan: 'Ocean',
+    'Surface approximative': 'Approximate surface area',
+    'Surface calculée à partir de la bathymétrie': 'Surface area calculated from bathymetry',
+    'Fiche détaillée': 'Detailed sheet',
+    'Données disponibles': 'Available data',
+    'Surface de la zone': 'Area surface',
+    'Surface du fond marin': 'Seabed surface area',
+    'Coordonnées du point sélectionné': 'Coordinates of the selected point',
+    'Espèces recensées dans le bassin': 'Species recorded in the basin',
+    'Méthode et sources': 'Method and sources',
+    'La source ne garantit pas leur présence dans le tronçon affiché.':
+      'The source does not confirm their presence in the displayed river section.',
+    'Ces espèces sont des exemples et ne constituent pas un inventaire exhaustif.':
+      'These species are examples and do not form an exhaustive inventory.',
+    'Les valeurs marines sont des calculs issus de modèles bathymétriques, pas des mesures directes.':
+      'Marine figures are calculations from bathymetric models, not direct measurements.',
+    'La surface est estimée depuis les contours simplifiés de la carte ; ce n’est pas une mesure bathymétrique.':
+      'The area is estimated from the map’s simplified outlines; it is not a bathymetric measurement.',
+    'La longueur affichée est une valeur de référence approximative.':
+      'The displayed length is an approximate reference value.',
+    'La longueur est calculée sur le tracé central USGS et peut différer selon la définition du fleuve.':
+      'The length is calculated along the USGS centerline and may vary with the river definition.',
+    'Volume d’eau': 'Water volume',
+    'Faune · exemples': 'Wildlife · examples',
+    'Poissons recensés dans le bassin versant': 'Fish recorded in the drainage basin',
+    'Bassin versant': 'Drainage basin',
+    'espèces de poissons recensées': 'fish species recorded',
+    'Ding et al. · données de poissons d’eau douce par bassin (2024)':
+      'Ding et al. · freshwater fish by drainage basin (2024)',
+    'Développer la fiche': 'Expand details',
+    'Rétracter la fiche': 'Collapse details',
+    'Estimation cartographique depuis les contours Natural Earth':
+      'Map estimate from Natural Earth boundaries',
+    'NOAA NCEI · calcul ETOPO1': 'NOAA NCEI · ETOPO1 calculation',
+    'Marine Regions · IHO results 2010 · grille bathymétrique à 1 minute d’arc':
+      'Marine Regions · IHO results 2010 · 1 arc-minute bathymetric grid',
+    'NOAA Fisheries · mammifères marins de l’Arctique': 'NOAA Fisheries · Arctic marine mammals',
+    'NOAA Fisheries · espèces marines de l’Atlantique': 'NOAA Fisheries · Atlantic marine species',
+    'NOAA Ocean Exploration · faune marine du Pacifique':
+      'NOAA Ocean Exploration · Pacific marine wildlife',
+    'NOAA Fisheries · espèces marines tropicales': 'NOAA Fisheries · tropical marine species',
+    'CCAMLR · écosystème marin antarctique': 'CCAMLR · Antarctic marine ecosystem',
+    'HELCOM · espèces de la mer Baltique': 'HELCOM · Baltic Sea species',
+    'NOAA · études de biodiversité méditerranéenne': 'NOAA · Mediterranean biodiversity studies',
+    'NOAA Fisheries · espèces de la région Indo-Pacifique': 'NOAA Fisheries · Indo-Pacific species',
+    'Agência Nacional de Águas e Saneamento Básico (ANA), Brésil · IBAMA':
+      'National Water and Sanitation Agency (ANA), Brazil · IBAMA',
+    'U.S. Geological Survey · The Mississippi River: A place for fish (2016)':
+      'U.S. Geological Survey · The Mississippi River: A place for fish (2016)',
+    'ACIAR · rapport sur les pêcheries et la biodiversité du Mékong':
+      'ACIAR · Mekong fisheries and biodiversity report',
+    'U.S. Geological Survey · Global High-Resolution River Centerlines (2018) · Length_km':
+      'U.S. Geological Survey · Global High-Resolution River Centerlines (2018) · Length_km',
     'Point le plus bas': 'Lowest point',
     'Point culminant': 'Highest point',
     'Fleuves majeurs': 'Major rivers',
@@ -1607,6 +1667,12 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Modifier la langue du logiciel': 'Cambiar el idioma de la aplicación',
     'Sens de défilement de la loupe': 'Dirección de desplazamiento de la lupa',
     'Choisir le sens de défilement de la loupe': 'Elegir la dirección de desplazamiento de la lupa',
+    'Sources intégrées et références des fiches': 'Fuentes integradas y referencias de las fichas',
+    'Rechercher une source…': 'Buscar fuentes…',
+    'Rechercher une source': 'Buscar fuentes',
+    'Aucune source correspondante.': 'No hay fuentes coincidentes.',
+    'Sources des jeux de données': 'Fuentes de los conjuntos de datos',
+    'Citations des fiches pays et territoires': 'Citas de las fichas de países y territorios',
     Naturel: 'Natural',
     Inversé: 'Invertido',
     'Raccourcis clavier': 'Atajos de teclado',
@@ -1835,13 +1901,13 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
       'Mostrar las principales cadenas montañosas documentadas',
     'Sommets recensés': 'Cumbres catalogadas',
     'Longueur approximative': 'Longitud aproximada',
+    Fleuve: 'Río',
     Paysage: 'Paisaje',
     Fréquentation: 'Afluencia',
     Randonnée: 'Senderismo',
     Alpinisme: 'Alpinismo',
     'Décompte indicatif du catalogue local dans une emprise approximative.':
       'Recuento orientativo del catálogo local dentro de un área aproximada.',
-    Fleuve: 'Río',
     Relief: 'Relieve',
     Altitude: 'Altitud',
     'Pays ou territoire': 'País o territorio',
@@ -2256,6 +2322,64 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Relief indisponible : aucun sommet vérifié dans les données locales.':
       'Relieve no disponible: no hay cumbres verificadas en los datos locales.',
     'Autres informations': 'Otra información',
+    Mer: 'Mar',
+    Océan: 'Océano',
+    'Surface approximative': 'Superficie aproximada',
+    'Surface calculée à partir de la bathymétrie': 'Superficie calculada a partir de la batimetría',
+    'Fiche détaillée': 'Ficha detallada',
+    'Données disponibles': 'Datos disponibles',
+    'Surface de la zone': 'Superficie de la zona',
+    'Surface du fond marin': 'Superficie del fondo marino',
+    'Coordonnées du point sélectionné': 'Coordenadas del punto seleccionado',
+    'Espèces recensées dans le bassin': 'Especies registradas en la cuenca',
+    'Méthode et sources': 'Método y fuentes',
+    'La source ne garantit pas leur présence dans le tronçon affiché.':
+      'La fuente no confirma su presencia en el tramo del río mostrado.',
+    'Ces espèces sont des exemples et ne constituent pas un inventaire exhaustif.':
+      'Estas especies son ejemplos y no constituyen un inventario exhaustivo.',
+    'Les valeurs marines sont des calculs issus de modèles bathymétriques, pas des mesures directes.':
+      'Las cifras marinas se calculan a partir de modelos batimétricos; no son mediciones directas.',
+    'La surface est estimée depuis les contours simplifiés de la carte ; ce n’est pas une mesure bathymétrique.':
+      'La superficie se estima a partir de los contornos simplificados del mapa; no es una medición batimétrica.',
+    'La longueur affichée est une valeur de référence approximative.':
+      'La longitud mostrada es un valor de referencia aproximado.',
+    'La longueur est calculée sur le tracé central USGS et peut différer selon la définition du fleuve.':
+      'La longitud se calcula a lo largo de la línea central del USGS y puede variar según la definición del río.',
+    'Volume d’eau': 'Volumen de agua',
+    'Faune · exemples': 'Fauna · ejemplos',
+    'Poissons recensés dans le bassin versant': 'Peces registrados en la cuenca hidrográfica',
+    'Bassin versant': 'Cuenca hidrográfica',
+    'espèces de poissons recensées': 'especies de peces registradas',
+    'Ding et al. · données de poissons d’eau douce par bassin (2024)':
+      'Ding et al. · peces de agua dulce por cuenca hidrográfica (2024)',
+    'Développer la fiche': 'Ampliar ficha',
+    'Rétracter la fiche': 'Contraer ficha',
+    'Estimation cartographique depuis les contours Natural Earth':
+      'Estimación cartográfica basada en los contornos de Natural Earth',
+    'NOAA NCEI · calcul ETOPO1': 'NOAA NCEI · cálculo ETOPO1',
+    'Marine Regions · IHO results 2010 · grille bathymétrique à 1 minute d’arc':
+      'Marine Regions · IHO results 2010 · cuadrícula batimétrica de 1 minuto de arco',
+    'NOAA Fisheries · mammifères marins de l’Arctique':
+      'NOAA Fisheries · mamíferos marinos del Ártico',
+    'NOAA Fisheries · espèces marines de l’Atlantique':
+      'NOAA Fisheries · especies marinas del Atlántico',
+    'NOAA Ocean Exploration · faune marine du Pacifique':
+      'NOAA Ocean Exploration · fauna marina del Pacífico',
+    'NOAA Fisheries · espèces marines tropicales': 'NOAA Fisheries · especies marinas tropicales',
+    'CCAMLR · écosystème marin antarctique': 'CCAMLR · ecosistema marino antártico',
+    'HELCOM · espèces de la mer Baltique': 'HELCOM · especies del mar Báltico',
+    'NOAA · études de biodiversité méditerranéenne':
+      'NOAA · estudios sobre biodiversidad mediterránea',
+    'NOAA Fisheries · espèces de la région Indo-Pacifique':
+      'NOAA Fisheries · especies de la región indopacífica',
+    'Agência Nacional de Águas e Saneamento Básico (ANA), Brésil · IBAMA':
+      'Agencia Nacional de Aguas y Saneamiento Básico (ANA), Brasil · IBAMA',
+    'U.S. Geological Survey · The Mississippi River: A place for fish (2016)':
+      'U.S. Geological Survey · The Mississippi River: A place for fish (2016)',
+    'ACIAR · rapport sur les pêcheries et la biodiversité du Mékong':
+      'ACIAR · informe sobre pesca y biodiversidad del Mekong',
+    'U.S. Geological Survey · Global High-Resolution River Centerlines (2018) · Length_km':
+      'U.S. Geological Survey · Global High-Resolution River Centerlines (2018) · Length_km',
     'Point le plus bas': 'Punto más bajo',
     'Point culminant': 'Punto más alto',
     'Fleuves majeurs': 'Ríos principales',

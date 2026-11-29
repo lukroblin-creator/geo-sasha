@@ -3,11 +3,12 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { getStableUserDataPath } from './userDataPath'
 
 // Keep the storage directory used before productName became "World Atlas".
 // Electron otherwise derives userData from the product name and would make
 // existing local profiles appear to have vanished after an app update.
-app.setPath('userData', join(app.getPath('appData'), 'world-atlas'))
+app.setPath('userData', getStableUserDataPath(app.getPath('appData')))
 
 const mapTexturePrefixes = {
   'earth-day-mercator': 'earth-day-mercator',

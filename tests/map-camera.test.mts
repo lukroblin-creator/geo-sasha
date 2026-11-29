@@ -10,6 +10,7 @@ import {
   normalizeCameraLatitude
 } from '../src/renderer/src/components/worldMapCamera.ts'
 import { getCameraWheelIntent } from '../src/renderer/src/components/worldMapCameraInteractions.ts'
+import { getRestoredCameraViewState } from '../src/renderer/src/components/worldMapCameraView.ts'
 
 const wheelInput = (
   overrides: Partial<Parameters<typeof getCameraWheelIntent>[0]> = {}
@@ -85,6 +86,30 @@ test('le pitch traverse les pôles sans sortir de la plage de latitude', (): voi
   assert.equal(normalizeCameraLatitude(100), 80)
   assert.equal(normalizeCameraLatitude(-100), -80)
   assert.equal(normalizeCameraLatitude(271), -89)
+})
+
+test('la restauration de caméra conserve les modes libres uniquement en orbite', (): void => {
+  const savedView = {
+    sequence: 3,
+    longitude: 725,
+    latitude: 12,
+    zoom: 4,
+    bearing: 33,
+    pitch: 67,
+    roll: -25,
+    orbitMode: true,
+    freeMode: true
+  }
+
+  assert.deepEqual(getRestoredCameraViewState(savedView), {
+    orbitMode: true,
+    freeMode: true,
+    unwrappedYaw: 725,
+    unwrappedPitch: 12,
+    rotation: { yaw: 5, pitch: 12, roll: -25 },
+    freeRotation: { yaw: 33, pitch: 67, roll: -25 }
+  })
+  assert.equal(getRestoredCameraViewState({ ...savedView, orbitMode: false }).freeMode, false)
 })
 
 test('les conversions d’orientation préservent une rotation caméra ordinaire', (): void => {

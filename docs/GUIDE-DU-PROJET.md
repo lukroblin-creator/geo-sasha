@@ -1,6 +1,6 @@
 # Guide du projet World Atlas
 
-**Référence principale — dernière révision : 26 novembre 2026**
+**Référence principale — dernière révision : 29 novembre 2026**
 
 Ce guide est la référence principale de World Atlas. Il rassemble la direction produit, les ambitions, les priorités, le fonctionnement attendu et les règles de travail qui doivent guider les corrections et les évolutions. Il synthétise les demandes explicites de Lucas ; les propositions antérieures de l’assistant ne deviennent pas des exigences tant qu’elles n’ont pas été acceptées.
 
@@ -199,7 +199,7 @@ Les autres pistes — exploration historique, intérieur de la Terre, système s
 
 Une première version jouable avant le **30 novembre 2026** et une version cadeau plus aboutie pour le **5 février 2027** ont été formulées comme objectifs en novembre 2026. Ces jalons sont des repères de planification à revalider selon l’état réel du projet.
 
-Le parcours guidé a explicitement été mis de côté pour une phase ultérieure. Il ne fait pas partie de la prochaine priorité.
+Le parcours guidé, jusque-là différé, est réouvert à la demande de Lucas après la stabilisation du socle actuel. Sa forme reste à définir ; la première exploration doit partir du parcours Simple et du moteur de quiz existants, sans créer un troisième moteur. Les étapes, la possibilité d’ignorer le guidage et son effet éventuel sur l’historique ou les statistiques ne sont pas encore décidés.
 
 ## 6. Protocole pour une nouvelle discussion
 

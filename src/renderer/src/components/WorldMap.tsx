@@ -47,6 +47,10 @@ import type {
 } from '../data/geography/mapLayerManager'
 import type { MarineLabelProperties } from '../data/geography/marineLabelAnchors'
 import { createMarineBoundaryAtProgress } from '../data/geography/marineBoundaryAnimation'
+import {
+  getMarineWaterFacts,
+  getRiverWaterFacts
+} from '../data/geography/physical/waterFeatureFacts'
 import { findSimpleMarineQuizRegion, getSimpleMarineRegions } from '../data/quiz/simpleMarineQuiz'
 import {
   appendMeasurementPoint,
@@ -69,11 +73,23 @@ import type { MapProximityResult } from '../data/quiz/mapProximity'
 import { MapFlagOverlay } from './MapFlagOverlay'
 import { MapMagnifier } from './MapMagnifier'
 import { MapMeasurementPanel } from './MapMeasurementPanel'
+import {
+  MarineWaterDetails,
+  RiverWaterDetails,
+  WaterFeatureDetailDialog
+} from './WaterFeatureDetails'
+import type { WaterFeatureDetailTarget } from './WaterFeatureDetails'
 import { createMeasurementLineData, createMeasurementPointData } from './worldMapMeasurementData'
 import { getRiverLabelCoordinate } from './worldMapRiverLabels'
+import {
+  prepareRiverLineData,
+  type RiverLineCollection
+} from '../data/geography/physical/usgsRiverCenterlines'
 import { MapResourceOverlay } from './MapResourceOverlay'
 import { WorldMapCameraControls } from './WorldMapCameraControls'
-import { getCameraWheelIntent } from './worldMapCameraInteractions'
+import { getRestoredCameraViewState, type CameraViewRequest } from './worldMapCameraView'
+import { useWorldMapCameraWheel } from './useWorldMapCameraWheel'
+import { useWorldMapCameraCommands } from './useWorldMapCameraCommands'
 import {
   getWrongAnswerFeatureFilter,
   wrongAnswerFillLayerIds,
@@ -237,17 +253,7 @@ type WorldMapProps = {
   quizRevealCard?: ReactNode
   showQuizRevealCard?: boolean
   focusEntityRequest?: { entityId: string; sequence: number } | null
-  cameraViewRequest?: {
-    sequence: number
-    longitude: number
-    latitude: number
-    zoom: number
-    bearing: number
-    pitch: number
-    roll: number
-    orbitMode?: boolean
-    freeMode?: boolean
-  } | null
+  cameraViewRequest?: CameraViewRequest | null
   onCameraViewChange?: (view: {
     longitude: number
     latitude: number
@@ -333,6 +339,9 @@ type MarineOutlineProperties = MarineBoundaryProperties & { minZoom: number }
 const marineRegions = getSimpleMarineRegions()
 const marineGeometryById = new globalThis.Map(
   marineRegions.features.map((area) => [area.properties.marineId ?? '', area.geometry])
+)
+const marineRegionById = new globalThis.Map(
+  marineRegions.features.map((area) => [area.properties.marineId ?? '', area])
 )
 const marineBoundaryLayerData: FeatureCollection<MultiLineString, MarineOutlineProperties> = {
   type: 'FeatureCollection',
@@ -478,6 +487,8 @@ type PhysicalMapMarker = {
   name: string
   detail?: string
   rank: number
+  nameEn?: string
+  nameEs?: string
   tooltipAlignment?: 'left' | 'center' | 'right'
   tooltipBelow?: boolean
   rangeInfo?: {
@@ -495,6 +506,17 @@ type PhysicalMapMarker = {
 type SelectedPhysicalFeature = {
   marker: PhysicalMapMarker
   territoryName: string | null
+  popupSide: 'left' | 'right'
+  popupVertical: 'top' | 'center' | 'bottom'
+}
+
+type SelectedMarineFeature = {
+  marineId: string
+  name: string
+  kind: 'sea' | 'ocean'
+  longitude: number
+  latitude: number
+  facts: ReturnType<typeof getMarineWaterFacts>
   popupSide: 'left' | 'right'
   popupVertical: 'top' | 'center' | 'bottom'
 }
@@ -1141,6 +1163,9 @@ function WorldMap({
   const isComparisonSelectionControlled = Boolean(onComparisonSelectionChange)
   const [selectedPhysicalFeature, setSelectedPhysicalFeature] =
     useState<SelectedPhysicalFeature | null>(null)
+  const [waterFeatureDetail, setWaterFeatureDetail] = useState<WaterFeatureDetailTarget | null>(
+    null
+  )
   const [pointerCoordinatesForMap, setPointerCoordinatesForMap] = useState<{
     map: MapLibreMap
     coordinates: {
@@ -2345,145 +2370,75 @@ function WorldMap({
     [captureFreeCameraPosition]
   )
 
-  const rotateGlobeAroundItsCenter = (
-    map: MapLibreMap,
-    yawDelta: number,
-    pitchDelta: number
-  ): void => {
-    const center = map.getCenter()
-    const current = mapOrientationQuaternion(center.lng, center.lat, map.getBearing())
-    const yawRotation = cameraAxisQuaternion(0, -yawDelta)
-    const pitchRotation = cameraAxisQuaternion(1, pitchDelta)
-    // Compose in the globe's local frame so slider-sized yaw and pitch steps stay
-    // proportional near the poles. Quaternion rotation still carries through a pole;
-    // only the displayed longitude/bearing representation changes there.
-    const delta = multiplyCameraOrientations(pitchRotation, yawRotation)
-    const next = cameraMapOrientation(multiplyCameraOrientations(current, delta))
-    map.jumpTo({
-      center: [next.longitude, next.latitude],
-      bearing: next.bearing,
-      pitch: 0
-    })
-  }
-
-  const toggleCameraOrbitMode = (): void => {
-    const map = mapRef.current?.getMap()
-    if (!cameraOrbitMode) {
-      if (map) {
-        const current: SavedCameraView = {
-          yaw: map.getBearing(),
-          pitch: map.getPitch(),
-          roll: map.getRoll(),
-          center: map.getCenter().toArray(),
-          maxPitch: map.getMaxPitch()
-        }
-        cameraRotationBeforeOrbitRef.current = current
-        cameraUnwrappedYawRef.current = current.center[0]
-        cameraUnwrappedPitchRef.current = current.center[1]
-        cameraFreePitchRef.current = 0
-        cameraFreePositionRef.current = null
-        setCameraFreeMode(false)
-        setCameraRotation({
-          yaw: normalizeCameraAngle(current.yaw),
-          pitch: current.pitch,
-          roll: normalizeCameraAngle(current.roll)
-        })
-        map.setMaxPitch(180)
-        // A radial view keeps the globe's geometric center on the screen center.
-        // Orbiting changes the camera's subpoint instead of tilting around a surface point.
-        map.jumpTo({ bearing: 0, pitch: 0 })
-      }
-      perspectiveDragRef.current = null
-      setPerspectiveDrag(null)
-      setPerspectiveOverlap(null)
-      setPerspectiveAdjusting(false)
-      setPerspectiveCorrectionEnabled(false)
-      setCameraPanMode(false)
-      setCameraOrbitMode(true)
-      return
-    }
-
-    setCameraPanMode(false)
-    setCameraFreeMode(false)
-    cameraFreePositionRef.current = null
-    setCameraOrbitMode(false)
-    setCameraControlsOpen(false)
-    const previous = cameraRotationBeforeOrbitRef.current
-    cameraRotationBeforeOrbitRef.current = null
-    if (map && previous) {
-      const restoreMaxPitch = (): void => {
-        map.setMaxPitch(previous.maxPitch)
-      }
-      if (map.getPitch() > previous.maxPitch) {
-        map.once('moveend', restoreMaxPitch)
-      } else {
-        restoreMaxPitch()
-      }
-      map.easeTo({
-        center: previous.center,
-        bearing: previous.yaw,
-        pitch: Math.min(previous.pitch, previous.maxPitch),
-        roll: previous.roll,
-        duration: 350
+  const rotateGlobeAroundItsCenter = useCallback(
+    (map: MapLibreMap, yawDelta: number, pitchDelta: number): void => {
+      const center = map.getCenter()
+      const current = mapOrientationQuaternion(center.lng, center.lat, map.getBearing())
+      const yawRotation = cameraAxisQuaternion(0, -yawDelta)
+      const pitchRotation = cameraAxisQuaternion(1, pitchDelta)
+      // Compose in the globe's local frame so slider-sized yaw and pitch steps stay
+      // proportional near the poles. Quaternion rotation still carries through a pole;
+      // only the displayed longitude/bearing representation changes there.
+      const delta = multiplyCameraOrientations(pitchRotation, yawRotation)
+      const next = cameraMapOrientation(multiplyCameraOrientations(current, delta))
+      map.jumpTo({
+        center: [next.longitude, next.latitude],
+        bearing: next.bearing,
+        pitch: 0
       })
-      setCameraRotation(previous)
-    }
-  }
+    },
+    []
+  )
 
-  const changeCameraAxis = (axis: keyof CameraRotation, value: number): void => {
-    const map = mapRef.current?.getMap()
-    if (!map) return
-    if (!cameraFreeMode) {
-      captureFreeCameraPosition(map)
-      cameraFreeRotationRef.current = {
-        yaw: map.getBearing(),
-        pitch: map.getPitch(),
-        roll: map.getRoll()
-      }
-      cameraFreePitchRef.current = map.getPitch()
-      setCameraFreeMode(true)
-      setCameraPanMode(false)
-    }
-    const next = { ...cameraFreeRotationRef.current, [axis]: value }
-    if (axis === 'pitch') cameraFreePitchRef.current = value
-    applyFreeCameraRotation(map, next)
-    setCameraRotation(next)
-  }
+  useWorldMapCameraWheel({
+    map: mapInstance,
+    cameraOrbitMode,
+    cameraFreeMode,
+    cameraPanMode,
+    cameraControlsOpen,
+    cameraFreeRotationRef,
+    cameraUnwrappedYawRef,
+    cameraUnwrappedPitchRef,
+    cameraFreePitchRef,
+    captureFreeCameraPosition,
+    applyFreeCameraRotation,
+    rotateGlobeAroundItsCenter,
+    setCameraFreeMode,
+    setCameraPanMode,
+    setCameraRotation
+  })
 
-  const resetCameraAnchorToEarthCenter = (): void => {
-    const map = mapRef.current?.getMap()
-    if (!map) return
-    const centeredRotation: CameraRotation = { yaw: 0, pitch: 0, roll: 0 }
-    cameraFreePositionRef.current = null
-    cameraFreeRotationRef.current = centeredRotation
-    cameraFreePitchRef.current = 0
-    cameraUnwrappedYawRef.current = 0
-    cameraUnwrappedPitchRef.current = 0
-    setCameraFreeMode(false)
-    setCameraPanMode(false)
-    setCameraRotation(centeredRotation)
-    map.easeTo({ center: [0, 0], bearing: 0, pitch: 0, roll: 0, duration: 450 })
-  }
-
-  const toggleCameraControls = (): void => {
-    const map = mapRef.current?.getMap()
-    if (map) {
-      setCameraRotation(
-        cameraFreeMode
-          ? {
-              yaw: normalizeCameraAngle(map.getBearing()),
-              pitch: map.getPitch(),
-              roll: normalizeCameraAngle(map.getRoll())
-            }
-          : {
-              yaw: normalizeCameraAngle(map.getBearing()),
-              pitch: map.getPitch(),
-              roll: normalizeCameraAngle(map.getRoll())
-            }
-      )
-    }
-    setCameraControlsOpen((open) => !open)
-  }
+  const disablePerspectiveForCameraOrbit = useCallback((): void => {
+    perspectiveDragRef.current = null
+    setPerspectiveDrag(null)
+    setPerspectiveOverlap(null)
+    setPerspectiveAdjusting(false)
+    setPerspectiveCorrectionEnabled(false)
+  }, [])
+  const {
+    toggleCameraOrbitMode,
+    changeCameraAxis,
+    resetCameraAnchorToEarthCenter,
+    toggleCameraControls
+  } = useWorldMapCameraCommands({
+    mapRef,
+    cameraOrbitMode,
+    cameraFreeMode,
+    cameraRotationBeforeOrbitRef,
+    cameraFreePositionRef,
+    cameraFreeRotationRef,
+    cameraFreePitchRef,
+    cameraUnwrappedYawRef,
+    cameraUnwrappedPitchRef,
+    setCameraOrbitMode,
+    setCameraFreeMode,
+    setCameraPanMode,
+    setCameraControlsOpen,
+    setCameraRotation,
+    captureFreeCameraPosition,
+    applyFreeCameraRotation,
+    resetPerspectiveCorrection: disablePerspectiveForCameraOrbit
+  })
 
   useEffect(() => {
     if (!focusEntityRequest) return
@@ -2509,6 +2464,7 @@ function WorldMap({
     if (!cameraViewRequest || !mapLoaded) return
     const map = mapRef.current?.getMap()
     if (!map) return
+    const restoredState = getRestoredCameraViewState(cameraViewRequest)
     map.setMaxPitch(Math.max(85, cameraViewRequest.pitch))
     map.jumpTo({
       center: [cameraViewRequest.longitude, cameraViewRequest.latitude],
@@ -2517,32 +2473,24 @@ function WorldMap({
       pitch: cameraViewRequest.pitch,
       roll: cameraViewRequest.roll
     })
-    setCameraOrbitMode(Boolean(cameraViewRequest.orbitMode))
-    setCameraFreeMode(Boolean(cameraViewRequest.freeMode && cameraViewRequest.orbitMode))
+    setCameraOrbitMode(restoredState.orbitMode)
+    setCameraFreeMode(restoredState.freeMode)
     setCameraPanMode(false)
-    if (cameraViewRequest.orbitMode) {
+    if (restoredState.orbitMode) {
       map.setMaxPitch(180)
-      cameraUnwrappedYawRef.current = cameraViewRequest.longitude
-      cameraUnwrappedPitchRef.current = cameraViewRequest.latitude
-      if (cameraViewRequest.freeMode) {
+      cameraUnwrappedYawRef.current = restoredState.unwrappedYaw
+      cameraUnwrappedPitchRef.current = restoredState.unwrappedPitch
+      if (restoredState.freeMode) {
         captureFreeCameraPosition(map)
         cameraFreePitchRef.current = cameraViewRequest.pitch
-        cameraFreeRotationRef.current = {
-          yaw: cameraViewRequest.bearing,
-          pitch: cameraViewRequest.pitch,
-          roll: cameraViewRequest.roll
-        }
+        cameraFreeRotationRef.current = restoredState.freeRotation
       }
     } else {
       cameraFreePositionRef.current = null
     }
-    cameraUnwrappedYawRef.current = cameraViewRequest.longitude
-    cameraUnwrappedPitchRef.current = cameraViewRequest.latitude
-    setCameraRotation({
-      yaw: normalizeCameraAngle(cameraViewRequest.longitude),
-      pitch: cameraViewRequest.latitude,
-      roll: normalizeCameraAngle(cameraViewRequest.roll)
-    })
+    cameraUnwrappedYawRef.current = restoredState.unwrappedYaw
+    cameraUnwrappedPitchRef.current = restoredState.unwrappedPitch
+    setCameraRotation(restoredState.rotation)
     // A sequence number is the request protocol: apply each saved view once even if its object is reconstructed.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- request fields are immutable for a given sequence.
   }, [cameraViewRequest?.sequence, captureFreeCameraPosition, mapLoaded])
@@ -2570,6 +2518,9 @@ function WorldMap({
   const [selectedMarineBoundaryLines, setSelectedMarineBoundaryLines] = useState<
     FeatureCollection<LineString, MarineBoundaryProperties>
   >({ type: 'FeatureCollection', features: [] })
+  const [selectedMarineFeature, setSelectedMarineFeature] = useState<SelectedMarineFeature | null>(
+    null
+  )
   const marineHoverNameRef = useRef<string | null>(null)
   const marineHoverTimeoutRef = useRef<number | null>(null)
   const marineAnimationFrameRef = useRef<number | null>(null)
@@ -2626,132 +2577,6 @@ function WorldMap({
       map.off('render', updateFlagProjectionRevision)
     }
   }, [cameraOrbitMode, globeMode, mapLoaded, scheduleFlagOverlayUpdate])
-
-  useEffect(() => {
-    if (!cameraOrbitMode || !mapInstance) return
-
-    const container = mapInstance.getCanvasContainer()
-    const handleCameraWheel = (event: WheelEvent): void => {
-      if ((event.target as HTMLElement | null)?.closest('.map-camera-adjustments')) return
-      const intent = getCameraWheelIntent({
-        deltaX: event.deltaX,
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-        containerHeight: container.clientHeight,
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-        altKey: event.altKey,
-        shiftKey: event.shiftKey,
-        cameraFreeMode,
-        cameraPanMode
-      })
-
-      if (intent.type === 'zoom-at-cursor') {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        const bounds = container.getBoundingClientRect()
-        const around = mapInstance.unproject([
-          event.clientX - bounds.left,
-          event.clientY - bounds.top
-        ])
-        mapInstance.zoomTo(mapInstance.getZoom() + intent.zoomOffset, { around, duration: 0 })
-        return
-      }
-
-      if (intent.type === 'zoom') {
-        event.preventDefault()
-        mapInstance.zoomTo(mapInstance.getZoom() + intent.zoomOffset, { duration: 0 })
-        return
-      }
-
-      if (intent.type === 'pass-through') return
-
-      event.preventDefault()
-      const useFreeCamera = intent.useFreeCamera
-      if (intent.useFreeCamera && !cameraFreeMode) {
-        // Freeze the camera's actual position in space before changing its view
-        // direction. Reusing a geographic surface point here makes the globe
-        // slide when the camera rotates.
-        captureFreeCameraPosition(mapInstance)
-        cameraFreeRotationRef.current = {
-          yaw: mapInstance.getBearing(),
-          pitch: mapInstance.getPitch(),
-          roll: mapInstance.getRoll()
-        }
-        setCameraFreeMode(true)
-        setCameraPanMode(false)
-        cameraFreePitchRef.current = mapInstance.getPitch()
-      }
-
-      const next: CameraRotation = useFreeCamera
-        ? { ...cameraFreeRotationRef.current }
-        : {
-            yaw: cameraUnwrappedYawRef.current,
-            pitch: cameraUnwrappedPitchRef.current,
-            roll: mapInstance.getRoll()
-          }
-      const sensitivity = 0.14
-
-      if (useFreeCamera) {
-        const previousPitch = cameraFreePitchRef.current
-        let unwrappedPitch = previousPitch
-        if (intent.axis === 'yaw') {
-          next.yaw += intent.primaryDelta * sensitivity
-        } else if (intent.axis === 'pitch') {
-          unwrappedPitch -= intent.primaryDelta * sensitivity
-        } else if (intent.axis === 'roll') {
-          next.roll += intent.primaryDelta * sensitivity
-        } else {
-          next.yaw += intent.deltaX * sensitivity
-          unwrappedPitch -= intent.deltaY * sensitivity
-        }
-
-        const wrappedPitch = ((unwrappedPitch % 360) + 360) % 360
-        const halfTurnDelta = Math.floor(unwrappedPitch / 180) - Math.floor(previousPitch / 180)
-        next.pitch = wrappedPitch <= 180 ? wrappedPitch : 360 - wrappedPitch
-        // Keep the camera orientation continuous while representing pitches
-        // outside [0, 180] with the equivalent yaw and roll.
-        next.yaw += halfTurnDelta * 180
-        next.roll += halfTurnDelta * 180
-        cameraFreePitchRef.current = unwrappedPitch
-        applyFreeCameraRotation(mapInstance, next)
-      } else {
-        if (intent.axis === 'yaw') {
-          rotateGlobeAroundItsCenter(mapInstance, intent.primaryDelta * sensitivity, 0)
-        } else if (intent.axis === 'pitch') {
-          rotateGlobeAroundItsCenter(mapInstance, 0, intent.primaryDelta * sensitivity)
-        } else if (intent.axis === 'roll') {
-          next.roll += intent.primaryDelta * sensitivity
-          mapInstance.jumpTo({ roll: next.roll })
-        } else {
-          rotateGlobeAroundItsCenter(
-            mapInstance,
-            intent.deltaX * sensitivity,
-            intent.deltaY * sensitivity
-          )
-        }
-      }
-
-      if (cameraControlsOpen && useFreeCamera) {
-        setCameraRotation({
-          yaw: normalizeCameraAngle(mapInstance.getBearing()),
-          pitch: mapInstance.getPitch(),
-          roll: normalizeCameraAngle(mapInstance.getRoll())
-        })
-      }
-    }
-
-    container.addEventListener('wheel', handleCameraWheel, { passive: false })
-    return () => container.removeEventListener('wheel', handleCameraWheel)
-  }, [
-    applyFreeCameraRotation,
-    captureFreeCameraPosition,
-    cameraControlsOpen,
-    cameraFreeMode,
-    cameraOrbitMode,
-    cameraPanMode,
-    mapInstance
-  ])
 
   useKeyboardShortcut('map.panTool', () => setCameraPanMode(true), cameraOrbitMode)
   useKeyboardShortcut('map.selectionCursor', () => setCameraPanMode(false), cameraOrbitMode)
@@ -3369,6 +3194,7 @@ function WorldMap({
     const point = map?.project([marker.longitude, marker.latitude])
     const canvas = map?.getCanvas()
     const territoryName = selectCountryAtCoordinates(marker.longitude, marker.latitude)
+    setSelectedMarineFeature(null)
     setSelectedPhysicalFeature({
       marker,
       territoryName,
@@ -3653,6 +3479,7 @@ function WorldMap({
         multiSelection
       )
       setSelectedPhysicalFeature(null)
+      setSelectedMarineFeature(null)
       return
     }
     const isComparisonClick = event.originalEvent.metaKey || event.originalEvent.ctrlKey
@@ -3677,6 +3504,8 @@ function WorldMap({
           latitude: event.lngLat.lat,
           kind: 'river',
           name,
+          nameEn: properties.nameEn,
+          nameEs: properties.nameEs,
           rank: typeof properties.rank === 'number' ? properties.rank : 1
         })
         return
@@ -3684,6 +3513,7 @@ function WorldMap({
     }
 
     setSelectedPhysicalFeature(null)
+    setSelectedMarineFeature(null)
     const feature =
       keyboardFeature ??
       (mapInstance
@@ -3849,18 +3679,36 @@ function WorldMap({
     )
   }, [])
 
-  const handleMarineLabelClick = (point: MapLibrePoint): boolean => {
+  const handleMarineLabelClick = (
+    point: MapLibrePoint,
+    longitude: number,
+    latitude: number
+  ): boolean => {
     if (!showMarineLabels || !mapInstance?.getLayer('marine-place-labels')) return false
     const feature = mapInstance.queryRenderedFeatures(point, {
       layers: ['marine-place-labels']
     })[0]
     const marineId = String(feature?.properties?.marineId ?? '')
     const geometry = marineId ? marineGeometryById.get(marineId) : null
-    if (!marineId || !geometry) {
+    const marineRegion = marineId ? marineRegionById.get(marineId) : null
+    if (!marineId || !geometry || !marineRegion) {
       setSelectedMarineBoundaryLines({ type: 'FeatureCollection', features: [] })
       return false
     }
     setSelectedMarineBoundaryLines(createMarineBoundaryAtProgress(geometry, marineId, 1))
+    setSelectedPhysicalFeature(null)
+    const canvas = mapInstance?.getCanvas()
+    setSelectedMarineFeature({
+      marineId,
+      name: String(feature.properties?.name ?? marineRegion.properties.nameFr),
+      kind: marineRegion.properties.kind === 'ocean' ? 'ocean' : 'sea',
+      longitude,
+      latitude,
+      facts: getMarineWaterFacts(marineRegion.properties.nameFr, geometry),
+      popupSide: canvas && point.x > canvas.clientWidth - 330 ? 'left' : 'right',
+      popupVertical:
+        point.y < 115 ? 'top' : canvas && point.y > canvas.clientHeight - 115 ? 'bottom' : 'center'
+    })
     return true
   }
 
@@ -4014,10 +3862,7 @@ function WorldMap({
       measurementClosed
     )
     if (segmentInsertion) {
-      const coordinate = mapInstance.unproject([
-        segmentInsertion.point.x,
-        segmentInsertion.point.y
-      ])
+      const coordinate = mapInstance.unproject([segmentInsertion.point.x, segmentInsertion.point.y])
       const insertedPoint: GeographicCoordinate = [coordinate.lng, coordinate.lat]
       const insertionIndex = segmentInsertion.insertionIndex
       setMeasurementPoints((current) => [
@@ -4277,7 +4122,11 @@ function WorldMap({
       return
     }
     if (!isMeasurementActive && !mapMagnifierRef.current) {
-      const marineLabelClicked = handleMarineLabelClick(event.point)
+      const marineLabelClicked = handleMarineLabelClick(
+        event.point,
+        event.lngLat.lng,
+        event.lngLat.lat
+      )
       if (marineLabelClicked) return
     }
     const active = mapMagnifierRef.current
@@ -4716,22 +4565,20 @@ function WorldMap({
     const frame = window.requestAnimationFrame(() => {
       clearMarineBoundaryHover()
       setSelectedMarineBoundaryLines({ type: 'FeatureCollection', features: [] })
+      setSelectedMarineFeature(null)
     })
     return () => window.cancelAnimationFrame(frame)
   }, [clearMarineBoundaryHover, showMarineLabels])
 
+  const useDetailedRiverData = mapZoom >= 5
   const displayedRiverData = useMemo(
-    () => ({
-      ...riverData,
-      features: [...riverData.features]
-        .sort(
-          (first, second) =>
-            Number(first.properties?.rank ?? Number.MAX_SAFE_INTEGER) -
-            Number(second.properties?.rank ?? Number.MAX_SAFE_INTEGER)
-        )
-        .slice(0, Math.max(0, density.rivers))
-    }),
-    [density.rivers]
+    () =>
+      prepareRiverLineData(
+        riverData as unknown as RiverLineCollection,
+        useDetailedRiverData,
+        density.rivers
+      ),
+    [density.rivers, useDetailedRiverData]
   )
 
   const displayedMountainData = useMemo(
@@ -4787,6 +4634,8 @@ function WorldMap({
           latitude,
           kind: 'river',
           name,
+          nameEn: feature.nameEn,
+          nameEs: feature.nameEs,
           rank: feature.rank
         })
       }
@@ -5709,6 +5558,38 @@ function WorldMap({
             />
           </Source>
         )}
+        {selectedMarineFeature && (
+          <Marker
+            key={`marine-details:${selectedMarineFeature.marineId}`}
+            longitude={selectedMarineFeature.longitude}
+            latitude={selectedMarineFeature.latitude}
+            anchor="center"
+            style={{ zIndex: 10001 }}
+          >
+            <div className="map-marine-detail-anchor">
+              <MarineWaterDetails
+                name={selectedMarineFeature.name}
+                kind={selectedMarineFeature.kind}
+                facts={selectedMarineFeature.facts}
+                side={selectedMarineFeature.popupSide}
+                vertical={selectedMarineFeature.popupVertical}
+                onClose={() => setSelectedMarineFeature(null)}
+                onShowDetails={() =>
+                  setWaterFeatureDetail({
+                    type: 'marine',
+                    name: selectedMarineFeature.name,
+                    kind: selectedMarineFeature.kind,
+                    facts: selectedMarineFeature.facts,
+                    coordinates: {
+                      latitude: selectedMarineFeature.latitude,
+                      longitude: selectedMarineFeature.longitude
+                    }
+                  })
+                }
+              />
+            </div>
+          </Marker>
+        )}
         {showLabels && !showFlagTerritories && (
           <Source id="country-labels" type="geojson" data={labelsForMapDisplay}>
             <Layer id="countries-labels" type="symbol" layout={labelLayout} paint={labelPaint} />
@@ -5868,6 +5749,29 @@ function WorldMap({
                             <strong>{value}</strong>
                           </div>
                         ))}
+                      {marker.kind === 'river' && (
+                        <RiverWaterDetails
+                          facts={getRiverWaterFacts(marker.name, [
+                            marker.nameEn ?? '',
+                            marker.nameEs ?? ''
+                          ])}
+                          onShowDetails={() =>
+                            setWaterFeatureDetail({
+                              type: 'river',
+                              name: marker.name,
+                              facts: getRiverWaterFacts(marker.name, [
+                                marker.nameEn ?? '',
+                                marker.nameEs ?? ''
+                              ]),
+                              territoryName: selectedPhysicalFeature.territoryName,
+                              coordinates: {
+                                latitude: marker.latitude,
+                                longitude: marker.longitude
+                              }
+                            })
+                          }
+                        />
+                      )}
                       <div>
                         <span>{t('Pays ou territoire')}</span>
                         <strong>{selectedPhysicalFeature.territoryName ?? 'ND'}</strong>
@@ -6987,6 +6891,12 @@ function WorldMap({
           {mapLoaded && <MapZoomScale map={mapInstance} language={language} />}
           {isMatrixSkin && <small>PROJ {globeMode || cameraOrbitMode ? 'SPHERE' : 'PLAN'}</small>}
         </div>
+      )}
+      {waterFeatureDetail && (
+        <WaterFeatureDetailDialog
+          feature={waterFeatureDetail}
+          onClose={() => setWaterFeatureDetail(null)}
+        />
       )}
     </div>
   )

@@ -1752,6 +1752,58 @@ select:focus-visible {
   font-size: 14px;
 }
 
+.map-marine-detail-popup {
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(420px, 60vh);
+}
+
+.map-water-detail-actions {
+  display: flex;
+  min-height: 25px;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 5px;
+}
+
+.map-water-detail-collapse {
+  padding: 3px 6px;
+  border: 1px solid rgba(132, 166, 194, 0.4);
+  border-radius: 5px;
+  background: rgba(139, 185, 223, 0.08);
+  color: #b9d2e8;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.map-water-detail-collapse:hover,
+.map-water-detail-collapse:focus-visible {
+  background: rgba(139, 185, 223, 0.18);
+}
+
+.map-water-detail-fauna {
+  align-items: flex-start !important;
+}
+
+.map-water-detail-fauna > strong {
+  max-width: 190px;
+  line-height: 1.4;
+}
+
+.map-physical-detail-facts > small {
+  color: #92a9be;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.map-marine-detail-popup .map-physical-detail-facts {
+  margin-top: 8px;
+}
+
+.map-marine-detail-popup .map-physical-detail-facts[hidden] {
+  display: none;
+}
+
 .map-resource-popup-close {
   position: absolute;
   top: 6px;
@@ -7020,6 +7072,97 @@ html[data-skin='matrix'] #root .map-help-popover p {
   font: inherit;
 }
 
+.settings-sources-section {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-sources-trigger {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border: 1px solid #40566c;
+  border-radius: 8px;
+  background: #1b2937;
+  color: #dce8f2;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.settings-sources-list {
+  display: grid;
+  gap: 8px;
+  max-height: min(48vh, 440px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #40566c;
+  border-radius: 8px;
+  background: rgb(10 18 26 / 72%);
+}
+
+.settings-sources-search {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid #40566c;
+  border-radius: 6px;
+  background: #1b2937;
+  color: #e1eaf2;
+  font: inherit;
+  font-size: 10px;
+}
+
+.settings-sources-count,
+.settings-source-entry p {
+  margin: 0;
+  color: #a9b9c9;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.settings-sources-count {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgb(64 86 108 / 60%);
+}
+
+.settings-sources-group-title {
+  margin: 8px 0 0;
+  color: #8ea9c2;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.settings-source-entry {
+  display: grid;
+  gap: 4px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgb(64 86 108 / 35%);
+}
+
+.settings-source-entry a {
+  color: #9bc9ee;
+  font-size: 11px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.settings-source-entry .settings-source-license {
+  color: #8fd0a1;
+}
+
+.settings-source-entry .settings-source-note {
+  color: #c9b98e;
+}
+
+.settings-sources-trigger:focus-visible,
+.settings-source-entry a:focus-visible,
+.settings-sources-search:focus-visible {
+  outline: 2px solid #9bc9ee;
+  outline-offset: 2px;
+}
+
 .settings-menu-trigger:focus-visible,
 .settings-language-field select:focus-visible {
   outline: 2px solid #9bc9ee;
@@ -7096,6 +7239,35 @@ html[data-skin='minimal'] .settings-language-field select {
   color: #24231f;
 }
 
+html[data-skin='minimal'] .settings-sources-trigger,
+html[data-skin='minimal'] .settings-sources-list,
+html[data-skin='minimal'] .settings-sources-search {
+  border-color: #d5ccbd;
+  background: #fff;
+  color: #24231f;
+}
+
+html[data-skin='minimal'] .settings-sources-count,
+html[data-skin='minimal'] .settings-source-entry p {
+  color: #625d54;
+}
+
+html[data-skin='minimal'] .settings-sources-group-title {
+  color: #706657;
+}
+
+html[data-skin='minimal'] .settings-source-entry a {
+  color: #315c79;
+}
+
+html[data-skin='minimal'] .settings-source-entry .settings-source-license {
+  color: #356744;
+}
+
+html[data-skin='minimal'] .settings-source-entry .settings-source-note {
+  color: #78622d;
+}
+
 html[data-skin='matrix'] .settings-menu-trigger,
 html[data-skin='matrix'] .settings-menu-popover {
   border-color: #176b34;
@@ -7155,6 +7327,36 @@ html[data-skin='matrix'] .settings-language-field select {
   border-radius: 0;
   background: #010803;
   color: #aaffbf;
+}
+
+html[data-skin='matrix'] .settings-sources-trigger,
+html[data-skin='matrix'] .settings-sources-list,
+html[data-skin='matrix'] .settings-sources-search {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #010803;
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .settings-sources-count,
+html[data-skin='matrix'] .settings-source-entry p {
+  color: #72d68c;
+}
+
+html[data-skin='matrix'] .settings-sources-group-title {
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .settings-source-entry a {
+  color: #39ff70;
+}
+
+html[data-skin='matrix'] .settings-source-entry .settings-source-license {
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .settings-source-entry .settings-source-note {
+  color: #d4e98a;
 }
 
 .app-mode-skin select:hover {
@@ -15281,6 +15483,271 @@ html[data-skin='matrix'] #root .exploration-resource-icon {
 
 .map-physical-detail-facts > div > strong {
   text-align: right;
+}
+
+.map-water-detail-open {
+  width: 100%;
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border: 1px solid #536c83;
+  border-radius: 6px;
+  background: #24384b;
+  color: #dce8f2;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.map-water-detail-open:hover {
+  border-color: #9bc9ee;
+  background: #2d4a63;
+}
+
+.water-feature-detail-dialog {
+  width: min(820px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(86dvh, 900px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #536c83;
+  border-radius: 14px;
+  background: #111c28;
+  color: #e5edf5;
+  font: inherit;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 48%);
+}
+
+.water-feature-detail-dialog::backdrop {
+  background: rgb(4 9 15 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.water-feature-detail-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #34495d;
+  background: rgb(17 28 40 / 97%);
+}
+
+.water-feature-detail-header span {
+  color: #8fa9bf;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.water-feature-detail-header h2 {
+  margin: 5px 0 0;
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+.water-feature-detail-header button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid #536c83;
+  border-radius: 7px;
+  background: #1b2937;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.water-feature-detail-section {
+  padding: 18px 24px;
+  border-bottom: 1px solid #2d4052;
+}
+
+.water-feature-detail-section h3 {
+  margin: 0 0 12px;
+  color: #b9d2e8;
+  font-size: 14px;
+}
+
+.water-feature-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.water-feature-detail-grid > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #34495d;
+  border-radius: 8px;
+  background: rgb(26 41 56 / 65%);
+}
+
+.water-feature-detail-grid dt {
+  margin-bottom: 5px;
+  color: #9fb3c5;
+  font-size: 11px;
+}
+
+.water-feature-detail-grid dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.water-feature-detail-note {
+  margin: 0 0 10px;
+  color: #b0c0cf;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.water-feature-detail-species,
+.water-feature-detail-sources {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.water-feature-detail-sources a {
+  color: #9bc9ee;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.water-feature-detail-dialog button:focus-visible,
+.water-feature-detail-dialog a:focus-visible {
+  outline: 2px solid #9bc9ee;
+  outline-offset: 3px;
+}
+
+html[data-skin='minimal'] .map-water-detail-open {
+  border-color: #b8ad99;
+  background: #f1ece3;
+  color: #24231f;
+}
+
+html[data-skin='minimal'] .map-water-detail-open:hover {
+  background: #e5dccd;
+}
+
+html[data-skin='minimal'] .water-feature-detail-dialog {
+  border-color: #d5ccbd;
+  background: #fffdfa;
+  color: #24231f;
+}
+
+html[data-skin='minimal'] .water-feature-detail-header {
+  border-color: #d5ccbd;
+  background: rgb(255 253 250 / 97%);
+}
+
+html[data-skin='minimal'] .water-feature-detail-header span,
+html[data-skin='minimal'] .water-feature-detail-grid dt,
+html[data-skin='minimal'] .water-feature-detail-note {
+  color: #625d54;
+}
+
+html[data-skin='minimal'] .water-feature-detail-section {
+  border-color: #e3dccf;
+}
+
+html[data-skin='minimal'] .water-feature-detail-section h3 {
+  color: #514b40;
+}
+
+html[data-skin='minimal'] .water-feature-detail-grid > div {
+  border-color: #e0d8ca;
+  background: #f8f4ec;
+}
+
+html[data-skin='minimal'] .water-feature-detail-header button {
+  border-color: #d5ccbd;
+  background: #f1ece3;
+}
+
+html[data-skin='minimal'] .water-feature-detail-sources a {
+  color: #315c79;
+}
+
+html[data-skin='matrix'] .map-water-detail-open {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #04160a;
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .map-water-detail-open:hover {
+  border-color: #39ff70;
+  background: #0a2a14;
+}
+
+html[data-skin='matrix'] .water-feature-detail-dialog {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #010803;
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .water-feature-detail-header {
+  border-color: #176b34;
+  background: rgb(1 8 3 / 97%);
+}
+
+html[data-skin='matrix'] .water-feature-detail-header span,
+html[data-skin='matrix'] .water-feature-detail-section h3 {
+  color: #39ff70;
+}
+
+html[data-skin='matrix'] .water-feature-detail-section {
+  border-color: #176b34;
+}
+
+html[data-skin='matrix'] .water-feature-detail-grid > div {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #04160a;
+}
+
+html[data-skin='matrix'] .water-feature-detail-grid dt,
+html[data-skin='matrix'] .water-feature-detail-note {
+  color: #72d68c;
+}
+
+html[data-skin='matrix'] .water-feature-detail-header button {
+  border-color: #176b34;
+  border-radius: 0;
+  background: #04160a;
+  color: #aaffbf;
+}
+
+html[data-skin='matrix'] .water-feature-detail-sources a {
+  color: #39ff70;
+}
+
+@media (max-width: 560px) {
+  .water-feature-detail-header,
+  .water-feature-detail-section {
+    padding-inline: 16px;
+  }
+
+  .water-feature-detail-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 html[data-skin='minimal'] #root .map-river-label {

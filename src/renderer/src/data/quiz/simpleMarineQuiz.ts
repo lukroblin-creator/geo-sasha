@@ -1,4 +1,5 @@
 import marineLabelData from '../geography/marineLabels.json' with { type: 'json' }
+import ihoSeaAreaData from '../geography/ihoSeaAreas.json' with { type: 'json' }
 import type { FeatureCollection, Geometry, Position } from 'geojson'
 import { getQuizRegionFocusBounds, type QuizRegion } from './countryContinents.ts'
 import { prepareMarineRegions, type MarineAreaProperties } from '../geography/marineRegions.ts'
@@ -23,7 +24,17 @@ export type SimpleMarineQuizQuestion = {
   geometry: Geometry
 }
 
-const allMarineRegions = prepareMarineRegions(marineLabelData as MarineSourceEntry[])
+const ihoGeometryByMapName = new globalThis.Map(
+  (
+    ihoSeaAreaData as {
+      features: { geometry: Geometry; properties: { name: string } }[]
+    }
+  ).features.map((feature) => [feature.properties.name, feature.geometry])
+)
+const allMarineRegions = prepareMarineRegions(
+  marineLabelData as MarineSourceEntry[],
+  ihoGeometryByMapName
+)
 
 function normalizeLongitude(longitude: number, reference: number): number {
   let normalized = longitude

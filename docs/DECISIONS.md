@@ -1,10 +1,12 @@
 # Règles fonctionnelles à préserver
 
-**Dernière révision : 27 novembre 2026**
+**Dernière révision : 29 novembre 2026**
 
 Ce document rassemble les comportements explicitement demandés pendant la conception. Il sert de référence lors des corrections et refactorisations. Une demande explicite plus récente de Lucas peut modifier une règle ; le document doit alors être corrigé dans la même tâche.
 
 Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une idée ne rejoint ce document qu’après décision de l’implémenter.
+
+- Le dossier local qui contient les profils, l’historique et les préférences reste stable d’une version à l’autre ; il ne doit pas dépendre du nom de présentation de l’application.
 
 ## Navigation, clavier et panneaux
 
@@ -33,7 +35,7 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 - Le bouton activé/désactivé d’un masque contrôle son effet sans supprimer sa forme ni ses réglages.
 - Les cercles et rectangles utilisent une géométrie géographique stable : leur forme et leurs poignées ne se déforment pas lorsqu’on les déplace en latitude.
 - Maintenir Option au-dessus d’un masque dont les poignées sont cachées les affiche temporairement et permet réellement de déplacer ou redimensionner la forme.
-- Le contrôle « Mer/Océans », placé après les noms de pays, ouvre ses options au clic. Il affiche les étiquettes hors ligne et propose une sous-case « Contours » indépendante pour afficher les contours des zones marines. Les parties nord et sud portant le même nom localisé sont fusionnées, sans frontière artificielle à l’équateur. L’ancrage des étiquettes est recalculé dans la portion visible de chaque zone, comme pour les pays. Après 0,5 seconde de survol d’une étiquette, le contour de la zone apparaît en pointillé ; son tracé dure 1,5 seconde quelle que soit la longueur du contour. La visibilité des noms et contours marins fait partie des vues d’exploration enregistrées.
+- Le contrôle « Mer/Océans », placé après les noms de pays, ouvre ses options au clic. Il affiche les étiquettes hors ligne et propose une sous-case « Contours » indépendante pour afficher les contours des zones marines. Les parties nord et sud portant le même nom localisé sont fusionnées, sans frontière artificielle à l’équateur. Les géométries IHO Sea Areas v3 remplacent celles de Natural Earth uniquement pour les noms appariés sans ambiguïté ; les autres gardent leur source actuelle. Ces contours scientifiques ne constituent pas des délimitations juridiques ou de navigation. L’ancrage des étiquettes est recalculé dans la portion visible de chaque zone, comme pour les pays. Après 0,5 seconde de survol d’une étiquette, le contour de la zone apparaît en pointillé ; son tracé dure 1,5 seconde quelle que soit la longueur du contour. La visibilité des noms et contours marins fait partie des vues d’exploration enregistrées.
 
 ## Sélection des territoires
 
@@ -64,6 +66,9 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 - La difficulté Simple classe les pays de la zone choisie par superficie : Facile retient les 20 % les plus grands, Moyen les 50 % les plus grands, Expert tous les pays. Les données de superficie absentes sont rangées après les superficies connues afin qu’Expert conserve tout le catalogue.
 - Dans Simple, les mers et océans sont reconnus par clic dans leur géométrie marine hors ligne ; un clic sur leur seul libellé ne suffit pas. Lorsque mer et océan se chevauchent, la zone marine la plus petite est retenue. La difficulté applique la même proportion de superficies décroissantes à la zone choisie. Une bonne réponse fait apparaître immédiatement la zone suivante sur la carte et reste brièvement dans le panneau de droite, jusqu’à la réponse ou la révélation suivante.
 - En Exploration, cliquer sur un libellé de mer ou d’océan dessine son contour hors ligne sur la carte. Ce clic de consultation ne change pas la règle de réponse du quiz Simple : seule la géométrie marine compte comme réponse.
+- En Exploration, cliquer sur un libellé de mer ou d’océan ouvre aussi une fiche cartographique que le joueur peut rétracter ou fermer. Elle affiche la surface, le volume d’eau et des exemples de faune quand les données sont disponibles ; les statistiques IHO 2010 sont calculées depuis une grille bathymétrique à une minute d’arc et sont attribuées uniquement à un libellé marin non ambigu. Une surface calculée depuis les contours simplifiés de Natural Earth reste explicitement approximative. Une donnée non vérifiée reste « ND ». Les fiches des fleuves indiquent leur longueur et des exemples de faune lorsque ces faits sont documentés ; les espèces citées ne constituent pas un inventaire exhaustif.
+- Depuis un aperçu flottant de mer, océan ou fleuve, l’action « Fiche détaillée » ouvre une fiche modale lisible sans quitter la carte. Elle rassemble les valeurs disponibles pour l’entité, les coordonnées, la portée des données, les méthodes, les sources et leurs limites ; elle conserve la distinction entre surface marine, surface du fond, volume, longueur approximative et exemples d’espèces par bassin.
+- Les exemples de poissons issus d’une base par bassin versant sont explicitement présentés comme des poissons recensés dans le bassin ; ils ne doivent pas être décrits comme une liste vérifiée pour le tronçon précis du fleuve affiché. La fiche conserve l’attribution et le nombre total répertorié par la source.
 - Les parties Simple terminées apparaissent dans un onglet Statistiques dédié, à côté de l’évolution par preset. Ses filtres catégorie, style de jeu, zone et difficulté se combinent et s’appliquent à la fois aux scores globaux et à l’historique affiché en dessous.
 - Les cases de réponse de base conservent leur fonctionnement existant.
 - Quand le drapeau sert d’indice et que le joueur doit saisir le nom du pays, les suggestions de pays n’affichent pas les drapeaux à côté des noms.
@@ -144,6 +149,7 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 
 ## Performance et données
 
+- Les paramètres donnent accès à un menu « Sources » disponible hors ligne. Toute source réellement utilisée par une donnée embarquée ou un fait présenté doit être ajoutée au catalogue central avec son usage, son lien et, lorsqu’elle est connue, sa licence et ses limites. Les sources seulement envisagées ou non importées ne sont pas présentées comme utilisées ; les citations propres à un pays ou territoire restent détaillées dans sa fiche et sont également consultables dans ce menu.
 - Les ajustements de calques et de masques doivent modifier le rendu concerné sans reconstruire inutilement toute la carte.
 - Les faits utilisés par les quiz et les fiches pays doivent venir des mêmes données de référence afin d’éviter des réponses divergentes.
 - Toute optimisation doit préserver les interactions cartographiques, les réponses partielles et le fonctionnement hors ligne.
@@ -151,6 +157,7 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 - Les descriptions de ressources ou d’industries sont rédigées à partir de sources fiables dans un texte court et spécifique au territoire. Elles ne doivent pas être un copier-coller imposé ni se réduire à une catégorie vague.
 - Une valeur `ND` signifie qu’aucune donnée comparable et suffisamment fiable n’a été intégrée. Elle ne doit pas être remplacée par une estimation inventée.
 - Les faits géographiques, économiques ou politiques conservent leur source, leur date et leur portée lorsque ces éléments influencent leur interprétation.
+- Les lignes centrales USGS sont utilisées pour les fleuves appariés sans ambiguïté dès le zoom 5 ; les autres fleuves gardent leurs tracés existants. Les longueurs USGS `Length_km` complètent les fiches, mais ne remplacent pas les références déjà retenues pour l’Amazone, le Mississippi et le Mékong lorsqu’elles divergent.
 - Les données sauvegardées localement doivent rester lisibles après évolution du schéma lorsque des migrations existent déjà. Une préférence illisible revient à une valeur sûre sans bloquer l’application.
 
 ## État persistant et historique

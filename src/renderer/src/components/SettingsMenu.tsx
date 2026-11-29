@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ShortcutKeyboardDialog } from './ShortcutKeyboardDialog'
 import { useLanguage } from '../data/i18n'
+import { getBundledSourceCitations, sourceCatalog } from '../data/sourceCatalog'
+import type { SourceCatalogEntry } from '../data/sourceCatalog'
 import {
   formatShortcutBinding,
   keyboardShortcutActions,
@@ -32,6 +34,9 @@ export function SettingsMenu({
   const keyboardTrigger = useRef<HTMLButtonElement>(null)
   const [recordingAction, setRecordingAction] = useState<KeyboardShortcutActionId | null>(null)
   const [shortcutMessage, setShortcutMessage] = useState('')
+  const [sourcesExpanded, setSourcesExpanded] = useState(false)
+  const [sourceSearch, setSourceSearch] = useState('')
+  const [profileSources, setProfileSources] = useState<SourceCatalogEntry[]>([])
   const menuRef = useRef<HTMLDivElement>(null)
   const pendingModifiersRef = useRef<ShortcutModifier[]>([])
   const { bindings, assignBinding, resetBindings, setCaptureMode } = useKeyboardShortcuts()
@@ -165,6 +170,28 @@ export function SettingsMenu({
       .toLocaleLowerCase()
       .includes(normalizedShortcutSearch)
   )
+  const allSources = [
+    ...new Map([...sourceCatalog, ...profileSources].map((source) => [source.url, source])).values()
+  ]
+  const profileOnlySources = profileSources.filter(
+    (source) => !sourceCatalog.some((catalogEntry) => catalogEntry.url === source.url)
+  )
+  const matchesSourceSearch = (source: SourceCatalogEntry): boolean =>
+    `${source.name} ${source.usage} ${source.url} ${source.license ?? ''} ${source.note ?? ''}`
+      .toLocaleLowerCase()
+      .includes(sourceSearch.trim().toLocaleLowerCase())
+  const filteredCatalog = sourceCatalog.filter(matchesSourceSearch)
+  const filteredProfileSources = profileOnlySources.filter(matchesSourceSearch)
+
+  const toggleSources = (): void => {
+    if (sourcesExpanded) {
+      setSourcesExpanded(false)
+      return
+    }
+    setSourcesExpanded(true)
+    if (profileSources.length > 0) return
+    setProfileSources(getBundledSourceCitations())
+  }
 
   if (typeof document === 'undefined') return null
 
@@ -254,6 +281,70 @@ export function SettingsMenu({
                   <option value="inverted">{t('Inversé')}</option>
                 </select>
               </label>
+              <div className="settings-sources-section">
+                <button
+                  className="settings-sources-trigger"
+                  type="button"
+                  aria-expanded={sourcesExpanded}
+                  aria-controls="settings-sources-list"
+                  onClick={toggleSources}
+                >
+                  <span>{t('Sources')}</span>
+                  <span aria-hidden="true">{sourcesExpanded ? '−' : '+'}</span>
+                </button>
+                {sourcesExpanded && (
+                  <div className="settings-sources-list" id="settings-sources-list">
+                    <input
+                      className="settings-sources-search"
+                      type="search"
+                      value={sourceSearch}
+                      onChange={(event) => setSourceSearch(event.target.value)}
+                      placeholder={t('Rechercher une source…')}
+                      aria-label={t('Rechercher une source')}
+                    />
+                    <p className="settings-sources-count">
+                      {t('Sources intégrées et références des fiches')} ({allSources.length})
+                    </p>
+                    {filteredCatalog.length > 0 && (
+                      <h3 className="settings-sources-group-title">
+                        {t('Sources des jeux de données')}
+                      </h3>
+                    )}
+                    {filteredCatalog.map((source) => (
+                      <article className="settings-source-entry" key={`${source.id}-${source.url}`}>
+                        <a href={source.url} target="_blank" rel="noreferrer">
+                          {source.name}
+                        </a>
+                        <p>{source.usage}</p>
+                        {source.license && (
+                          <p className="settings-source-license">{source.license}</p>
+                        )}
+                        {source.note && <p className="settings-source-note">{source.note}</p>}
+                      </article>
+                    ))}
+                    {filteredProfileSources.length > 0 && (
+                      <h3 className="settings-sources-group-title">
+                        {t('Citations des fiches pays et territoires')}
+                      </h3>
+                    )}
+                    {filteredProfileSources.map((source) => (
+                      <article className="settings-source-entry" key={`${source.id}-${source.url}`}>
+                        <a href={source.url} target="_blank" rel="noreferrer">
+                          {source.name}
+                        </a>
+                        <p>{source.usage}</p>
+                        {source.license && (
+                          <p className="settings-source-license">{source.license}</p>
+                        )}
+                        {source.note && <p className="settings-source-note">{source.note}</p>}
+                      </article>
+                    ))}
+                    {filteredCatalog.length + filteredProfileSources.length === 0 && (
+                      <p className="settings-sources-count">{t('Aucune source correspondante.')}</p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div

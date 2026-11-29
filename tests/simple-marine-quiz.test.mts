@@ -4,6 +4,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import {
   createSimpleMarineQuizQuestions,
   findSimpleMarineQuizRegion,
+  getSimpleMarineRegions,
   marineGeometryContainsPoint
 } from '../src/renderer/src/data/quiz/simpleMarineQuiz.ts'
 import type { MarineAreaProperties } from '../src/renderer/src/data/geography/marineRegions.ts'
@@ -35,6 +36,20 @@ test('la difficulté marine limite les plus grandes étendues après le filtre g
   assert.equal(medium.length, Math.ceil(expert.length * 0.5))
   assert.ok(easy.every((item) => medium.some((candidate) => candidate.id === item.id)))
   assert.ok(medium.every((item) => expert.some((candidate) => candidate.id === item.id)))
+})
+
+test('les zones IHO appariées alimentent la même géométrie hors ligne que la carte et le quiz', (): void => {
+  const baltic = getSimpleMarineRegions().features.find(
+    (feature) => feature.properties.name === 'Baltic Sea'
+  )
+  const question = createSimpleMarineQuizQuestions('world', 'expert', 'en').find(
+    (item) => item.name === 'Baltic Sea'
+  )
+
+  assert.ok(baltic)
+  assert.ok(question)
+  assert.deepEqual(question.geometry, baltic.geometry)
+  assert.equal(baltic.properties.nameFr, 'mer Baltique')
 })
 
 test('la sélection maritime respecte les polygones, leurs trous et l’antiméridien', (): void => {
