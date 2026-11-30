@@ -78,6 +78,17 @@ test('les touches Entrée et les modificateurs seuls respectent la combinaison e
   )
 })
 
+test('Ctrl seul peut parcourir les territoires adjacents sans détourner une combinaison Ctrl', () => {
+  const control = { key: 'Control', modifiers: [] } satisfies KeyboardShortcutBinding
+  const pressControl = stroke('ControlLeft', 'Control', ['Control'])
+  const controlF = stroke('KeyF', 'f', ['Control'])
+
+  assert.ok(
+    shortcutMatchesKey(control, pressControl.code, pressControl.key, eventModifiers(pressControl))
+  )
+  assert.ok(!shortcutMatchesKey(control, controlF.code, controlF.key, eventModifiers(controlF)))
+})
+
 test('les raccourcis par défaut de la règle reconnaissent les touches et combinaisons maintenues', () => {
   const bindings: Array<[KeyboardShortcutBinding, ReturnType<typeof stroke>]> = [
     [{ key: 'm', modifiers: [] }, stroke('KeyM', 'm')],

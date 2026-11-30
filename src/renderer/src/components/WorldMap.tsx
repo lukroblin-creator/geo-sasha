@@ -6672,9 +6672,25 @@ function WorldMap({
                   {t(
                     isMeasurementActive
                       ? 'Avec la règle active, clique sur un point existant pour le sélectionner seul. Option-clic ajoute ou retire des points de la sélection. Deux points sélectionnés mesurent la distance directe ; à partir de trois, la mesure donne leur périmètre. Ctrl + Option étend la sélection jusqu’au point cliqué. Maintiens Commande et fais glisser pour tracer un rectangle de sélection. Fais glisser un point sélectionné pour le déplacer, ou pour déplacer ensemble tous les points sélectionnés ; Delete les supprime. Le parcours des petits territoires reprend quand la règle est désactivée.'
-                      : 'Chaque appui sur Option parcourt les territoires de moins de 40 000 km² dans une zone équivalente à la moitié de la surface de l’Europe ; les flèches déplacent la présélection ; Entrée valide la présélection.'
+                      : 'Le survol définit le territoire de départ. Les flèches déplacent la présélection et Entrée sélectionne le territoire affiché.'
                   )}
                 </p>
+                {!isMeasurementActive && (
+                  <ul className="map-help-shortcuts">
+                    <li>
+                      <span>{t('Navigation clavier · voisin direct')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.cycleAdjacentTerritories'])}</kbd>
+                    </li>
+                    <li>
+                      <span>{t('Navigation clavier · petits territoires proches')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.cycleNearbyTerritories'])}</kbd>
+                    </li>
+                    <li>
+                      <span>{t('Navigation clavier · loupe')}</span>
+                      <kbd>{formatShortcutBinding(bindings['map.magnifier'])}</kbd>
+                    </li>
+                  </ul>
+                )}
               </article>
               <article>
                 <h3>{t('Recherche')}</h3>

@@ -31,10 +31,10 @@ export function sortComparatorCountries<T extends { name: string }>(
   })
 }
 
-export function sortComparatorCountriesByCategory<T extends { name: string }>(
+export function sortComparatorCountriesByCategoryPriority<T extends { name: string }>(
   countries: readonly T[],
   getCategories: (country: T) => readonly string[],
-  preferredCategory: string,
+  categoryPriority: readonly string[],
   locale: string
 ): T[] {
   const categoriesByCountry = new Map(
@@ -47,10 +47,17 @@ export function sortComparatorCountriesByCategory<T extends { name: string }>(
   return [...countries].sort((first, second) => {
     const firstCategories = categoriesByCountry.get(first) ?? []
     const secondCategories = categoriesByCountry.get(second) ?? []
-    const firstHasPreferred = firstCategories.includes(preferredCategory)
-    const secondHasPreferred = secondCategories.includes(preferredCategory)
+    const getPriority = (categories: readonly string[]): number => {
+      for (const priority of categoryPriority) {
+        if (categories.some((category) => compareText(category, priority, locale) === 0))
+          return categoryPriority.indexOf(priority)
+      }
+      return Number.POSITIVE_INFINITY
+    }
+    const firstPriority = getPriority(firstCategories)
+    const secondPriority = getPriority(secondCategories)
 
-    if (firstHasPreferred !== secondHasPreferred) return firstHasPreferred ? -1 : 1
+    if (firstPriority !== secondPriority) return firstPriority - secondPriority
     if (firstCategories.length === 0 || secondCategories.length === 0) {
       if (firstCategories.length !== secondCategories.length)
         return firstCategories.length === 0 ? 1 : -1

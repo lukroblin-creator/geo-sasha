@@ -16,6 +16,7 @@ import {
   type FlagRatioRange
 } from '../data/quiz/flagAssets'
 import { FlagRatioFilter } from './FlagRatioFilter'
+import { ComparatorCategoryOrderEditor } from './ComparatorCategoryOrderEditor'
 import countryCatalog from '../data/quiz/countryCatalog.json'
 import {
   explorationEconomicSources,
@@ -32,7 +33,7 @@ import {
   type ComparatorQueryTarget
 } from '../data/geography/countryComparatorTextQuery'
 import {
-  sortComparatorCountriesByCategory,
+  sortComparatorCountriesByCategoryPriority,
   sortComparatorCountries,
   type ComparatorSortDirection,
   type ComparatorSortValue
@@ -76,8 +77,7 @@ type CompareFieldId =
 
 type ComparatorSortChoice = {
   field: CompareFieldId | 'name'
-  direction: ComparatorSortDirection
-  preferredCategory?: string | null
+  direction: ComparatorSortDirection | 'categories'
 }
 
 const multiCategorySortFields = new Set<CompareFieldId>([
@@ -90,31 +90,16 @@ const multiCategorySortFields = new Set<CompareFieldId>([
   'resources',
   'cities',
   'mountains',
-  'rivers'
+  'rivers',
+  'funFacts',
+  'sources'
 ])
 
 function parseComparatorSortChoice(value: string): ComparatorSortChoice {
-  const categorySeparator = value.indexOf(':category:')
-  if (categorySeparator >= 0) {
-    const encodedCategory = value.slice(categorySeparator + ':category:'.length)
-    let category = encodedCategory
-    try {
-      category = decodeURIComponent(encodedCategory)
-    } catch {
-      // Keep the unescaped value if an older or malformed preference is encountered.
-    }
-    return {
-      field: value.slice(0, categorySeparator) as CompareFieldId,
-      direction: 'asc',
-      preferredCategory: category
-    }
-  }
-
   const [field, direction] = value.split(':')
   return {
     field: field as CompareFieldId | 'name',
-    direction: direction === 'desc' ? 'desc' : 'asc',
-    preferredCategory: null
+    direction: direction === 'categories' ? 'categories' : direction === 'desc' ? 'desc' : 'asc'
   }
 }
 
@@ -406,6 +391,9 @@ export function CountryComparatorView({
     'continent'
   ])
   const [sortChoice, setSortChoice] = useState('name:asc')
+  const [categoryOrderByField, setCategoryOrderByField] = useState<
+    Partial<Record<CompareFieldId, string[]>>
+  >({})
   const queryTargets = useMemo<ComparatorQueryTarget[]>(
     () =>
       filterTargets.map((target) => ({
@@ -1208,6 +1196,12 @@ export function CountryComparatorView({
         .map((mountain) => mountain.name)
     if (field === 'rivers')
       return (details.profileFacts?.rivers ?? []).map((river) => localizedProfileText(river))
+    if (field === 'funFacts')
+      return (details.profileFacts?.funFacts ?? []).map((fact) => localizedProfileText(fact))
+    if (field === 'sources')
+      return getTextFilterValues(country, field).filter(
+        (value) => value.trim() && value !== 'ND' && !/^https?:\/\//i.test(value)
+      )
     return []
   }
   const sortCategoryOptions = selectedFields
@@ -1222,14 +1216,24 @@ export function CountryComparatorView({
     }))
   const parsedSortChoice = parseComparatorSortChoice(sortChoice)
   const effectiveSortChoice =
-    parsedSortChoice.field === 'name' ||
-    (selectedFields.includes(parsedSortChoice.field) &&
-      (!parsedSortChoice.preferredCategory ||
-        sortCategoryOptions
-          .find((option) => option.field === parsedSortChoice.field)
-          ?.categories.includes(parsedSortChoice.preferredCategory)))
+    parsedSortChoice.field === 'name' || selectedFields.includes(parsedSortChoice.field)
       ? parsedSortChoice
       : { field: 'name' as const, direction: 'asc' as const }
+  const categorySortField =
+    effectiveSortChoice.field !== 'name' &&
+    effectiveSortChoice.direction === 'categories' &&
+    multiCategorySortFields.has(effectiveSortChoice.field)
+      ? effectiveSortChoice.field
+      : null
+  const activeCategoryOptions = categorySortField
+    ? (sortCategoryOptions.find((option) => option.field === categorySortField)?.categories ?? [])
+    : []
+  const activeCategoryOrder = (
+    categorySortField ? (categoryOrderByField[categorySortField] ?? []) : []
+  ).filter((category) => activeCategoryOptions.includes(category))
+  const updateCategoryOrder = (field: CompareFieldId, nextOrder: string[]): void => {
+    setCategoryOrderByField((current) => ({ ...current, [field]: nextOrder }))
+  }
   const getComparatorSortValue = (country: CompareCountry): ComparatorSortValue => {
     const field = effectiveSortChoice.field
     if (field === 'name') return country.name
@@ -1251,21 +1255,19 @@ export function CountryComparatorView({
       getTextFilterValues(country, field).find((value) => value.trim() && value !== 'ND') ?? null
     )
   }
-  const sortedSelectedCountries =
-    effectiveSortChoice.field !== 'name' && effectiveSortChoice.preferredCategory
-      ? sortComparatorCountriesByCategory(
-          selectedCountries,
-          (country) =>
-            getComparatorSortCategories(country, effectiveSortChoice.field as CompareFieldId),
-          effectiveSortChoice.preferredCategory,
-          locale
-        )
-      : sortComparatorCountries(
-          selectedCountries,
-          getComparatorSortValue,
-          effectiveSortChoice.direction,
-          locale
-        )
+  const sortedSelectedCountries = categorySortField
+    ? sortComparatorCountriesByCategoryPriority(
+        selectedCountries,
+        (country) => getComparatorSortCategories(country, categorySortField),
+        categoryOrderByField[categorySortField] ?? [],
+        locale
+      )
+    : sortComparatorCountries(
+        selectedCountries,
+        getComparatorSortValue,
+        effectiveSortChoice.direction === 'desc' ? 'desc' : 'asc',
+        locale
+      )
   const suggestions = searchQuery
     ? countries
         .filter(
@@ -3420,11 +3422,7 @@ export function CountryComparatorView({
                 <label htmlFor="country-comparator-sort">{t('Tri')}</label>
                 <select
                   id="country-comparator-sort"
-                  value={
-                    effectiveSortChoice.preferredCategory
-                      ? `${effectiveSortChoice.field}:category:${encodeURIComponent(effectiveSortChoice.preferredCategory)}`
-                      : `${effectiveSortChoice.field}:${effectiveSortChoice.direction}`
-                  }
+                  value={`${effectiveSortChoice.field}:${effectiveSortChoice.direction}`}
                   onChange={(event) => setSortChoice(event.currentTarget.value)}
                 >
                   <option value="name:asc">{t('Pays · ordre alphabétique')} (A → Z)</option>
@@ -3435,17 +3433,11 @@ export function CountryComparatorView({
                       (item) => item.field === fieldId
                     )
                     if (categoryOptions) {
-                      if (categoryOptions.categories.length === 0) return null
                       return (
                         <optgroup key={field.id} label={t(field.label)}>
-                          {categoryOptions.categories.map((category) => (
-                            <option
-                              key={category}
-                              value={`${field.id}:category:${encodeURIComponent(category)}`}
-                            >
-                              {category} · {t('en premier')}
-                            </option>
-                          ))}
+                          <option value={`${field.id}:categories`}>
+                            {t('Ordre personnalisé des valeurs')}
+                          </option>
                         </optgroup>
                       )
                     }
@@ -3458,6 +3450,13 @@ export function CountryComparatorView({
                   })}
                 </select>
               </div>
+              {categorySortField && (
+                <ComparatorCategoryOrderEditor
+                  availableCategories={activeCategoryOptions}
+                  orderedCategories={activeCategoryOrder}
+                  onOrderChange={(nextOrder) => updateCategoryOrder(categorySortField, nextOrder)}
+                />
+              )}
               <div className="country-comparator-table-scroll">
                 <table className="country-comparator-table">
                   <thead>

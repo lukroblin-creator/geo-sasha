@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import {
   sortComparatorCountries,
-  sortComparatorCountriesByCategory
+  sortComparatorCountriesByCategoryPriority
 } from '../src/renderer/src/data/geography/countryComparatorSorting.ts'
 import { getSupplementalLanguageName } from '../src/renderer/src/data/geography/languageNames.ts'
 
@@ -57,7 +57,7 @@ test('les valeurs textuelles sont triées sans tenir compte de la casse', (): vo
   )
 })
 
-test('une catégorie choisie passe en tête et les autres catégories restent regroupées', (): void => {
+test('plusieurs catégories sont rangées selon leur priorité puis regroupées par valeurs', (): void => {
   const countries = [
     { name: 'Pays anglophone', languages: ['anglais'] },
     { name: 'Pays francophone', languages: ['français'] },
@@ -67,13 +67,13 @@ test('une catégorie choisie passe en tête et les autres catégories restent re
   ]
 
   assert.deepEqual(
-    sortComparatorCountriesByCategory(
+    sortComparatorCountriesByCategoryPriority(
       countries,
       (country) => country.languages,
-      'français',
+      ['français', 'arabe'],
       'fr-FR'
     ).map((country) => country.name),
-    ['Pays bilingue', 'Pays francophone', 'Pays anglophone', 'Pays arabophone', 'Pays sans donnée']
+    ['Pays bilingue', 'Pays francophone', 'Pays arabophone', 'Pays anglophone', 'Pays sans donnée']
   )
 })
 

@@ -133,6 +133,13 @@ export const keyboardShortcutActions = [
     modifiers: []
   },
   {
+    id: 'map.cycleAdjacentTerritories',
+    category: 'Carte et caméra',
+    label: 'Parcourir les territoires adjacents',
+    key: 'Control',
+    modifiers: []
+  },
+  {
     id: 'map.toggleGlobe',
     category: 'Carte et caméra',
     label: 'Basculer plan et globe',
@@ -285,7 +292,11 @@ const KeyboardShortcutContext = createContext<KeyboardShortcutContextValue | nul
 type ShortcutContext = 'quiz' | 'comparator' | 'exploration' | 'placingMask'
 
 function shortcutContexts(id: KeyboardShortcutActionId): readonly ShortcutContext[] {
-  if (id === 'map.magnifier' || id === 'map.cycleNearbyTerritories')
+  if (
+    id === 'map.magnifier' ||
+    id === 'map.cycleNearbyTerritories' ||
+    id === 'map.cycleAdjacentTerritories'
+  )
     return ['quiz', 'comparator', 'exploration', 'placingMask']
   if (id.startsWith('quiz.')) return ['quiz']
   if (id.startsWith('comparator.')) return ['comparator']
@@ -300,8 +311,10 @@ function shortcutContexts(id: KeyboardShortcutActionId): readonly ShortcutContex
 
 function shareContext(a: KeyboardShortcutActionId, b: KeyboardShortcutActionId): boolean {
   if (
-    (a === 'map.measurement.selectPoint' && b === 'map.cycleNearbyTerritories') ||
-    (b === 'map.measurement.selectPoint' && a === 'map.cycleNearbyTerritories')
+    (a === 'map.measurement.selectPoint' &&
+      ['map.cycleNearbyTerritories', 'map.cycleAdjacentTerritories'].includes(b)) ||
+    (b === 'map.measurement.selectPoint' &&
+      ['map.cycleNearbyTerritories', 'map.cycleAdjacentTerritories'].includes(a))
   )
     return false
   const contexts = shortcutContexts(a)
@@ -414,9 +427,11 @@ export function formatShortcutBinding(
               ? 'Espace'
               : binding.key === 'Alt'
                 ? '⌥'
-                : binding.key === 'Shift'
-                  ? '⇧'
-                  : binding.key.toLocaleUpperCase()
+                : binding.key === 'Control'
+                  ? 'Ctrl'
+                  : binding.key === 'Shift'
+                    ? '⇧'
+                    : binding.key.toLocaleUpperCase()
   )
   return parts.join(' + ')
 }

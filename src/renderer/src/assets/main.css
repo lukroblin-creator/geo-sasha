@@ -3189,10 +3189,14 @@ html[data-skin='matrix'] #root .map-help-popover p {
     background-color 140ms ease;
 }
 
+.quiz-review li.is-clickable > .quiz-review-row-button {
+  grid-column: 1 / -1;
+}
+
 .quiz-review-row-button {
   display: grid;
   width: 100%;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: start;
   gap: 7px;
   padding: 7px;
@@ -3218,7 +3222,8 @@ html[data-skin='matrix'] #root .map-help-popover p {
   min-width: 0;
 }
 .quiz-review-row-button small {
-  white-space: nowrap;
+  grid-column: 2;
+  white-space: normal;
 }
 
 .quiz-review-country-card-controls {
@@ -3268,7 +3273,8 @@ html[data-skin='matrix'] #root .map-help-popover p {
 }
 
 .quiz-review li small {
-  white-space: nowrap;
+  grid-column: 2 / -1;
+  white-space: normal;
 }
 
 .quiz-settings {
@@ -11297,6 +11303,132 @@ html[data-skin='minimal'] #root .country-comparator-filter-card input[list]:auto
   font: inherit;
 }
 
+.country-comparator-category-order {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid #293c50;
+  border-radius: 6px;
+  background: #172330;
+  color: #dce5ee;
+}
+
+.country-comparator-category-order-search {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(140px, auto) minmax(180px, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: #a9c4dc;
+  font-size: 11px;
+}
+
+.country-comparator-category-order-search input {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 1px solid #344a60;
+  border-radius: 6px;
+  outline: 0;
+  background: #111b26;
+  color: #dce5ee;
+  font: inherit;
+}
+
+.country-comparator-category-order-search input:focus-visible,
+.country-comparator-category-order-list button:focus-visible,
+.country-comparator-category-suggestions button:focus-visible {
+  outline: 2px solid #80afd7;
+  outline-offset: 2px;
+}
+
+.country-comparator-category-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  width: min(100%, 420px);
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #344a60;
+  border-radius: 6px;
+  background: #111b26;
+  list-style: none;
+  box-shadow: 0 8px 20px #0005;
+}
+
+.country-comparator-category-suggestions button {
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #dce5ee;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.country-comparator-category-suggestions button:hover,
+.country-comparator-category-suggestions button.is-active {
+  background: #263b50;
+}
+
+.country-comparator-category-order-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.country-comparator-category-order-list li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.country-comparator-category-order-rank {
+  min-width: 20px;
+  color: #80afd7;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.country-comparator-category-order-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.country-comparator-category-order-list button {
+  flex: 0 0 auto;
+  min-width: 30px;
+  min-height: 28px;
+  border: 1px solid #344a60;
+  border-radius: 5px;
+  background: #1c2a38;
+  color: #dce5ee;
+  cursor: pointer;
+}
+
+.country-comparator-category-order-list button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.country-comparator-category-order-empty,
+.country-comparator-category-order-hint {
+  margin: 0;
+  color: #98aabd;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .country-comparator-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -11666,6 +11798,43 @@ html[data-skin='minimal'] #root .country-comparator-sort select {
   color: #111111;
 }
 
+html[data-skin='minimal'] #root .country-comparator-category-order {
+  border-color: #bbbbbb;
+  background: #f6f6f6;
+  color: #111111;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-order-search {
+  color: #333333;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-order-search input,
+html[data-skin='minimal'] #root .country-comparator-category-suggestions {
+  border-color: #bbbbbb;
+  background: #ffffff;
+  color: #111111;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-suggestions button {
+  color: #111111;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-suggestions button:hover,
+html[data-skin='minimal'] #root .country-comparator-category-suggestions button.is-active {
+  background: #eeeeee;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-order-list button {
+  border-color: #bbbbbb;
+  background: #ffffff;
+  color: #111111;
+}
+
+html[data-skin='minimal'] #root .country-comparator-category-order-empty,
+html[data-skin='minimal'] #root .country-comparator-category-order-hint {
+  color: #555555;
+}
+
 html[data-skin='minimal'] #root .country-comparator-table thead th,
 html[data-skin='minimal'] #root .country-comparator-table tbody th {
   background: #f0f0f0;
@@ -11728,6 +11897,10 @@ html[data-skin='minimal'] #root .country-comparator-bar span {
   .country-comparator-search {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
+  }
+
+  .country-comparator-category-order-search {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .country-comparator-suggestions {

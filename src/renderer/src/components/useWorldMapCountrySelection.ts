@@ -15,6 +15,7 @@ import {
 } from '../data/keyboardShortcuts'
 import {
   getCountryFeatureAtPoint,
+  getAdjacentCountryFeatures,
   getDirectionalCountryFeature,
   getSmallCountryFeaturesWithinCycleArea,
   isCountryFillFeature,
@@ -72,6 +73,7 @@ export function useWorldMapCountrySelection({
   } | null>(null)
   const keyboardPreselectionFeatureRef = useRef<InteractiveCountryFeature | null>(null)
   const keyboardCycleCandidatesRef = useRef<InteractiveCountryFeature[] | null>(null)
+  const keyboardAdjacentCycleCandidatesRef = useRef<InteractiveCountryFeature[] | null>(null)
   const keyboardSelectionActiveRef = useRef(false)
 
   const clearKeyboardPreselection = useCallback((): void => {
@@ -79,6 +81,7 @@ export function useWorldMapCountrySelection({
     keyboardPreselectionRef.current = null
     keyboardPreselectionFeatureRef.current = null
     keyboardCycleCandidatesRef.current = null
+    keyboardAdjacentCycleCandidatesRef.current = null
   }, [])
 
   const activateMagnifier = useCallback(
@@ -130,6 +133,7 @@ export function useWorldMapCountrySelection({
       const currentFeature = keyboardPreselectionFeatureRef.current ?? pointerFeature
       let candidates = keyboardCycleCandidatesRef.current
       if (!keyboardSelectionActiveRef.current || !candidates) {
+        keyboardAdjacentCycleCandidatesRef.current = null
         const uniqueFeatures = new Map<string, InteractiveCountryFeature>()
         for (const feature of [
           ...(currentFeature ? [currentFeature] : []),
@@ -145,6 +149,64 @@ export function useWorldMapCountrySelection({
       const nextFeature = getNextCountryFeature(
         candidates,
         currentFeature ? getCountryFeatureIdentity(currentFeature) : null
+      )
+      if (!nextFeature) return
+      const sourceFeatureId = nextFeature.properties?.sourceId
+      if (typeof sourceFeatureId !== 'string' && typeof sourceFeatureId !== 'number') return
+
+      keyboardSelectionActiveRef.current = true
+      keyboardPreselectionRef.current = {
+        sourceFeatureId,
+        entityId:
+          typeof nextFeature.properties?.entityId === 'string'
+            ? nextFeature.properties.entityId
+            : null
+      }
+      keyboardPreselectionFeatureRef.current = nextFeature
+      setHoveredCountry(keyboardPreselectionRef.current)
+    },
+    [map, opacityMaskPlacement, perspectiveCorrectionEnabled, setHoveredCountry]
+  )
+  const cycleAdjacentTerritories = useCallback(
+    (event: KeyboardEvent): void => {
+      if (!map || perspectiveCorrectionEnabled || opacityMaskPlacement) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('dialog[open], [role="dialog"], .settings-menu-root')) return
+      if (
+        target?.matches('input, textarea, select, [contenteditable="true"]') ||
+        target?.matches('.map-search-input')
+      ) {
+        return
+      }
+      const pointer =
+        hoverPointerRef.current ??
+        (map.getContainer().matches(':hover')
+          ? { x: map.getCanvas().clientWidth / 2, y: map.getCanvas().clientHeight / 2 }
+          : null)
+      if (!pointer) return
+
+      const pointerFeature = getCountryFeatureAtPoint(map, pointer)
+      const currentFeature = keyboardPreselectionFeatureRef.current ?? pointerFeature
+      if (!currentFeature) return
+      let candidates = keyboardAdjacentCycleCandidatesRef.current
+      if (!keyboardSelectionActiveRef.current || !candidates) {
+        keyboardCycleCandidatesRef.current = null
+        const sourceId = currentFeature.properties?.sourceId
+        if (typeof sourceId !== 'string' && typeof sourceId !== 'number') return
+        const uniqueFeatures = new Map<string, InteractiveCountryFeature>()
+        const currentIdentity = getCountryFeatureIdentity(currentFeature)
+        if (currentIdentity) uniqueFeatures.set(currentIdentity, currentFeature)
+        for (const feature of getAdjacentCountryFeatures(currentFeature)) {
+          const identity = getCountryFeatureIdentity(feature)
+          if (identity && !uniqueFeatures.has(identity)) uniqueFeatures.set(identity, feature)
+        }
+        candidates = [...uniqueFeatures.values()]
+        keyboardAdjacentCycleCandidatesRef.current = candidates
+      }
+      if (candidates.length < 2) return
+      const nextFeature = getNextCountryFeature(
+        candidates,
+        getCountryFeatureIdentity(currentFeature)
       )
       if (!nextFeature) return
       const sourceFeatureId = nextFeature.properties?.sourceId
@@ -262,6 +324,10 @@ export function useWorldMapCountrySelection({
         event,
         bindings['map.cycleNearbyTerritories']
       )
+      const isAdjacentTerritoryShortcut = keyboardShortcutMatchesEvent(
+        event,
+        bindings['map.cycleAdjacentTerritories']
+      )
       if (isNearbyTerritoryShortcut && suppressNearbyTerritoryShortcut && pointer) {
         event.preventDefault()
         event.stopImmediatePropagation()
@@ -278,6 +344,19 @@ export function useWorldMapCountrySelection({
         event.preventDefault()
         event.stopImmediatePropagation()
         cycleNearbyTerritories(event)
+        return
+      }
+      if (isAdjacentTerritoryShortcut && pointer) {
+        const target = event.target instanceof Element ? event.target : null
+        if (
+          target?.closest('dialog[open], [role="dialog"], .settings-menu-root') ||
+          target?.matches('input, textarea, select, [contenteditable="true"], .map-search-input')
+        ) {
+          return
+        }
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (!suppressNearbyTerritoryShortcut) cycleAdjacentTerritories(event)
         return
       }
       if (!pointer || event.defaultPrevented || event.isComposing) return
@@ -306,6 +385,7 @@ export function useWorldMapCountrySelection({
         event.stopImmediatePropagation()
         keyboardSelectionActiveRef.current = true
         keyboardCycleCandidatesRef.current = null
+        keyboardAdjacentCycleCandidatesRef.current = null
         const syntheticClick = {
           point: { x: pointer.x, y: pointer.y },
           lngLat: map.unproject([pointer.x, pointer.y]),
@@ -359,6 +439,7 @@ export function useWorldMapCountrySelection({
             : null
       }
       keyboardCycleCandidatesRef.current = null
+      keyboardAdjacentCycleCandidatesRef.current = null
       keyboardSelectionActiveRef.current = true
       keyboardPreselectionRef.current = nextCountry
       keyboardPreselectionFeatureRef.current = nextFeature
@@ -376,6 +457,7 @@ export function useWorldMapCountrySelection({
     clearKeyboardPreselection,
     bindings,
     cycleNearbyTerritories,
+    cycleAdjacentTerritories,
     handleCountryLeave,
     hasActiveBinding,
     map,

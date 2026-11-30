@@ -5,6 +5,7 @@ import type { FeatureCollection, Geometry, Position } from 'geojson'
 import {
   chooseCountryFeatureAtPoint,
   chooseDirectionalCountryFeature,
+  getAdjacentCountryCycleCandidates,
   getCountryFeatureHit,
   getLandNeighborHitRadius,
   getCountryFeatureIdentity,
@@ -436,6 +437,32 @@ test('le parcours des petits territoires reboucle sur le premier', (): void => {
   assert.equal(getNextCountryFeature(candidates, getCountryFeatureIdentity(guyana)), gabon)
   assert.equal(getNextCountryFeature(candidates, getCountryFeatureIdentity(ghana)), guyana)
   assert.equal(getNextCountryFeature(candidates, null), guyana)
+})
+
+test('le parcours des territoires adjacents ne garde que les voisins directs, sans doublons', (): void => {
+  const current = squareFeature(1, [0, 0, 1, 1])
+  const firstNeighbor = {
+    ...squareFeature(2, [1, 0, 2, 1]),
+    properties: { sourceId: 2, entityId: 'country:neighbor' }
+  }
+  const duplicateNeighbor = {
+    ...squareFeature('2', [1, 0, 2, 1]),
+    properties: { sourceId: '2', entityId: 'territory:neighbor-alias' }
+  }
+  const secondNeighbor = squareFeature(3, [-1, 0, 0, 1])
+  const distant = squareFeature(4, [10, 0, 11, 1])
+  const candidates = getAdjacentCountryCycleCandidates(
+    current,
+    [current, firstNeighbor, duplicateNeighbor, secondNeighbor, distant],
+    [2, 3, 3]
+  )
+
+  assert.deepEqual(
+    candidates.map((feature) => getCountryFeatureIdentity(feature)),
+    ['source:1', 'entity:country:neighbor', 'source:3']
+  )
+  assert.equal(getNextCountryFeature(candidates, 'source:1'), firstNeighbor)
+  assert.equal(getNextCountryFeature(candidates, 'source:3'), current)
 })
 
 test('les flèches préselectionnent le meilleur pays dans la direction demandée', (): void => {

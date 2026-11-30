@@ -10,6 +10,7 @@ import { normalizeSourceFeatureId } from '../data/geography/sourceFeatureIds'
 import {
   chooseDirectionalCountryFeature,
   chooseCountryFeatureAtPoint,
+  getAdjacentCountryCycleCandidates as buildAdjacentCountryCycleCandidates,
   getLandNeighborHitRadius,
   getCountryFeatureHit,
   getCountryFeatureIdentity,
@@ -453,30 +454,43 @@ export function getDirectionalCountryFeature(
 }
 
 export function getAdjacentCountryFeatures(
-  sourceFeatureId: string | number
+  currentFeature: InteractiveCountryFeature
 ): InteractiveCountryFeature[] {
+  const sourceFeatureId = currentFeature.properties?.sourceId
+  if (typeof sourceFeatureId !== 'string' && typeof sourceFeatureId !== 'number') return []
   const sourceId = Number(sourceFeatureId)
   if (!Number.isFinite(sourceId)) return []
-  const neighborIds = new Set(world10mCountryNeighbors.get(sourceId) ?? [])
-  if (neighborIds.size === 0) return []
-  return world10mFlagMap.features.flatMap((feature) => {
-    const neighborSourceId = feature.properties?.sourceId
-    const areaKm2 = getCountryAreaKm2(feature as unknown as InteractiveCountryFeature)
-    if (
-      (typeof neighborSourceId !== 'string' && typeof neighborSourceId !== 'number') ||
-      !neighborIds.has(Number(neighborSourceId)) ||
-      areaKm2 === null ||
-      areaKm2 > MAX_KEYBOARD_CYCLE_COUNTRY_AREA_KM2
-    ) {
-      return []
-    }
-    return [
-      {
+  const matchingSourceFeatures = world10mFlagMap.features.filter(
+    (feature) => Number(feature.properties?.sourceId) === sourceId
+  )
+  const currentIdentity = getCountryFeatureIdentity(currentFeature)
+  const matchingFeature = matchingSourceFeatures.find(
+    (feature) => getCountryFeatureIdentity(feature) === currentIdentity
+  )
+  if (!matchingFeature) return []
+  const currentEntityId = matchingFeature.properties?.entityId
+  if (
+    typeof currentEntityId === 'string' &&
+    currentEntityId.startsWith('territory:') &&
+    matchingSourceFeatures.some((feature) => {
+      const entityId = feature.properties?.entityId
+      return typeof entityId === 'string' && entityId.startsWith('country:')
+    })
+  ) {
+    return []
+  }
+  const candidates = buildAdjacentCountryCycleCandidates(
+    matchingFeature as unknown as InteractiveCountryFeature,
+    world10mFlagMap.features as unknown as InteractiveCountryFeature[],
+    world10mCountryNeighbors.get(sourceId) ?? []
+  )
+  return candidates.slice(1).map(
+    (feature) =>
+      ({
         ...feature,
         layer: { id: 'countries-fill-10m' }
-      } as unknown as InteractiveCountryFeature
-    ]
-  })
+      }) as InteractiveCountryFeature
+  )
 }
 
 type LowZoomFallbackCountry = {

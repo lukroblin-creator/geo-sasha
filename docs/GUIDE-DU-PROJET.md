@@ -1,10 +1,10 @@
 # Guide du projet World Atlas
 
-**Référence principale — dernière révision : 29 novembre 2026**
+**Référence principale — dernière révision : 30 novembre 2026**
 
 Ce guide est la référence principale de World Atlas. Il rassemble la direction produit, les ambitions, les priorités, le fonctionnement attendu et les règles de travail qui doivent guider les corrections et les évolutions. Il synthétise les demandes explicites de Lucas ; les propositions antérieures de l’assistant ne deviennent pas des exigences tant qu’elles n’ont pas été acceptées.
 
-Pour les règles fonctionnelles détaillées, voir [`docs/DECISIONS.md`](DECISIONS.md). Pour la structure du code telle qu’elle existe actuellement, voir [`docs/ARCHITECTURE.md`](ARCHITECTURE.md). En cas de divergence, une décision explicite plus récente de Lucas prévaut ; le guide doit alors être mis à jour.
+Pour les règles fonctionnelles détaillées, voir [`docs/DECISIONS.md`](DECISIONS.md). Pour la structure du code telle qu’elle existe actuellement, voir [`docs/ARCHITECTURE.md`](ARCHITECTURE.md). La direction validée pour l’Exploration temporelle et multi-échelle est détaillée dans [`docs/EXPLORATION-TEMPORELLE-MULTI-ECHELLE.md`](EXPLORATION-TEMPORELLE-MULTI-ECHELLE.md). En cas de divergence, une décision explicite plus récente de Lucas prévaut ; le guide doit alors être mis à jour.
 
 `IDEES-POUR-PLUS-TARD.txt` est un backlog exploratoire. Il conserve des pistes créatives, mais ne décrit ni l’état actuel du logiciel ni des fonctionnalités automatiquement autorisées. `AGENTS.md`, à la racine, oblige chaque nouvelle discussion à lire les références et à examiner le travail en cours avant de toucher au code.
 
@@ -97,7 +97,7 @@ Les identifiants internes de World Atlas doivent rester stables et indépendants
 - L’exploration libre doit donner accès à une fiche géographique pour le pays ou le territoire réellement sélectionné.
 - La fiche vise à rassembler les informations utiles à la découverte : nom, drapeau, capitale, dix plus grandes villes repliables, population, densité, cours d’eau majeurs, points culminants, superficie, périmètre et continent. Elle pourra accueillir d’autres données ensuite.
 - Le choix sur la carte doit rester précis à tous les niveaux de zoom. Les grandes zones de clic ne doivent pas recouvrir les petits voisins et les rendre inaccessibles.
-- Le survol préselectionne l’entité sous le pointeur. Quand le pointeur reste immobile, les flèches déplacent la présélection vers les territoires voisins ; chaque appui sur Option parcourt tous les territoires de moins de 40 000 km² dans une zone circulaire centrée sur le territoire présélectionné et dont la surface équivaut à la moitié de celle de l’Europe ; Maj active la loupe. Entrée valide l’entité actuellement préselectionnée. Dès que le pointeur bouge, la sélection reprend normalement sous le pointeur. Ces commandes ne doivent pas intercepter la saisie dans un champ texte.
+- Le survol préselectionne l’entité sous le pointeur. Quand le pointeur reste immobile, les flèches déplacent la présélection dans une direction ; Ctrl seul parcourt les territoires partageant une frontière avec le territoire courant ; chaque appui sur Option parcourt tous les territoires de moins de 40 000 km² dans une zone circulaire centrée sur le territoire présélectionné et dont la surface équivaut à la moitié de celle de l’Europe ; Maj maintenue active la loupe. Entrée valide l’entité actuellement préselectionnée. Dès que le pointeur bouge, la sélection reprend normalement sous le pointeur. Ces commandes ne doivent pas intercepter la saisie dans un champ texte.
 - La présélection et la sélection doivent rester visibles au-dessus du calque le plus haut. Les repères d’aide sont réservés aux microterritoires qui seraient autrement invisibles ou impraticables ; un grand pays comme la France ne doit jamais recevoir ce repère.
 - Lorsqu’un quiz cible un petit territoire, la caméra zoome suffisamment pour le rendre identifiable tout en conservant des voisins comme repères spatiaux. Les micro-États sans polygone exploitable à l’échelle affichée doivent disposer d’un point ou d’une géométrie de secours cohérente.
 - En rotation orbitale 3D, la Terre reste ancrée au centre de l’écran ; le passage des pôles ne doit provoquer ni blocage, ni friction, ni saut d’angle. Les rotations peuvent continuer au-delà d’un tour complet. Le mode orbital, le déplacement de la carte et la rotation libre de la caméra doivent rester des outils distincts.
@@ -180,7 +180,11 @@ Les règles de quiz sensibles à vérifier en priorité sont : réponses partiel
 
 Stabiliser les fonctions existantes et corriger les erreurs ou régressions avant d’empiler de gros systèmes nouveaux. Confirmer les comportements de bout en bout : carte, quiz, masques, sélection, caméra, raccourcis, score et sauvegarde des résultats. Cette étape facilite aussi l’évolution des fondations de récompenses.
 
-Au 23 novembre 2026, le travail en cours comprend notamment la personnalisation des raccourcis et son clavier visuel, les interactions entièrement au clavier, les vues enregistrées, les microterritoires, les drapeaux locaux, les descriptions de ressources, les textures polaires, plusieurs raffinements de quiz et le comparateur textuel. Avant de démarrer un chantier indépendant, examiner l’état Git réel, vérifier ce lot puis créer un point de référence stable lorsque Lucas demande un commit.
+Le bilan du 30 novembre 2026 considère le premier objectif — disposer d’une carte interactive, de quiz jouables, de scores et d’une progression conservée — atteint sur le plan fonctionnel. Cela ne vaut pas validation du fonctionnement intégral hors ligne ni de la distribution macOS : ces deux parcours restent à vérifier sur des conditions représentatives. Les comptes de tests ou de succès mentionnés dans un bilan daté sont des instantanés, pas des objectifs permanents du guide.
+
+La consolidation doit inclure un protocole reproductible de performance avant de conclure qu’une optimisation améliore l’expérience : mesurer les FPS, le délai de réponse aux interactions, la mémoire utilisée, les temps de chargement et l’effet de plusieurs couches actives. Le protocole et sa feuille de résultats sont définis dans [`docs/PROTOCOLE-PERFORMANCES.md`](PROTOCOLE-PERFORMANCES.md) ; établir une référence, puis refaire les mêmes mesures sur la version candidate avant la livraison du 5 février 2027. En attendant ces mesures, la fluidité reste un objectif prioritaire, mais son niveau n’est pas quantifié.
+
+Pour préparer la version cadeau visée au 5 février 2027, le bilan du 30 novembre propose un calendrier indicatif : consolidation du 30 novembre au 7 décembre, développement du 7 décembre au 11 janvier, finitions du 11 au 25 janvier, puis préparation et validation de la livraison du 25 janvier au 5 février. Ces périodes sont des repères ajustables au rythme réel du projet. Les expérimentations historiques, géologiques ou astronomiques peuvent avancer en parallèle si elles sont isolées et si la livraison cadeau reste réalisable sans elles ; elles ne doivent ni fragiliser le socle stable ni retarder cette livraison.
 
 ### Prochaines évolutions souhaitées
 
@@ -195,7 +199,7 @@ Les premières fondations d’un système de récompenses sont dérivées de l�
 - profils et statistiques individuels, import/export et progression ;
 - contenus de découverte et éléments cachés/easter eggs.
 
-Les autres pistes — exploration historique, intérieur de la Terre, système solaire, skin Sacha et outils d’animation — sont conservées dans le fichier d’idées. Elles demandent une décision de périmètre avant toute implémentation et ne doivent pas détourner la stabilisation ni les prochaines priorités.
+L’exploration historique, l’intérieur de la Terre et le système solaire constituent désormais une direction validée pour l’évolution à long terme d’Exploration. Leur référence fixe le principe essentiel : préserver le logiciel actuel comme socle et lui ajouter ces données et parcours sans remplacer les comportements existants. La mise en œuvre reste à planifier après la stabilisation du socle ; les choix de données, de formats et de rendu restent ouverts. Les autres pistes — skin Sacha et outils d’animation — demeurent dans le fichier d’idées et ne sont pas des exigences.
 
 Une première version jouable avant le **30 novembre 2026** et une version cadeau plus aboutie pour le **5 février 2027** ont été formulées comme objectifs en novembre 2026. Ces jalons sont des repères de planification à revalider selon l’état réel du projet.
 

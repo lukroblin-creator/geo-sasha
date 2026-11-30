@@ -35,6 +35,48 @@ export function getNextCountryFeature<T extends CountryHitFeature>(
   return candidates[(currentIndex + 1) % candidates.length]
 }
 
+export function getAdjacentCountryCycleCandidates<T extends CountryHitFeature>(
+  currentFeature: T,
+  features: readonly T[],
+  neighborSourceIds: readonly (string | number)[]
+): T[] {
+  const neighborIds = new Set(neighborSourceIds.map(normalizeSourceFeatureId))
+  const currentIdentity = getCountryFeatureIdentity(currentFeature)
+  const seen = new Set(currentIdentity ? [currentIdentity] : [])
+  const featuresBySourceId = new Map<string, T[]>()
+  for (const feature of features) {
+    const sourceId = feature.properties?.sourceId
+    if (typeof sourceId !== 'string' && typeof sourceId !== 'number') continue
+    const normalizedSourceId = normalizeSourceFeatureId(sourceId)
+    if (!neighborIds.has(normalizedSourceId)) continue
+    const group = featuresBySourceId.get(normalizedSourceId) ?? []
+    group.push(feature)
+    featuresBySourceId.set(normalizedSourceId, group)
+  }
+  const adjacent: T[] = []
+  for (const sourceId of neighborIds) {
+    const group = featuresBySourceId.get(sourceId) ?? []
+    const canonicalCountry = group.find((feature) => {
+      const entityId = feature.properties?.entityId
+      return typeof entityId === 'string' && entityId.startsWith('country:')
+    })
+    const identities = new Set(group.map((feature) => getCountryFeatureIdentity(feature)))
+    const candidates = canonicalCountry
+      ? [canonicalCountry]
+      : identities.size === 1
+        ? [group[0]]
+        : []
+    for (const feature of candidates) {
+      if (!feature) continue
+      const identity = getCountryFeatureIdentity(feature)
+      if (!identity || seen.has(identity)) continue
+      seen.add(identity)
+      adjacent.push(feature)
+    }
+  }
+  return [currentFeature, ...adjacent]
+}
+
 export function chooseDirectionalCountryFeature<T>(
   origin: ScreenPoint,
   candidates: Array<{ feature: T; point: ScreenPoint }>,
