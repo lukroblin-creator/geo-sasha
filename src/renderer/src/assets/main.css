@@ -11276,6 +11276,27 @@ html[data-skin='minimal'] #root .country-comparator-filter-card input[list]:auto
   text-align: center;
 }
 
+.country-comparator-sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #a9c4dc;
+  font-size: 11px;
+}
+
+.country-comparator-sort select {
+  max-width: min(100%, 340px);
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid #344a60;
+  border-radius: 6px;
+  background: #172330;
+  color: #dce5ee;
+  font: inherit;
+}
+
 .country-comparator-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -11633,6 +11654,16 @@ html[data-skin='minimal'] #root .country-comparator-table-scroll,
 html[data-skin='minimal'] #root .country-comparator-table th,
 html[data-skin='minimal'] #root .country-comparator-table td {
   border-color: #111111;
+}
+
+html[data-skin='minimal'] #root .country-comparator-sort {
+  color: #333333;
+}
+
+html[data-skin='minimal'] #root .country-comparator-sort select {
+  border-color: #bbbbbb;
+  background: #ffffff;
+  color: #111111;
 }
 
 html[data-skin='minimal'] #root .country-comparator-table thead th,

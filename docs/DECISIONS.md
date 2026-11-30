@@ -1,6 +1,6 @@
 # Règles fonctionnelles à préserver
 
-**Dernière révision : 29 novembre 2026**
+**Dernière révision : 30 novembre 2026**
 
 Ce document rassemble les comportements explicitement demandés pendant la conception. Il sert de référence lors des corrections et refactorisations. Une demande explicite plus récente de Lucas peut modifier une règle ; le document doit alors être corrigé dans la même tâche.
 
@@ -141,6 +141,8 @@ Le fichier `IDEES-POUR-PLUS-TARD.txt` ne crée aucune règle fonctionnelle. Une 
 - Les vues enregistrées restaurent l’état cartographique et la caméra comme un ensemble cohérent. Le champ de nom sert aussi à rechercher et charger les vues existantes sans ajouter une rangée permanente de boutons.
 
 ## Comparateur
+
+- Le tableau peut être trié par nom ou par l’un des paramètres affichés. Les mesures et valeurs uniques proposent un ordre croissant ou décroissant ; les critères à plusieurs valeurs proposent de placer en tête une valeur réellement présente dans les pays comparés, puis regroupent les autres valeurs par ordre alphabétique. Les valeurs absentes restent en fin de liste et les égalités sont départagées par le nom du pays.
 
 - Les filtres du comparateur sont éditables en mode « Bloc » ou en mode « Texte » ; les deux modes utilisent les mêmes critères actifs.
 - Le mode texte propose d’abord les champs, puis leurs opérateurs et valeurs. Il accepte les comparaisons positives et négatives (`est`, `n’est pas`, `contient`, `ne contient pas`), les filtres numériques et de drapeau, les relations `et` / `ou`, la négation (`non (...)`), les résultats constants (`tous les pays`, `aucun pays`) et les parenthèses saisies directement ou proposées par l’autocomplétion. Les critères négatifs ne doivent pas inclure les fiches sans donnée comparable.

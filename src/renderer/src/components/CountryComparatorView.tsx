@@ -31,6 +31,13 @@ import {
   serializeComparatorTruthRelation,
   type ComparatorQueryTarget
 } from '../data/geography/countryComparatorTextQuery'
+import {
+  sortComparatorCountriesByCategory,
+  sortComparatorCountries,
+  type ComparatorSortDirection,
+  type ComparatorSortValue
+} from '../data/geography/countryComparatorSorting'
+import { getSupplementalLanguageName } from '../data/geography/languageNames'
 
 type CompareCountry = {
   alpha2: string
@@ -66,6 +73,50 @@ type CompareFieldId =
   | 'funFacts'
   | 'historicalFact'
   | 'sources'
+
+type ComparatorSortChoice = {
+  field: CompareFieldId | 'name'
+  direction: ComparatorSortDirection
+  preferredCategory?: string | null
+}
+
+const multiCategorySortFields = new Set<CompareFieldId>([
+  'territories',
+  'officialLanguages',
+  'regionalLanguages',
+  'currencies',
+  'webDomains',
+  'writingSystems',
+  'resources',
+  'cities',
+  'mountains',
+  'rivers'
+])
+
+function parseComparatorSortChoice(value: string): ComparatorSortChoice {
+  const categorySeparator = value.indexOf(':category:')
+  if (categorySeparator >= 0) {
+    const encodedCategory = value.slice(categorySeparator + ':category:'.length)
+    let category = encodedCategory
+    try {
+      category = decodeURIComponent(encodedCategory)
+    } catch {
+      // Keep the unescaped value if an older or malformed preference is encountered.
+    }
+    return {
+      field: value.slice(0, categorySeparator) as CompareFieldId,
+      direction: 'asc',
+      preferredCategory: category
+    }
+  }
+
+  const [field, direction] = value.split(':')
+  return {
+    field: field as CompareFieldId | 'name',
+    direction: direction === 'desc' ? 'desc' : 'asc',
+    preferredCategory: null
+  }
+}
 
 const compareFields: { id: CompareFieldId; label: string; numeric?: boolean }[] = [
   { id: 'flag', label: 'Drapeau' },
@@ -354,6 +405,7 @@ export function CountryComparatorView({
     'capital',
     'continent'
   ])
+  const [sortChoice, setSortChoice] = useState('name:asc')
   const queryTargets = useMemo<ComparatorQueryTarget[]>(
     () =>
       filterTargets.map((target) => ({
@@ -474,9 +526,11 @@ export function CountryComparatorView({
     (code: string, fallback: string): string => {
       try {
         const name = new Intl.DisplayNames([language], { type: 'language' }).of(code)
-        return name && name.toLowerCase() !== code.toLowerCase() ? name : fallback
+        return name && name.toLowerCase() !== code.toLowerCase()
+          ? name
+          : (getSupplementalLanguageName(code, language) ?? fallback)
       } catch {
-        return fallback
+        return getSupplementalLanguageName(code, language) ?? fallback
       }
     },
     [language]
@@ -1115,6 +1169,103 @@ export function CountryComparatorView({
   const selectedCountries = comparatorAlpha2
     .map((alpha2) => countries.find((country) => country.alpha2 === alpha2))
     .filter((country): country is CompareCountry => country !== undefined)
+  const getComparatorSortCategories = (
+    country: CompareCountry,
+    field: CompareFieldId
+  ): string[] => {
+    const details = country.details
+    if (field === 'territories') return details.territories.map((territory) => territory.name)
+    if (field === 'officialLanguages' || field === 'regionalLanguages') {
+      const languages =
+        field === 'officialLanguages'
+          ? (details.culture?.officialLanguages ?? [])
+          : (details.culture?.regionalLanguages ?? [])
+      return languages.map((item) =>
+        item.canonicalCode === 'tzm'
+          ? t('Tamazight (Amazigh)')
+          : getLanguageName(item.canonicalCode, item.name)
+      )
+    }
+    if (field === 'currencies')
+      return (details.culture?.currencies ?? []).map((currency) =>
+        getCurrencyName(currency.code, currency.name)
+      )
+    if (field === 'webDomains') return details.culture?.webDomains ?? []
+    if (field === 'writingSystems')
+      return (details.culture?.writingSystems ?? []).map((system) =>
+        getScriptName(system.scriptCode)
+      )
+    if (field === 'resources') return details.resources.map((industry) => t(industry.label))
+    if (field === 'cities') return details.cities.slice(0, 5).map((city) => city.name)
+    if (field === 'mountains')
+      return details.mountains
+        .filter(
+          (mountain) =>
+            mountain.name.toLocaleLowerCase() !==
+            localizedProfileText(details.profileFacts?.highestPoint?.name).toLocaleLowerCase()
+        )
+        .slice(0, 5)
+        .map((mountain) => mountain.name)
+    if (field === 'rivers')
+      return (details.profileFacts?.rivers ?? []).map((river) => localizedProfileText(river))
+    return []
+  }
+  const sortCategoryOptions = selectedFields
+    .filter((field) => multiCategorySortFields.has(field))
+    .map((field) => ({
+      field,
+      categories: [
+        ...new Set(
+          selectedCountries.flatMap((country) => getComparatorSortCategories(country, field))
+        )
+      ].sort((first, second) => first.localeCompare(second, locale, { sensitivity: 'base' }))
+    }))
+  const parsedSortChoice = parseComparatorSortChoice(sortChoice)
+  const effectiveSortChoice =
+    parsedSortChoice.field === 'name' ||
+    (selectedFields.includes(parsedSortChoice.field) &&
+      (!parsedSortChoice.preferredCategory ||
+        sortCategoryOptions
+          .find((option) => option.field === parsedSortChoice.field)
+          ?.categories.includes(parsedSortChoice.preferredCategory)))
+      ? parsedSortChoice
+      : { field: 'name' as const, direction: 'asc' as const }
+  const getComparatorSortValue = (country: CompareCountry): ComparatorSortValue => {
+    const field = effectiveSortChoice.field
+    if (field === 'name') return country.name
+    if (field === 'population') return country.details.population
+    if (field === 'area') return country.details.metrics?.areaKm2 ?? null
+    if (field === 'perimeter') return country.details.metrics?.perimeterKm ?? null
+    if (field === 'northSouth') return country.details.metrics?.northSouthKm ?? null
+    if (field === 'eastWest') return country.details.metrics?.eastWestKm ?? null
+    if (field === 'salary') {
+      const earnings = country.details.medianMonthlyEarnings
+      return earnings?.euroPerUnit == null ? null : earnings.amount * earnings.euroPerUnit
+    }
+    if (field === 'highestPoint' || field === 'lowestPoint')
+      return field === 'highestPoint'
+        ? (country.details.profileFacts?.highestPoint?.elevationMeters ?? null)
+        : (country.details.profileFacts?.lowestPoint?.elevationMeters ?? null)
+    if (field === 'flag') return country.name
+    return (
+      getTextFilterValues(country, field).find((value) => value.trim() && value !== 'ND') ?? null
+    )
+  }
+  const sortedSelectedCountries =
+    effectiveSortChoice.field !== 'name' && effectiveSortChoice.preferredCategory
+      ? sortComparatorCountriesByCategory(
+          selectedCountries,
+          (country) =>
+            getComparatorSortCategories(country, effectiveSortChoice.field as CompareFieldId),
+          effectiveSortChoice.preferredCategory,
+          locale
+        )
+      : sortComparatorCountries(
+          selectedCountries,
+          getComparatorSortValue,
+          effectiveSortChoice.direction,
+          locale
+        )
   const suggestions = searchQuery
     ? countries
         .filter(
@@ -3264,38 +3415,86 @@ export function CountryComparatorView({
                 : t('Choisis au moins une information à comparer.')}
             </div>
           ) : (
-            <div className="country-comparator-table-scroll">
-              <table className="country-comparator-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('Pays')}</th>
-                    {selectedFields.map((fieldId) => {
-                      const field = compareFields.find((item) => item.id === fieldId)!
+            <>
+              <div className="country-comparator-sort">
+                <label htmlFor="country-comparator-sort">{t('Tri')}</label>
+                <select
+                  id="country-comparator-sort"
+                  value={
+                    effectiveSortChoice.preferredCategory
+                      ? `${effectiveSortChoice.field}:category:${encodeURIComponent(effectiveSortChoice.preferredCategory)}`
+                      : `${effectiveSortChoice.field}:${effectiveSortChoice.direction}`
+                  }
+                  onChange={(event) => setSortChoice(event.currentTarget.value)}
+                >
+                  <option value="name:asc">{t('Pays · ordre alphabétique')} (A → Z)</option>
+                  <option value="name:desc">{t('Pays · ordre alphabétique')} (Z → A)</option>
+                  {selectedFields.map((fieldId) => {
+                    const field = compareFields.find((item) => item.id === fieldId)!
+                    const categoryOptions = sortCategoryOptions.find(
+                      (item) => item.field === fieldId
+                    )
+                    if (categoryOptions) {
+                      if (categoryOptions.categories.length === 0) return null
                       return (
-                        <th key={field.id} scope="col">
-                          {t(field.label)}
-                        </th>
+                        <optgroup key={field.id} label={t(field.label)}>
+                          {categoryOptions.categories.map((category) => (
+                            <option
+                              key={category}
+                              value={`${field.id}:category:${encodeURIComponent(category)}`}
+                            >
+                              {category} · {t('en premier')}
+                            </option>
+                          ))}
+                        </optgroup>
                       )
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedCountries.map((country) => (
-                    <tr key={country.alpha2}>
-                      <th scope="row">
-                        <div className="country-comparator-country-name">
-                          <img src={getFlagImageSource(country.alpha2)} alt="" aria-hidden="true" />
-                          <span>{country.name}</span>
-                        </div>
-                      </th>
-                      {selectedFields.map((fieldId) => (
-                        <td key={fieldId}>{renderFieldValue(country, fieldId)}</td>
-                      ))}
+                    }
+                    return (
+                      <optgroup key={field.id} label={t(field.label)}>
+                        <option value={`${field.id}:asc`}>{t('Ordre croissant')}</option>
+                        <option value={`${field.id}:desc`}>{t('Ordre décroissant')}</option>
+                      </optgroup>
+                    )
+                  })}
+                </select>
+              </div>
+              <div className="country-comparator-table-scroll">
+                <table className="country-comparator-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('Pays')}</th>
+                      {selectedFields.map((fieldId) => {
+                        const field = compareFields.find((item) => item.id === fieldId)!
+                        return (
+                          <th key={field.id} scope="col">
+                            {t(field.label)}
+                          </th>
+                        )
+                      })}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {sortedSelectedCountries.map((country) => (
+                      <tr key={country.alpha2}>
+                        <th scope="row">
+                          <div className="country-comparator-country-name">
+                            <img
+                              src={getFlagImageSource(country.alpha2)}
+                              alt=""
+                              aria-hidden="true"
+                            />
+                            <span>{country.name}</span>
+                          </div>
+                        </th>
+                        {selectedFields.map((fieldId) => (
+                          <td key={fieldId}>{renderFieldValue(country, fieldId)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           <p className="country-comparator-note">
             {t(
