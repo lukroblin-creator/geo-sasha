@@ -1,12 +1,125 @@
 import type { QuizHistoryEntry } from './quizHistory'
 import type { QuizMode } from './progress'
+import { getContinentIdForCountry, quizRegions } from './countryContinents.ts'
+import countryCatalog from './countryCatalog.json' with { type: 'json' }
+
+export type QuizAchievementTier = 'Débutant' | 'Amateur' | 'Expert'
 
 export const quizAchievementDefinitions = [
   {
     id: 'first-game',
-    titleKey: 'Premier tour',
-    descriptionKey: 'Termine une première partie de quiz.',
+    titleKey: 'Premier pas',
+    descriptionKey: 'Termine une première partie valide.',
     categoryKey: 'Découverte',
+    tier: 'Débutant',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'ten-games',
+    titleKey: 'Rendez-vous régulier',
+    descriptionKey: 'Termine dix parties valides.',
+    categoryKey: 'Régularité',
+    tier: 'Débutant',
+    target: 10,
+    unit: 'count'
+  },
+  {
+    id: 'first-simple',
+    titleKey: 'Prise en main',
+    descriptionKey: 'Termine une partie en mode Simple.',
+    categoryKey: 'Découverte',
+    tier: 'Débutant',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'first-flags',
+    titleKey: 'Premier regard sur les drapeaux',
+    descriptionKey: 'Termine un quiz consacré aux drapeaux.',
+    categoryKey: 'Découverte',
+    tier: 'Débutant',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'first-capitals',
+    titleKey: 'Cap sur les capitales',
+    descriptionKey: 'Termine un quiz consacré aux capitales.',
+    categoryKey: 'Découverte',
+    tier: 'Débutant',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'first-map-answer',
+    titleKey: 'Repères sur la carte',
+    descriptionKey: 'Réponds en sélectionnant un territoire sur la carte.',
+    categoryKey: 'Découverte',
+    tier: 'Débutant',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'first-flag-answer',
+    titleKey: 'Mémoire des couleurs',
+    descriptionKey: 'Réponds à une question en choisissant un drapeau.',
+    categoryKey: 'Découverte',
+    tier: 'Amateur',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'first-capital-answer',
+    titleKey: 'Capitale en mémoire',
+    descriptionKey: 'Réponds à une question en donnant une capitale.',
+    categoryKey: 'Découverte',
+    tier: 'Amateur',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'three-clue-types',
+    titleKey: 'Apprendre à observer',
+    descriptionKey: 'Utilise trois types d’indice différents dans tes quiz.',
+    categoryKey: 'Méthodes',
+    tier: 'Amateur',
+    target: 3,
+    unit: 'count'
+  },
+  {
+    id: 'three-answer-types',
+    titleKey: 'Réponses variées',
+    descriptionKey: 'Essaie trois types de réponse différents.',
+    categoryKey: 'Méthodes',
+    tier: 'Amateur',
+    target: 3,
+    unit: 'count'
+  },
+  {
+    id: 'try-estimation',
+    titleKey: 'Ordres de grandeur',
+    descriptionKey: 'Termine une partie en mode Estimation.',
+    categoryKey: 'Découverte',
+    tier: 'Amateur',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'try-draw-borders',
+    titleKey: 'Dessiner le monde',
+    descriptionKey: 'Termine une partie Dessine les frontières.',
+    categoryKey: 'Découverte',
+    tier: 'Amateur',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'study-country',
+    titleKey: 'Curiosité locale',
+    descriptionKey: 'Termine un quiz d’étude consacré à un pays.',
+    categoryKey: 'Découverte',
+    tier: 'Amateur',
     target: 1,
     unit: 'count'
   },
@@ -14,7 +127,8 @@ export const quizAchievementDefinitions = [
     id: 'versatile-player',
     titleKey: 'Esprit polyvalent',
     descriptionKey: 'Termine des quiz dans trois modes différents.',
-    categoryKey: 'Découverte',
+    categoryKey: 'Méthodes',
+    tier: 'Amateur',
     target: 3,
     unit: 'count'
   },
@@ -23,30 +137,88 @@ export const quizAchievementDefinitions = [
     titleKey: 'Précision confirmée',
     descriptionKey: 'Atteins au moins 90 % des points sur une partie terminée.',
     categoryKey: 'Maîtrise',
+    tier: 'Amateur',
     target: 90,
     unit: 'percent'
   },
   {
+    id: 'clean-streak',
+    titleKey: 'Série sans aide',
+    descriptionKey: 'Réussis cinq réponses de suite du premier coup, sans révéler la solution.',
+    categoryKey: 'Régularité',
+    tier: 'Amateur',
+    target: 5,
+    unit: 'count'
+  },
+  {
     id: 'long-quiz',
     titleKey: 'Endurance géographique',
-    descriptionKey: 'Termine une partie contenant au moins 25 questions.',
+    descriptionKey: 'Termine un quiz contenant au moins 25 questions.',
     categoryKey: 'Maîtrise',
+    tier: 'Amateur',
     target: 25,
     unit: 'questions'
   },
   {
-    id: 'clean-streak',
-    titleKey: 'Série appliquée',
-    descriptionKey: 'Réussis cinq réponses de suite du premier coup, sans révéler la solution.',
-    categoryKey: 'Régularité',
-    target: 5,
+    id: 'map-continent',
+    titleKey: 'Un continent sur la carte',
+    descriptionKey: 'Identifie tous les pays d’un même continent sur la carte.',
+    categoryKey: 'Maîtrise régionale',
+    tier: 'Expert',
+    target: 1,
     unit: 'count'
+  },
+  {
+    id: 'flags-continent',
+    titleKey: 'Les drapeaux d’un continent',
+    descriptionKey: 'Retrouve le drapeau de chaque pays d’un même continent.',
+    categoryKey: 'Maîtrise régionale',
+    tier: 'Expert',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'capitals-continent',
+    titleKey: 'Les capitales d’un continent',
+    descriptionKey: 'Retrouve la capitale de chaque pays d’un même continent.',
+    categoryKey: 'Maîtrise régionale',
+    tier: 'Expert',
+    target: 1,
+    unit: 'count'
+  },
+  {
+    id: 'map-world',
+    titleKey: 'Le monde en mémoire',
+    descriptionKey: 'Identifie sur la carte tous les pays du catalogue.',
+    categoryKey: 'Maîtrise mondiale',
+    tier: 'Expert',
+    target: 195,
+    unit: 'questions'
+  },
+  {
+    id: 'flags-world',
+    titleKey: 'Une planète de drapeaux',
+    descriptionKey: 'Retrouve le drapeau de chaque pays du catalogue.',
+    categoryKey: 'Maîtrise mondiale',
+    tier: 'Expert',
+    target: 195,
+    unit: 'questions'
+  },
+  {
+    id: 'capitals-world',
+    titleKey: 'Atlas des capitales',
+    descriptionKey: 'Retrouve la capitale de chaque pays du catalogue.',
+    categoryKey: 'Maîtrise mondiale',
+    tier: 'Expert',
+    target: 195,
+    unit: 'questions'
   },
   {
     id: 'personal-best',
     titleKey: 'Nouveau record',
     descriptionKey: 'Améliore ton score sur une configuration déjà jouée.',
     categoryKey: 'Progression',
+    tier: 'Expert',
     target: 1,
     unit: 'count'
   },
@@ -56,6 +228,7 @@ export const quizAchievementDefinitions = [
     descriptionKey:
       'Termine un quiz chronométré avec au moins 85 % des points et en 15 secondes par question en moyenne.',
     categoryKey: 'Contre-la-montre',
+    tier: 'Expert',
     target: 1,
     unit: 'count'
   }
@@ -63,12 +236,12 @@ export const quizAchievementDefinitions = [
 
 export type QuizAchievementId = (typeof quizAchievementDefinitions)[number]['id']
 export type QuizAchievementUnit = 'count' | 'percent' | 'questions'
-
 export type QuizAchievementProgress = {
   id: QuizAchievementId
   titleKey: string
   descriptionKey: string
   categoryKey: string
+  tier: QuizAchievementTier
   current: number
   target: number
   unit: QuizAchievementUnit
@@ -76,164 +249,167 @@ export type QuizAchievementProgress = {
   unlockedAt: string | null
 }
 
-type AchievementState = {
-  current: number
-  unlocked: boolean
-  unlockedAt: string | null
-}
-
+type State = { current: number; target?: number; unlocked: boolean; unlockedAt: string | null }
 const cleanStreakTarget = 5
 const minimumPrecisionPercent = 90
 const longQuizQuestionTarget = 25
 const minimumTimedQuizPrecision = 0.85
 const maximumAverageTimedQuestionMilliseconds = 15_000
+const validAnswerKinds = new Set(['countryName', 'capital', 'flag', 'countryOnMap'])
 
 function chronologicalHistory(history: readonly QuizHistoryEntry[]): QuizHistoryEntry[] {
   return history
-    .map((entry, originalIndex) => ({
-      entry,
-      originalIndex,
-      timestamp: Date.parse(entry.completedAt)
-    }))
-    .sort((first, second) => {
-      const firstTime = Number.isFinite(first.timestamp) ? first.timestamp : 0
-      const secondTime = Number.isFinite(second.timestamp) ? second.timestamp : 0
-      return (
-        firstTime - secondTime ||
-        first.entry.id.localeCompare(second.entry.id) ||
-        first.originalIndex - second.originalIndex
-      )
-    })
+    .map((entry, index) => ({ entry, index, time: Date.parse(entry.completedAt) }))
+    .sort(
+      (a, b) =>
+        (Number.isFinite(a.time) ? a.time : 0) - (Number.isFinite(b.time) ? b.time : 0) ||
+        a.entry.id.localeCompare(b.entry.id) ||
+        a.index - b.index
+    )
     .map(({ entry }) => entry)
 }
 
-function isPerformanceEligible(entry: QuizHistoryEntry): boolean {
-  const questionBasedMode = entry.mode !== 'estimation' && entry.mode !== 'draw-borders'
+function isEligible(entry: QuizHistoryEntry): boolean {
+  const questionMode = entry.mode !== 'estimation' && entry.mode !== 'draw-borders'
   return (
     entry.total > 0 &&
     Number.isFinite(entry.score) &&
     Number.isFinite(entry.total) &&
-    (!questionBasedMode || entry.questions.length === entry.total) &&
+    (!questionMode ||
+      entry.simple?.category === 'marine' ||
+      entry.questions.length === entry.total) &&
     !entry.timing?.expired &&
-    !entry.questions.some(({ status }) => status === 'timed-out' || status === 'not-reached')
+    !entry.questions.some(
+      (question) => question.status === 'timed-out' || question.status === 'not-reached'
+    )
   )
 }
 
-function getScoreRate(entry: QuizHistoryEntry): number | null {
-  if (!isPerformanceEligible(entry) || entry.total <= 0) return null
-  return Math.max(0, Math.min(1, entry.score / entry.total))
+function scoreRate(entry: QuizHistoryEntry): number | null {
+  return isEligible(entry) ? Math.max(0, Math.min(1, entry.score / entry.total)) : null
 }
 
-function formatProgress(
-  states: Record<QuizAchievementId, AchievementState>
-): QuizAchievementProgress[] {
+function setUnlocked(state: State, entry: QuizHistoryEntry): void {
+  if (state.unlocked) return
+  state.unlocked = true
+  state.unlockedAt = Number.isFinite(Date.parse(entry.completedAt)) ? entry.completedAt : null
+}
+
+function makeProgress(states: Record<QuizAchievementId, State>): QuizAchievementProgress[] {
   return quizAchievementDefinitions.map((definition) => {
     const state = states[definition.id]
-    const current = Math.min(definition.target, Math.max(0, state.current))
     return {
       ...definition,
-      current,
+      target: state.target ?? definition.target,
+      current: Math.min(state.target ?? definition.target, Math.max(0, state.current)),
       unlocked: state.unlocked,
       unlockedAt: state.unlockedAt
     }
   })
 }
 
-function getAchievementDate(entry: QuizHistoryEntry): string | null {
-  return Number.isFinite(Date.parse(entry.completedAt)) ? entry.completedAt : null
+function isAnswerType(entry: QuizHistoryEntry, kind: string): boolean {
+  return entry.configuration?.answers.includes(kind) ?? false
 }
 
-function unlock(state: AchievementState, entry: QuizHistoryEntry): void {
-  if (state.unlocked) return
-  state.unlocked = true
-  state.unlockedAt = getAchievementDate(entry)
+function isClueType(entry: QuizHistoryEntry, kind: string): boolean {
+  return entry.configuration?.clues.includes(kind) ?? false
 }
 
 export function calculateQuizAchievements(
   history: readonly QuizHistoryEntry[]
 ): QuizAchievementProgress[] {
-  const orderedHistory = chronologicalHistory(history)
-  const eligibleHistory = orderedHistory.filter(isPerformanceEligible)
-  const states: Record<QuizAchievementId, AchievementState> = {
-    'first-game': {
-      current: Math.min(1, eligibleHistory.length),
-      unlocked: false,
-      unlockedAt: null
-    },
-    'versatile-player': { current: 0, unlocked: false, unlockedAt: null },
-    precision: { current: 0, unlocked: false, unlockedAt: null },
-    'long-quiz': { current: 0, unlocked: false, unlockedAt: null },
-    'clean-streak': { current: 0, unlocked: false, unlockedAt: null },
-    'personal-best': { current: 0, unlocked: false, unlockedAt: null },
-    'quick-and-accurate': { current: 0, unlocked: false, unlockedAt: null }
+  const ordered = chronologicalHistory(history)
+  const valid = ordered.filter(isEligible)
+  const ids = quizAchievementDefinitions.map(({ id }) => id)
+  const states = Object.fromEntries(
+    ids.map((id) => [id, { current: 0, unlocked: false, unlockedAt: null }])
+  ) as Record<QuizAchievementId, State>
+  const unlockAtFirstMatch = (
+    id: QuizAchievementId,
+    entry: QuizHistoryEntry,
+    current = 1
+  ): void => {
+    states[id].current = Math.max(states[id].current, current)
+    if (current >= quizAchievementDefinitions.find((item) => item.id === id)!.target)
+      setUnlocked(states[id], entry)
   }
-
-  if (eligibleHistory.length) unlock(states['first-game'], eligibleHistory[0])
-
-  const seenModes = new Set<QuizMode>()
-  let bestScorePercent = 0
-  const bestScoreByConfiguration = new Map<string, number>()
+  const modes = new Set<QuizMode>()
+  const clueKinds = new Set<string>()
+  const answerKinds = new Set<string>()
+  const progressByAnswer = new Map<string, Set<string>>(
+    [...validAnswerKinds].map((kind) => [kind, new Set<string>()])
+  )
+  const bestScores = new Map<string, number>()
   let streak = 0
   let longestStreak = 0
+  let validGameCount = 0
+  let bestPrecision = 0
 
-  for (const entry of orderedHistory) {
-    if (!isPerformanceEligible(entry)) {
-      // Invalid, incomplete, and expired sessions cannot extend a clean streak.
+  for (const entry of ordered) {
+    if (!isEligible(entry)) {
       streak = 0
       continue
     }
-    seenModes.add(entry.mode)
-    states['versatile-player'].current = Math.min(3, seenModes.size)
-    if (seenModes.size >= 3) unlock(states['versatile-player'], entry)
+    validGameCount += 1
+    const rate = scoreRate(entry) ?? 0
+    modes.add(entry.mode)
+    for (const clue of entry.configuration?.clues ?? []) clueKinds.add(clue)
+    for (const answer of entry.configuration?.answers ?? []) answerKinds.add(answer)
 
-    const scoreRate = getScoreRate(entry) ?? 0
-    const scorePercent = scoreRate * 100
-    bestScorePercent = Math.max(bestScorePercent, scorePercent)
-    states.precision.current = Math.min(minimumPrecisionPercent, bestScorePercent)
-    if (scoreRate >= minimumPrecisionPercent / 100) unlock(states.precision, entry)
+    unlockAtFirstMatch('first-game', entry, 1)
+    unlockAtFirstMatch('ten-games', entry, validGameCount)
+    if (entry.simple) unlockAtFirstMatch('first-simple', entry)
+    if (entry.mode === 'flags' || isClueType(entry, 'flag'))
+      unlockAtFirstMatch('first-flags', entry)
+    if (entry.mode === 'capitals') unlockAtFirstMatch('first-capitals', entry)
+    if (entry.mode === 'estimation') unlockAtFirstMatch('try-estimation', entry)
+    if (entry.mode === 'draw-borders') unlockAtFirstMatch('try-draw-borders', entry)
+    if (entry.mode === 'knowledge') unlockAtFirstMatch('study-country', entry)
+    if (isAnswerType(entry, 'countryOnMap')) unlockAtFirstMatch('first-map-answer', entry)
+    if (isAnswerType(entry, 'flag')) unlockAtFirstMatch('first-flag-answer', entry)
+    if (isAnswerType(entry, 'capital')) unlockAtFirstMatch('first-capital-answer', entry)
+    states['versatile-player'].current = Math.min(3, modes.size)
+    if (modes.size >= 3) setUnlocked(states['versatile-player'], entry)
+    states['three-clue-types'].current = Math.min(3, clueKinds.size)
+    if (clueKinds.size >= 3) setUnlocked(states['three-clue-types'], entry)
+    states['three-answer-types'].current = Math.min(3, answerKinds.size)
+    if (answerKinds.size >= 3) setUnlocked(states['three-answer-types'], entry)
 
+    bestPrecision = Math.max(bestPrecision, rate * 100)
+    states.precision.current = Math.min(minimumPrecisionPercent, bestPrecision)
+    if (rate >= minimumPrecisionPercent / 100) setUnlocked(states.precision, entry)
     if (entry.mode !== 'estimation' && entry.mode !== 'draw-borders') {
       states['long-quiz'].current = Math.max(
         states['long-quiz'].current,
         Math.min(longQuizQuestionTarget, entry.total)
       )
-      if (entry.total >= longQuizQuestionTarget) unlock(states['long-quiz'], entry)
+      if (entry.total >= longQuizQuestionTarget) setUnlocked(states['long-quiz'], entry)
     }
-
     if (entry.comparisonKey) {
-      const previousBest = bestScoreByConfiguration.get(entry.comparisonKey)
-      if (
-        previousBest !== undefined &&
-        scoreRate > previousBest &&
-        !states['personal-best'].unlocked
-      ) {
+      const previous = bestScores.get(entry.comparisonKey)
+      if (previous !== undefined && rate > previous && !states['personal-best'].unlocked) {
         states['personal-best'].current = 1
-        unlock(states['personal-best'], entry)
+        setUnlocked(states['personal-best'], entry)
       }
-      bestScoreByConfiguration.set(entry.comparisonKey, Math.max(previousBest ?? 0, scoreRate))
+      bestScores.set(entry.comparisonKey, Math.max(previous ?? 0, rate))
     }
-
     if (
       entry.timing &&
       entry.timing.settings.mode !== 'none' &&
       entry.questions.length > 0 &&
       Number.isFinite(entry.timing.elapsedMilliseconds) &&
       entry.timing.elapsedMilliseconds >= 0 &&
-      scoreRate >= minimumTimedQuizPrecision &&
+      rate >= minimumTimedQuizPrecision &&
       entry.timing.elapsedMilliseconds / entry.questions.length <=
-        maximumAverageTimedQuestionMilliseconds &&
-      !states['quick-and-accurate'].unlocked
+        maximumAverageTimedQuestionMilliseconds
     ) {
-      states['quick-and-accurate'].current = 1
-      unlock(states['quick-and-accurate'], entry)
+      unlockAtFirstMatch('quick-and-accurate', entry)
     }
-
     if (entry.questions.length === 0) {
-      // Some special modes persist a score without answer-level detail.
       streak = 0
       continue
     }
-
     for (const question of entry.questions) {
       if (question.status === 'timed-out' || question.status === 'not-reached') {
         streak = 0
@@ -242,13 +418,69 @@ export function calculateQuizAchievements(
       if (question.correct && !question.revealed && question.attempts === 1) {
         streak += 1
         longestStreak = Math.max(longestStreak, streak)
-        if (streak >= cleanStreakTarget) unlock(states['clean-streak'], entry)
-      } else {
-        streak = 0
+        if (streak >= cleanStreakTarget) setUnlocked(states['clean-streak'], entry)
+      } else streak = 0
+      if (question.correct && question.alpha2) {
+        for (const kind of progressByAnswer.keys()) {
+          if (isAnswerType(entry, kind) || (kind === 'flag' && isClueType(entry, 'flag')))
+            progressByAnswer.get(kind)!.add(question.alpha2.toUpperCase())
+        }
       }
     }
   }
-
   states['clean-streak'].current = Math.min(cleanStreakTarget, longestStreak)
-  return formatProgress(states)
+
+  for (const [id, kind] of [
+    ['map-continent', 'countryOnMap'],
+    ['flags-continent', 'flag'],
+    ['capitals-continent', 'capital']
+  ] as const) {
+    const regions = quizRegions
+      .filter(({ id: region }) => region !== 'world')
+      .map(({ id: region }) => {
+        const countries = countryCatalog.filter(
+          ({ alpha2 }) => getContinentIdForCountry(alpha2) === region
+        )
+        const found = progressByAnswer.get(kind)!
+        const count = countries.filter(({ alpha2 }) => found.has(alpha2)).length
+        return {
+          count,
+          total: countries.length,
+          complete: countries.length > 0 && count === countries.length
+        }
+      })
+    const bestRegion = regions.sort((a, b) => b.count / b.total - a.count / a.total)[0]
+    if (bestRegion) {
+      states[id].current = bestRegion.count
+      states[id].target = bestRegion.total
+    }
+    if (regions.some(({ complete }) => complete) && valid.length) {
+      states[id].current = states[id].target ?? 0
+      setUnlocked(states[id], valid.at(-1)!)
+    }
+  }
+  for (const [id, kind] of [
+    ['map-world', 'countryOnMap'],
+    ['flags-world', 'flag'],
+    ['capitals-world', 'capital']
+  ] as const) {
+    states[id].current = progressByAnswer.get(kind)!.size
+    if (states[id].current >= countryCatalog.length && valid.length)
+      setUnlocked(states[id], valid.at(-1)!)
+  }
+  return makeProgress(states)
+}
+
+export function getNewlyUnlockedQuizAchievements(
+  previousHistory: readonly QuizHistoryEntry[],
+  nextHistory: readonly QuizHistoryEntry[]
+): QuizAchievementProgress[] {
+  const previouslyUnlocked = new Set(
+    calculateQuizAchievements(previousHistory)
+      .filter(({ unlocked }) => unlocked)
+      .map(({ id }) => id)
+  )
+  return calculateQuizAchievements(nextHistory).filter(
+    ({ unlocked, id }) => unlocked && !previouslyUnlocked.has(id)
+  )
 }

@@ -34,7 +34,7 @@ Le renderer est organisé par domaine :
 - `components/QuizScoreHighlight.tsx` présente le score final de façon cohérente dans les écrans de fin de partie des différents modes.
 - `data/quiz/simpleMarineQuiz.ts` prépare les étendues marines pour Simple, classe leurs superficies et identifie la zone réellement cliquée ; `SimpleMarineQuizView.tsx` gère cette session dédiée. `WorldMap.tsx` réutilise ses géométries hors ligne et n’intercepte les clics de zones marines que lorsque ce quiz est actif.
 - `quizHistory.ts` conserve aussi les sommes et nombres d’échantillons de précision des clics faits frontières masquées ; `StatisticsView.tsx` en dérive la moyenne globale « Sans frontières ». Les anciens historiques restent valides sans ce champ facultatif.
-- `data/quiz/quizRewards.ts` calcule les accomplissements de manière déterministe depuis l’historique ; `QuizRewardsPanel.tsx` les présente dans les statistiques sans stockage distinct.
+- `data/quiz/quizRewards.ts` calcule les accomplissements de manière déterministe depuis l’historique ; les nouveaux résultats y ajoutent une configuration de quiz stable et indépendante de la langue. `QuizRewardsPanel.tsx` présente les trois niveaux dans les statistiques, tandis que `QuizAchievementCelebration.tsx` affiche les prochaines étapes et célèbre les nouveaux déblocages.
 - `data/quiz/regionalStatistics.ts` filtre les statistiques pays et attribue les sessions aux continents uniquement lorsque l’historique contient des réponses ou une configuration suffisamment précise.
 - `data/quiz/quizTiming.ts` porte les réglages, calculs de durée, création du bilan temporel et clés stables de comparaison ; `quizPresetValidation.ts` valide les presets sans dépendre de leur interface de stockage.
 - `workers/` contient le travail déporté, notamment celui des étiquettes cartographiques.
@@ -66,7 +66,7 @@ Pour les quiz, `data/quiz/` fournit les données et la logique de session. `Quiz
 
 `App.tsx` démarre et arrête les horloges des parties, transmet le temps aux modes spéciaux, et associe chaque résultat à un instantané de configuration. `useQuizSession.ts` applique les expirations au quiz classique ; les vues Estimation et Dessine les frontières traitent leurs propres résultats d’expiration. `StatisticsView.tsx` compare les durées par clé stable de configuration et exclut les parties expirées ou incomplètes du classement.
 
-`StatisticsView.tsx` transmet l’historique conservé au calcul pur de `quizRewards.ts`. `QuizRewardsPanel.tsx` affiche les accomplissements obtenus et leur progression ; aucun résultat ni déblocage n’est stocké en parallèle de l’historique.
+`StatisticsView.tsx` transmet l’historique conservé au calcul pur de `quizRewards.ts`. `QuizAchievementCelebration.tsx` présente une progression à la fois près du titre de Quizz monde, permet de faire défiler les succès proches et affiche leurs conditions au survol ; un nouveau déblocage prend cette place avec une animation de quatre secondes. Aucun résultat ni déblocage n’est stocké en parallèle de l’historique. Les anciennes lignes sans métadonnées de quiz restent lisibles et contribuent uniquement aux règles qu’elles permettent de vérifier.
 
 ## Persistance locale
 

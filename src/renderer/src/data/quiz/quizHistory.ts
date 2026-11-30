@@ -2,6 +2,14 @@ import type { QuizMode } from './progress'
 import { isQuizTimingSettings, type QuizTimingSettings } from './quizTiming.ts'
 import type { SimpleQuizCategory, SimpleQuizDifficulty, SimpleQuizPlayStyle } from './simpleQuiz.ts'
 import type { QuizRegion } from './countryContinents.ts'
+import type { QuizGameMode } from './quizConfiguration.ts'
+
+export type QuizHistoryConfiguration = {
+  region: QuizRegion
+  gameMode: QuizGameMode
+  clues: string[]
+  answers: string[]
+}
 
 export type QuizHistoryQuestionStatus = 'completed' | 'timed-out' | 'not-reached'
 
@@ -52,6 +60,8 @@ export type QuizHistoryEntry = {
   /** Aggregate click accuracy samples recorded while map borders were hidden. */
   borderlessMapPrecision?: { total: number; samples: number }
   simple?: QuizHistorySimpleSettings
+  /** Stable, locale-independent quiz content metadata for achievement progress. */
+  configuration?: QuizHistoryConfiguration
 }
 
 export type QuizHistorySourceRow = {
@@ -159,7 +169,23 @@ function isHistoryEntry(value: unknown): value is QuizHistoryEntry {
     (entry.borderlessMapPrecision === undefined ||
       isBorderlessMapPrecision(entry.borderlessMapPrecision)) &&
     (entry.timing === undefined || isHistoryTiming(entry.timing)) &&
-    (entry.simple === undefined || isSimpleQuizHistorySettings(entry.simple))
+    (entry.simple === undefined || isSimpleQuizHistorySettings(entry.simple)) &&
+    (entry.configuration === undefined || isHistoryConfiguration(entry.configuration))
+  )
+}
+
+function isHistoryConfiguration(value: unknown): value is QuizHistoryConfiguration {
+  if (!value || typeof value !== 'object') return false
+  const configuration = value as Record<string, unknown>
+  return (
+    ['world', 'africa', 'north-america', 'south-america', 'asia', 'europe', 'oceania'].includes(
+      String(configuration.region)
+    ) &&
+    ['base', 'estimation', 'draw-borders'].includes(String(configuration.gameMode)) &&
+    Array.isArray(configuration.clues) &&
+    configuration.clues.every((item) => typeof item === 'string') &&
+    Array.isArray(configuration.answers) &&
+    configuration.answers.every((item) => typeof item === 'string')
   )
 }
 

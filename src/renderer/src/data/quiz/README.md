@@ -1,11 +1,15 @@
 # Quiz reference data
 
-`quizRewards.ts` derives the initial achievement catalog from retained quiz
-history. It awards progress for completing a game, using three modes, earning
-at least 90% of available points in one game, finishing a quiz of at least 25
-questions, five clean first-try answers, improving a score for the same
-configuration, and a timed game with at least 85% of points and an average of
-at most 15 seconds per recorded question.
+`quizRewards.ts` derives the achievement catalog from retained quiz history and
+groups learning milestones into Débutant, Amateur, and Expert. It tracks valid
+games, exploration of quiz modes and answer formats, clue/answer variety,
+accuracy, streaks, personal records, timed play, and correctly identified
+country sets by continent or across the full 195-country catalog. New history
+records carry stable, locale-independent configuration metadata; old records
+remain readable and are used only for milestones that their stored fields can
+prove. `QuizAchievementCelebration.tsx` shows nearby goals beside the World Quiz
+title, animates a newly earned achievement for four seconds, and the result
+panel keeps that game's victories visible afterwards.
 Question-based games with missing question rows, expired games, and timed-out or
 not-reached questions do not count as valid performances. Estimation and Draw
 Borders intentionally store no question rows, so they can contribute to score

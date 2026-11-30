@@ -42,6 +42,8 @@ import {
 import type { MapProximityResult } from '../data/quiz/mapProximity'
 import type { SimpleQuizChoice } from '../data/quiz/simpleQuiz'
 import { QuizScoreHighlight } from './QuizScoreHighlight'
+import { QuizAchievementWins } from './QuizAchievementCelebration'
+import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
 
 type QuizPanelFrameProps<Question> = {
   heading?: string
@@ -57,6 +59,7 @@ type QuizPanelFrameProps<Question> = {
   onRestart: () => void
   onStop?: () => void
   onSelectReviewCountry?: (alpha2: string) => void
+  earnedAchievements?: readonly QuizAchievementProgress[]
   children: ReactNode
 }
 
@@ -105,6 +108,7 @@ function QuizPanelFrame<Question>({
   onRestart,
   onStop,
   onSelectReviewCountry,
+  earnedAchievements = [],
   children
 }: QuizPanelFrameProps<Question>): React.JSX.Element {
   const { language, t } = useLanguage()
@@ -176,6 +180,7 @@ function QuizPanelFrame<Question>({
               label={t('Ton score')}
               value={`${formatQuizScore(session.score, language)} / ${total}`}
             />
+            <QuizAchievementWins achievements={earnedAchievements} />
             <QuizReview session={session} onSelectCountry={onSelectReviewCountry} />
             {showActions && (
               <button

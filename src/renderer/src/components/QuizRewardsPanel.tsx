@@ -81,7 +81,7 @@ export function QuizRewardsPanel({ history }: QuizRewardsPanelProps): React.JSX.
   const { language, t } = useLanguage()
   const achievements = useMemo(() => calculateQuizAchievements(history), [history])
   const unlocked = achievements.filter(({ unlocked }) => unlocked)
-  const inProgress = achievements.filter(({ unlocked }) => !unlocked)
+  const tiers = ['Débutant', 'Amateur', 'Expert'] as const
 
   return (
     <section className="quiz-history-page quiz-rewards-page">
@@ -107,36 +107,34 @@ export function QuizRewardsPanel({ history }: QuizRewardsPanelProps): React.JSX.
         </div>
       ) : (
         <>
-          {unlocked.length > 0 && (
-            <section className="quiz-achievement-section" aria-labelledby="quiz-rewards-unlocked">
-              <h3 id="quiz-rewards-unlocked">{t('Obtenus')}</h3>
-              <div className="quiz-achievement-grid">
-                {unlocked.map((achievement) => (
-                  <AchievementCard
-                    key={achievement.id}
-                    achievement={achievement}
-                    language={language}
-                    t={t}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-          {inProgress.length > 0 && (
-            <section className="quiz-achievement-section" aria-labelledby="quiz-rewards-progress">
-              <h3 id="quiz-rewards-progress">{t('À découvrir')}</h3>
-              <div className="quiz-achievement-grid">
-                {inProgress.map((achievement) => (
-                  <AchievementCard
-                    key={achievement.id}
-                    achievement={achievement}
-                    language={language}
-                    t={t}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+          {tiers.map((tier) => {
+            const tierAchievements = achievements.filter((achievement) => achievement.tier === tier)
+            return (
+              <section
+                className="quiz-achievement-section"
+                aria-labelledby={`quiz-rewards-${tier}`}
+                key={tier}
+              >
+                <h3 id={`quiz-rewards-${tier}`}>
+                  {t(tier)}{' '}
+                  <span>
+                    · {tierAchievements.filter(({ unlocked }) => unlocked).length}/
+                    {tierAchievements.length}
+                  </span>
+                </h3>
+                <div className="quiz-achievement-grid">
+                  {tierAchievements.map((achievement) => (
+                    <AchievementCard
+                      key={achievement.id}
+                      achievement={achievement}
+                      language={language}
+                      t={t}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
           <p className="quiz-rewards-note">
             {t(
               'Les récompenses complètent les statistiques et ne remplacent pas tes scores détaillés. Elles décrivent des réussites dans World Atlas, pas tout ton niveau géographique.'

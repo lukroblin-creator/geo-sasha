@@ -12,6 +12,10 @@ import {
 import { getEstimationPrecision, type EstimationQuestion } from '../data/quiz/estimationQuiz'
 import { useAdvanceQuestionOnEnter } from './useAdvanceQuestionOnEnter'
 import { QuizScoreHighlight } from './QuizScoreHighlight'
+import { QuizAchievementWins } from './QuizAchievementCelebration'
+import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
+import { QuizAchievementSpotlight } from './QuizAchievementCelebration'
+import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
 
 type EstimationQuizViewProps = {
   questions: EstimationQuestion[]
@@ -23,6 +27,8 @@ type EstimationQuizViewProps = {
   timing: QuizTimingSettings
   timerMilliseconds: number
   timeExpired: boolean
+  earnedAchievements?: readonly QuizAchievementProgress[]
+  history: readonly QuizHistoryEntry[]
 }
 
 export function EstimationQuizView({
@@ -34,7 +40,9 @@ export function EstimationQuizView({
   onToggleGlobeMode,
   timing,
   timerMilliseconds,
-  timeExpired
+  timeExpired,
+  earnedAchievements = [],
+  history
 }: EstimationQuizViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
   const [index, setIndex] = useState(0)
@@ -162,6 +170,7 @@ export function EstimationQuizView({
               : t('Partie terminée')}
           </p>
         </div>
+        <QuizAchievementSpotlight history={history} newlyUnlocked={earnedAchievements} />
         {timing.mode !== 'none' && timing.scope === 'session' && (
           <strong className="special-quiz-timer">
             {t(timing.mode === 'stopwatch' ? 'Chrono' : 'Temps restant')} ·{' '}
@@ -278,6 +287,7 @@ export function EstimationQuizView({
                 value={`${formatQuizScore(completedScore, language)} %`}
               />
               <p>{t('Ta précision moyenne sur les estimations de cette partie.')}</p>
+              <QuizAchievementWins achievements={earnedAchievements} />
               <button
                 className="quiz-start-button"
                 type="button"

@@ -6,11 +6,24 @@ import type {
 } from '../src/renderer/src/data/quiz/quizHistory.ts'
 import {
   calculateQuizAchievements,
+  getNewlyUnlockedQuizAchievements,
   type QuizAchievementProgress
 } from '../src/renderer/src/data/quiz/quizRewards.ts'
+import countryCatalog from '../src/renderer/src/data/quiz/countryCatalog.json' with { type: 'json' }
+import { getContinentIdForCountry } from '../src/renderer/src/data/quiz/countryContinents.ts'
 
 type EntryOverrides = Partial<
-  Pick<QuizHistoryEntry, 'mode' | 'score' | 'total' | 'questions' | 'comparisonKey' | 'timing'>
+  Pick<
+    QuizHistoryEntry,
+    | 'mode'
+    | 'score'
+    | 'total'
+    | 'questions'
+    | 'comparisonKey'
+    | 'timing'
+    | 'configuration'
+    | 'simple'
+  >
 >
 
 function question(overrides: Partial<QuizHistoryQuestion> = {}): QuizHistoryQuestion {
@@ -279,4 +292,66 @@ test('un accomplissement obtenu reste indépendant des recalculs et sa date rest
     calculateQuizAchievements([invalidDate]),
     calculateQuizAchievements([invalidDate])
   )
+})
+
+test('les étapes de découverte comptent les modes et les formats d’indice et de réponse réellement utilisés', (): void => {
+  const first = entry('first', '2026-11-01T10:00:00.000Z', {
+    configuration: { region: 'world', gameMode: 'base', clues: ['flag'], answers: ['countryOnMap'] }
+  })
+  const second = entry('second', '2026-11-02T10:00:00.000Z', {
+    mode: 'capitals',
+    configuration: {
+      region: 'world',
+      gameMode: 'base',
+      clues: ['countryName'],
+      answers: ['capital', 'flag']
+    }
+  })
+  const progress = calculateQuizAchievements([first, second])
+  assert.equal(progress.find(({ id }) => id === 'first-map-answer')?.unlocked, true)
+  assert.equal(progress.find(({ id }) => id === 'first-flag-answer')?.unlocked, true)
+  assert.equal(progress.find(({ id }) => id === 'three-clue-types')?.current, 2)
+  assert.equal(progress.find(({ id }) => id === 'three-answer-types')?.current, 3)
+  assert.equal(progress.find(({ id }) => id === 'three-answer-types')?.unlocked, true)
+})
+
+test('la maîtrise continentale exige une réponse juste pour chaque pays et un indice ou une réponse adaptés', (): void => {
+  const countries = countryCatalog.filter(
+    ({ alpha2 }) => getContinentIdForCountry(alpha2) === 'south-america'
+  )
+  const complete = entry('south-america', '2026-11-01T10:00:00.000Z', {
+    total: countries.length,
+    score: countries.length,
+    questions: countries.map(({ alpha2, countryName }) => question({ alpha2, countryName })),
+    configuration: {
+      region: 'south-america',
+      gameMode: 'base',
+      clues: ['flag'],
+      answers: ['countryOnMap']
+    }
+  })
+  const incomplete = {
+    ...complete,
+    questions: complete.questions.slice(1),
+    total: countries.length - 1,
+    score: countries.length - 1
+  }
+  assert.equal(achievement([incomplete], 'map-continent').unlocked, false)
+  assert.equal(achievement([complete], 'map-continent').unlocked, true)
+  assert.equal(achievement([complete], 'flags-continent').unlocked, true)
+  const withoutFlagClue = {
+    ...complete,
+    configuration: { ...complete.configuration!, clues: ['countryName'] }
+  }
+  assert.equal(achievement([withoutFlagClue], 'flags-continent').unlocked, false)
+})
+
+test('les victoires d’une partie se calculent comme les accomplissements nouvellement débloqués', (): void => {
+  const before: QuizHistoryEntry[] = []
+  const after = [entry('first', '2026-11-01T10:00:00.000Z')]
+  assert.deepEqual(
+    getNewlyUnlockedQuizAchievements(before, after).map(({ id }) => id),
+    ['first-game', 'first-flags', 'precision']
+  )
+  assert.deepEqual(getNewlyUnlockedQuizAchievements(after, after), [])
 })

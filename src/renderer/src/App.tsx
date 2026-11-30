@@ -19,6 +19,7 @@ import {
   type QuizExperience
 } from './components/AppModeSwitcher'
 import { SimpleQuizSetup } from './components/SimpleQuizSetup'
+import { QuizAchievementSpotlight } from './components/QuizAchievementCelebration'
 import { SimpleMarineQuizView } from './components/SimpleMarineQuizView'
 import { CountryKnowledgeQuizView } from './components/CountryKnowledgeQuizView'
 import { CountryComparatorView } from './components/CountryComparatorView'
@@ -106,9 +107,14 @@ import {
   summarizeQuizHistoryQuestions,
   type QuizHistoryEntry,
   type QuizHistoryQuestion,
+  type QuizHistoryConfiguration,
   type QuizHistorySimpleSettings,
   type QuizHistorySourceRow
 } from './data/quiz/quizHistory'
+import {
+  getNewlyUnlockedQuizAchievements,
+  type QuizAchievementProgress
+} from './data/quiz/quizRewards'
 import {
   fullMapLayerDensities,
   mapLayerDensityMaximums,
@@ -145,6 +151,7 @@ type QuizRunSnapshot = {
   comparisonKey?: string
   timing?: QuizTimingSettings
   simple?: QuizHistorySimpleSettings
+  quizConfiguration?: QuizHistoryConfiguration
 }
 function normalizeCountrySourceFeatureId(sourceFeatureId: string | number): string {
   const value = String(sourceFeatureId)
@@ -386,6 +393,9 @@ function App(): React.JSX.Element {
   const borderlessMapPrecisionRef = useRef({ total: 0, samples: 0 })
   const [quizProgress, setQuizProgress] = useState(loadQuizProgress)
   const [quizHistory, setQuizHistory] = useState<QuizHistoryEntry[]>(loadQuizHistory)
+  const [newlyUnlockedAchievements, setNewlyUnlockedAchievements] = useState<
+    QuizAchievementProgress[]
+  >([])
   const [activeQuizHistorySnapshot, setActiveQuizHistorySnapshot] =
     useState<QuizRunSnapshot | null>(null)
   const [countryQuizStats, setCountryQuizStats] = useState(loadCountryQuizStats)
@@ -405,14 +415,16 @@ function App(): React.JSX.Element {
     settings: string[],
     preset?: QuizPreset,
     configuration: unknown = { gameMode: quizGameMode, region, settings },
-    timing: QuizTimingSettings = quizTiming
+    timing: QuizTimingSettings = quizTiming,
+    quizConfiguration?: QuizHistoryConfiguration
   ): QuizRunSnapshot => ({
     presetId: preset?.id ?? null,
     presetName: preset?.name ?? null,
     region: t(quizRegions.find((item) => item.id === region)?.label ?? 'Tous les continents'),
     settings,
     comparisonKey: getQuizConfigurationKey({ configuration, timing }),
-    timing: { ...timing }
+    timing: { ...timing },
+    ...(quizConfiguration ? { quizConfiguration } : {})
   })
 
   const createBaseRunSnapshot = (setup: QuizSetup, preset?: QuizPreset): QuizRunSnapshot => {
@@ -455,7 +467,27 @@ function App(): React.JSX.Element {
         supplementalClues,
         supplementalAnswers
       },
-      effectiveTiming
+      effectiveTiming,
+      {
+        region: setup.region,
+        gameMode: 'base',
+        clues: [
+          ...Object.entries(setup.clues)
+            .filter(([, enabled]) => enabled)
+            .map(([id]) => id),
+          ...Object.entries(supplementalClues)
+            .filter(([, enabled]) => enabled)
+            .map(([id]) => id)
+        ],
+        answers: [
+          ...Object.entries(setup.answers)
+            .filter(([, enabled]) => enabled)
+            .map(([id]) => id),
+          ...Object.entries(supplementalAnswers)
+            .filter(([, enabled]) => enabled)
+            .map(([id]) => id)
+        ]
+      }
     )
   }
 
@@ -480,6 +512,7 @@ function App(): React.JSX.Element {
     questions,
     ...(comparisonKey ? { comparisonKey } : {}),
     ...(snapshot?.simple ? { simple: snapshot.simple } : {}),
+    ...(snapshot?.quizConfiguration ? { configuration: snapshot.quizConfiguration } : {}),
     ...(mode !== 'estimation' &&
     mode !== 'draw-borders' &&
     borderlessMapPrecisionRef.current.samples > 0
@@ -489,6 +522,7 @@ function App(): React.JSX.Element {
   })
 
   const startQuizClock = (settings: QuizTimingSettings): void => {
+    setNewlyUnlockedAchievements([])
     const now = performance.now()
     setActiveQuizTiming({ ...settings })
     timerStartedAtRef.current = now
@@ -517,6 +551,9 @@ function App(): React.JSX.Element {
   }
 
   const appendQuizHistory = (entry: QuizHistoryEntry): void => {
+    setNewlyUnlockedAchievements(
+      getNewlyUnlockedQuizAchievements(quizHistory, [...quizHistory, entry])
+    )
     setQuizHistory(saveQuizHistoryEntry(entry))
   }
 
@@ -1350,6 +1387,7 @@ function App(): React.JSX.Element {
     eligibleAlpha2s: string[]
     marineQuestions: SimpleMarineQuizQuestion[]
   }): void => {
+    setNewlyUnlockedAchievements([])
     const simpleSettings: QuizHistorySimpleSettings = {
       category: configuration.category,
       playStyle: configuration.playStyle,
@@ -1426,6 +1464,7 @@ function App(): React.JSX.Element {
   }
 
   const startNewQuiz = (): void => {
+    setNewlyUnlockedAchievements([])
     if (quizGameMode === 'estimation') {
       const questions = createEstimationQuestions(estimationRegion, estimationAlpha2s, language)
       const preset = savedQuizPresets.find((item) => item.id === selectedQuizPresetId)
@@ -2171,6 +2210,8 @@ function App(): React.JSX.Element {
         onCompleted={(score, total) =>
           recordSimpleMarineQuiz(score, total, simpleMarineConfiguration.simple)
         }
+        earnedAchievements={newlyUnlockedAchievements}
+        history={quizHistory}
         onStop={() => {
           setSimpleMarineConfiguration(null)
           setAppView('quiz')
@@ -2410,6 +2451,8 @@ function App(): React.JSX.Element {
         timing={activeQuizTiming}
         timerMilliseconds={activeTimerMilliseconds}
         timeExpired={specialTimerExpired}
+        earnedAchievements={newlyUnlockedAchievements}
+        history={quizHistory}
       />
     )
   }
@@ -2428,6 +2471,8 @@ function App(): React.JSX.Element {
         timing={activeQuizTiming}
         timerMilliseconds={activeTimerMilliseconds}
         timeExpired={specialTimerExpired}
+        earnedAchievements={newlyUnlockedAchievements}
+        history={quizHistory}
       />
     )
   }
@@ -2492,6 +2537,10 @@ function App(): React.JSX.Element {
                   <span style={{ width: `${runningQuizProgress}%` }} />
                 </div>
               </div>
+              <QuizAchievementSpotlight
+                history={quizHistory}
+                newlyUnlocked={newlyUnlockedAchievements}
+              />
               <div className="quiz-live-actions">
                 <SkinSelector compact />
                 <button type="button" onClick={enterQuizFullscreen}>
@@ -2514,6 +2563,12 @@ function App(): React.JSX.Element {
               active="quiz"
               onChange={openPrimaryMode}
               pageTitle={t('Quizz monde')}
+              pageTitleAccessory={
+                <QuizAchievementSpotlight
+                  history={quizHistory}
+                  newlyUnlocked={newlyUnlockedAchievements}
+                />
+              }
               onOpenStatistics={openStatistics}
               quizExperience={quizExperience}
               onQuizExperienceChange={(experience) => {
@@ -3396,6 +3451,7 @@ function App(): React.JSX.Element {
               onNext={nextQuizQuestion}
               onRestart={activeSimpleQuiz ? replaySimpleQuiz : startNewQuiz}
               onSelectReviewCountry={selectQuizReviewCountry}
+              earnedAchievements={newlyUnlockedAchievements}
             />
           )}
         </div>
@@ -3585,6 +3641,7 @@ function App(): React.JSX.Element {
               onNext={nextQuizQuestion}
               onRestart={activeSimpleQuiz ? replaySimpleQuiz : startNewQuiz}
               onSelectReviewCountry={selectQuizReviewCountry}
+              earnedAchievements={newlyUnlockedAchievements}
             />
           )}
         </div>
@@ -3622,6 +3679,7 @@ function App(): React.JSX.Element {
               onNext={nextQuizQuestion}
               onRestart={startNewQuiz}
               onSelectReviewCountry={selectQuizReviewCountry}
+              earnedAchievements={newlyUnlockedAchievements}
             />
           </div>
         )}

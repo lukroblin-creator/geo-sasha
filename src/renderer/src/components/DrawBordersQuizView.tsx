@@ -5,6 +5,10 @@ import WorldMap from './WorldMapLoader'
 import { SkinSelector } from './AppModeSwitcher'
 import { useLanguage } from '../data/i18n'
 import { scoreDrawnBorders } from '../data/quiz/drawBordersQuiz'
+import { QuizAchievementWins } from './QuizAchievementCelebration'
+import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
+import { QuizAchievementSpotlight } from './QuizAchievementCelebration'
+import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
 import { quizRegions, type ContinentId } from '../data/quiz/countryContinents'
 import {
   formatDuration,
@@ -23,6 +27,8 @@ type DrawBordersQuizViewProps = {
   timing: QuizTimingSettings
   timerMilliseconds: number
   timeExpired: boolean
+  earnedAchievements?: readonly QuizAchievementProgress[]
+  history: readonly QuizHistoryEntry[]
 }
 
 export function DrawBordersQuizView({
@@ -35,7 +41,9 @@ export function DrawBordersQuizView({
   onToggleGlobeMode,
   timing,
   timerMilliseconds,
-  timeExpired
+  timeExpired,
+  earnedAchievements = [],
+  history
 }: DrawBordersQuizViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
   const [strokes, setStrokes] = useState<[number, number][][]>([])
@@ -79,6 +87,7 @@ export function DrawBordersQuizView({
                     .join(' · ')}
           </p>
         </div>
+        <QuizAchievementSpotlight history={history} newlyUnlocked={earnedAchievements} />
         {timing.mode !== 'none' && (
           <strong className="special-quiz-timer">
             {timing.mode === 'stopwatch' ? t('Chrono') : t('Temps restant')} ·{' '}
@@ -146,6 +155,7 @@ export function DrawBordersQuizView({
                 label={t('Précision')}
                 value={`${score.toLocaleString(language)} %`}
               />
+              <QuizAchievementWins achievements={earnedAchievements} />
               <button
                 className="quiz-start-button"
                 type="button"

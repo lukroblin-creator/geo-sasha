@@ -6,6 +6,10 @@ import { shuffleItems } from '../data/quiz/useQuizSession'
 import type { SimpleQuizPlayStyle } from '../data/quiz/simpleQuiz'
 import type { SimpleMarineQuizQuestion } from '../data/quiz/simpleMarineQuiz'
 import { QuizScoreHighlight } from './QuizScoreHighlight'
+import { QuizAchievementWins } from './QuizAchievementCelebration'
+import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
+import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
+import { QuizAchievementSpotlight } from './QuizAchievementCelebration'
 
 type SimpleMarineQuizViewProps = {
   questions: SimpleMarineQuizQuestion[]
@@ -19,6 +23,8 @@ type SimpleMarineQuizViewProps = {
   onStop: () => void
   onSwitchToCurious: () => void
   onCompleted: (score: number, total: number) => void
+  earnedAchievements?: readonly QuizAchievementProgress[]
+  history: readonly QuizHistoryEntry[]
 }
 
 export function SimpleMarineQuizView({
@@ -32,7 +38,9 @@ export function SimpleMarineQuizView({
   onOpenStatistics,
   onStop,
   onSwitchToCurious,
-  onCompleted
+  onCompleted,
+  earnedAchievements = [],
+  history
 }: SimpleMarineQuizViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
   const randomizedQuestions = useMemo(() => shuffleItems(questions), [questions])
@@ -104,6 +112,9 @@ export function SimpleMarineQuizView({
         active="quiz"
         onChange={onModeChange}
         pageTitle={t('Quizz monde')}
+        pageTitleAccessory={
+          <QuizAchievementSpotlight history={history} newlyUnlocked={earnedAchievements} />
+        }
         onOpenStatistics={onOpenStatistics}
         quizExperience="simple"
         onQuizExperienceChange={(experience) => {
@@ -174,6 +185,7 @@ export function SimpleMarineQuizView({
                 label={t('Ton score')}
                 value={`${score.toLocaleString(language, { maximumFractionDigits: 1 })} / ${randomizedQuestions.length}`}
               />
+              <QuizAchievementWins achievements={earnedAchievements} />
               <button className="quiz-next-button" type="button" onClick={onStop}>
                 {t('Retour au mode Simple')}
               </button>

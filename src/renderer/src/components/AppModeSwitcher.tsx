@@ -12,6 +12,7 @@ type AppModeSwitcherProps = {
   active: AppPrimaryMode | null
   onChange: (mode: AppPrimaryMode) => void
   pageTitle?: string
+  pageTitleAccessory?: ReactNode
   onOpenStatistics?: () => void
   onToggleFullscreen?: () => void
   pageActions?: ReactNode
@@ -58,6 +59,7 @@ export function AppModeSwitcher({
   active,
   onChange,
   pageTitle,
+  pageTitleAccessory,
   onOpenStatistics,
   onToggleFullscreen,
   pageActions,
@@ -176,6 +178,7 @@ export function AppModeSwitcher({
           <div className="app-mode-menu-content">{modeButtons}</div>
         </details>
         {pageTitle && <h1 className="app-mode-page-title">{pageTitle}</h1>}
+        {pageTitleAccessory}
       </div>
 
       {active === 'quiz' && quizExperience && onQuizExperienceChange && (
