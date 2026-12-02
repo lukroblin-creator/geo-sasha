@@ -1,18 +1,18 @@
-import type { QuizMode } from './progress'
+import type { QuizMode } from './progress.ts'
 import {
   supplementalQuizFactOptions,
   type QuizAnswers,
   type QuizClues,
   type SupplementalQuizFactSettings
-} from './quizTypes'
+} from './quizTypes.ts'
 import {
   getAvailableQuizQuestionCount,
   quizRegions,
   type QuizQuestionCount,
   type QuizRegion
-} from './countryContinents'
-import type { CountryQuizQuestionResult } from './countryQuizStats'
-import type { QuizTimingSettings } from './quizTiming'
+} from './countryContinents.ts'
+import type { CountryQuizQuestionResult } from './countryQuizStats.ts'
+import type { QuizTimingSettings } from './quizTiming.ts'
 
 export type QuizSetup = {
   region: QuizRegion
@@ -22,6 +22,8 @@ export type QuizSetup = {
   supplementalClues?: SupplementalQuizFactSettings
   supplementalAnswers?: SupplementalQuizFactSettings
   timing?: QuizTimingSettings
+  /** Includes locally mapped territories when map answers support exact targets. */
+  includeTerritories?: boolean
 }
 
 export type QuizGameMode = 'base' | 'estimation' | 'draw-borders'

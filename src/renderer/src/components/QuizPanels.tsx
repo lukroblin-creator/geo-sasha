@@ -453,7 +453,7 @@ function CountryQuizAnswerResult({
         {t('Territoire sur la carte')} : {countryAnswerText}
       </span>
       <span>
-        {t('Nom du pays')} : {countryAnswerText}
+        {t(question.isTerritory ? 'Nom du territoire' : 'Nom du pays')} : {countryAnswerText}
       </span>
       <span>
         {t('Capitale')} : {question.capitalName}
@@ -466,11 +466,15 @@ function CountryQuizAnswerResult({
           </span>
         ))}
       <span className="quiz-correct-answer-flag-row">
-        {t('Drapeau')} :{' '}
-        <img
-          src={getFlagImageSource(question.alpha2)}
-          alt={`${t('Drapeau de')} ${localizedCountryNames.of(question.alpha2) ?? question.countryName}`}
-        />
+        {question.isTerritory ? null : (
+          <>
+            {t('Drapeau')} :{' '}
+            <img
+              src={getFlagImageSource(question.alpha2)}
+              alt={`${t('Drapeau de')} ${localizedCountryNames.of(question.alpha2) ?? question.countryName}`}
+            />
+          </>
+        )}
       </span>
     </CorrectAnswerBanner>
   )
@@ -524,7 +528,7 @@ export function QuizCluesInline({
       )}
       {clues.countryName && (
         <div className="quiz-clue-card">
-          <span>{t('Nom du pays')}</span>
+          <span>{t(question.isTerritory ? 'Nom du territoire' : 'Nom du pays')}</span>
           <strong>{question.frenchCountryName}</strong>
         </div>
       )}
@@ -837,7 +841,9 @@ function CountryQuizAnswerForm({
     [
       question.countryName,
       question.frenchCountryName,
-      localizedCountryNames.of(question.alpha2) ?? '',
+      (question.isTerritory
+        ? question.frenchCountryName
+        : localizedCountryNames.of(question.alpha2)) ?? '',
       ...(question.alpha2 === 'CZ' ? ['République tchèque'] : [])
     ].some((name) => normalizeQuizAnswer(value) === normalizeQuizAnswer(name))
   const capitalCorrectionSuggestion = getCapitalAnswerCorrection(
@@ -1389,7 +1395,7 @@ export function QuizFullscreenBar({
           )}
           {!session.completed && clues.countryName && (
             <div className="quiz-fullscreen-text-clue">
-              <span>{t('Nom du pays')}</span>
+              <span>{t(question.isTerritory ? 'Nom du territoire' : 'Nom du pays')}</span>
               <strong>{question.frenchCountryName}</strong>
             </div>
           )}
@@ -1427,7 +1433,7 @@ export function QuizFullscreenBar({
                   : question.frenchCountryName}
               </span>
               <span>
-                {t('Nom du pays')} :{' '}
+                {t(question.isTerritory ? 'Nom du territoire' : 'Nom du pays')} :{' '}
                 {question.countryAnswerGroup.length > 1
                   ? question.countryAnswerGroup.map(({ name }) => name).join(', ')
                   : question.frenchCountryName}

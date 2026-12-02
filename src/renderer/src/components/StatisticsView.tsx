@@ -150,7 +150,8 @@ export function StatisticsView({
     category: 'all',
     playStyle: 'all',
     region: 'all',
-    difficulty: 'all'
+    difficulty: 'all',
+    territoryScope: 'all'
   })
 
   const rows = useMemo(() => getCountryRows(countryStats, language), [countryStats, language])
@@ -897,6 +898,24 @@ export function StatisticsView({
                       {t(label)}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label>
+                <span>{t('Portée')}</span>
+                <select
+                  aria-label={t('Filtrer par portée territoriale')}
+                  value={simpleFilters.territoryScope}
+                  onChange={(event) =>
+                    setSimpleFilters((current) => ({
+                      ...current,
+                      territoryScope: event.target
+                        .value as SimpleQuizStatisticsFilters['territoryScope']
+                    }))
+                  }
+                >
+                  <option value="all">{t('Toutes les portées')}</option>
+                  <option value="countries">{t('Pays seuls')}</option>
+                  <option value="with-territories">{t('Pays et territoires')}</option>
                 </select>
               </label>
             </div>

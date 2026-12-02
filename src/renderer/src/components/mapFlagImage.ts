@@ -67,6 +67,11 @@ function getFlagImageEntry(alpha2: string): FlagImageEntry | null {
   return entry
 }
 
+export function getLoadedFlagImage(alpha2: string): HTMLImageElement | null {
+  const entry = flagImages.get(alpha2.toUpperCase())
+  return entry?.loaded ? entry.image : null
+}
+
 export function subscribeToFlagImage(alpha2: string, listener: () => void): () => void {
   const code = alpha2.toUpperCase()
   const entry = getFlagImageEntry(code)

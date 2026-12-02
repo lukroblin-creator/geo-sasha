@@ -12,6 +12,7 @@ export type QuizPreset = {
   supplementalClues?: SupplementalQuizFactSettings
   supplementalAnswers?: SupplementalQuizFactSettings
   timing?: QuizTimingSettings
+  includeTerritories?: boolean
   gameMode?: 'base' | 'estimation' | 'draw-borders'
   estimationRegion?: QuizRegion
   estimationAlpha2s?: string[]
@@ -59,6 +60,7 @@ export function isQuizPreset(
     (preset.supplementalAnswers === undefined ||
       isSupplementalBooleanRecord(preset.supplementalAnswers, supplementalContentIds)) &&
     (preset.timing === undefined || isQuizTimingSettings(preset.timing)) &&
+    (preset.includeTerritories === undefined || typeof preset.includeTerritories === 'boolean') &&
     (preset.gameMode === undefined ||
       ['base', 'estimation', 'draw-borders'].includes(String(preset.gameMode))) &&
     (preset.estimationRegion === undefined || regions.includes(String(preset.estimationRegion))) &&

@@ -144,4 +144,21 @@ test('les statistiques simples filtrent les parties par leurs quatre réglages',
     filtered.entries.map((entry) => entry.id),
     ['simple-marine']
   )
+
+  const territoryRun = {
+    ...history[0]!,
+    id: 'simple-country-with-territories',
+    simple: { ...history[0]!.simple!, includeTerritories: true }
+  }
+  const territoryOnly = getSimpleQuizStatistics([...history, territoryRun], {
+    category: 'all',
+    playStyle: 'all',
+    region: 'all',
+    difficulty: 'all',
+    territoryScope: 'with-territories'
+  })
+  assert.deepEqual(
+    territoryOnly.entries.map(({ id }) => id),
+    ['simple-country-with-territories']
+  )
 })

@@ -1,9 +1,10 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Feature, FeatureCollection, Geometry, Point, Position } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { getFlagEdgeImages, getFlagImageLayers, subscribeToFlagImage } from './mapFlagImage'
 import {
   getGlobeVisibilityThreshold,
+  getCountryFillResolutionOpacity,
   GLOBE_TRANSITION_END_ZOOM,
   GLOBE_TRANSITION_START_ZOOM,
   isGlobeLabelVisible
@@ -36,25 +37,16 @@ type SphericalCoordinate = {
   sinLatitude: number
   cosLatitude: number
 }
-type MapCameraSnapshot = {
-  longitude: number
-  latitude: number
-  zoom: number
-  width: number
-  height: number
-}
-
 type FlagOverlayFeature = {
   key: string
-  polygons: Array<{ path: string; imageBounds: Bounds; opacity: number }>
+  polygons: Array<{
+    path: string
+    imageBounds: Bounds
+    opacity: number
+  }>
   alpha2: string | null
   sourceFeatureIds: Array<string | number>
   entityId: string | null
-}
-
-type FlagOverlayBaseline = {
-  camera: MapCameraSnapshot
-  features: FlagOverlayFeature[]
 }
 
 type FlagOverlayLabel = {
@@ -68,7 +60,6 @@ type FlagOverlayLabel = {
 type MapFlagOverlayProps = {
   map: MapLibreMap
   globeMode: boolean
-  projectionRevision: number
   revision: number
   zoom: number
   world110m: FeatureCollection<Geometry>
@@ -99,23 +90,22 @@ type MapFlagOverlayProps = {
 const boundsCache = new WeakMap<object, Bounds | null>()
 const polygonBoundsCache = new WeakMap<object, Bounds | null>()
 const sphericalCoordinateCache = new WeakMap<Position, SphericalCoordinate>()
-
 function mercatorY(latitude: number): number {
   const clampedLatitude = Math.max(-85.051129, Math.min(85.051129, latitude))
   const radians = (clampedLatitude * Math.PI) / 180
   return 0.5 - Math.log(Math.tan(Math.PI / 4 + radians / 2)) / (2 * Math.PI)
 }
 
-function getCameraSnapshot(map: MapLibreMap): MapCameraSnapshot {
-  const center = map.getCenter()
-  const canvas = map.getCanvas()
-  return {
-    longitude: center.lng,
-    latitude: center.lat,
-    zoom: map.getZoom(),
-    width: canvas.clientWidth,
-    height: canvas.clientHeight
-  }
+function mercatorLatitude(y: number): number {
+  return (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+}
+
+function interpolateMapCoordinate(from: Position, to: Position, fraction: number): Position {
+  const longitude = from[0] + getShortestLongitudeDelta(from[0], to[0]) * fraction
+  const fromY = mercatorY(from[1])
+  const toY = mercatorY(to[1])
+  const latitude = mercatorLatitude(fromY + (toY - fromY) * fraction)
+  return [longitude, latitude]
 }
 
 function getGeometryBounds(geometry: Geometry): Bounds | null {
@@ -356,7 +346,6 @@ function findVisibilityIntersection(
   toDot: number,
   context: GlobeClipContext
 ): Position {
-  const longitudeDelta = getShortestLongitudeDelta(from[0], to[0])
   let lower = 0
   let upper = 1
   const dotDelta = toDot - fromDot
@@ -364,10 +353,7 @@ function findVisibilityIntersection(
     0,
     Math.min(1, dotDelta === 0 ? 0.5 : (context.visibilityThreshold - fromDot) / dotDelta)
   )
-  const estimatedCoordinate: Position = [
-    from[0] + longitudeDelta * estimate,
-    from[1] + (to[1] - from[1]) * estimate
-  ]
+  const estimatedCoordinate = interpolateMapCoordinate(from, to, estimate)
   const estimatedDot = getHemisphereDot(estimatedCoordinate, context)
   if (Math.abs(estimatedDot - context.visibilityThreshold) < 0.0005) {
     return estimatedCoordinate
@@ -381,17 +367,14 @@ function findVisibilityIntersection(
   // made each redraw during globe movement expensive.
   for (let step = 0; step < 8; step += 1) {
     const middle = (lower + upper) / 2
-    const coordinate: Position = [
-      from[0] + longitudeDelta * middle,
-      from[1] + (to[1] - from[1]) * middle
-    ]
+    const coordinate = interpolateMapCoordinate(from, to, middle)
     const middleIsVisible = getHemisphereDot(coordinate, context) >= context.visibilityThreshold
     if (middleIsVisible === fromIsVisible) lower = middle
     else upper = middle
   }
 
   const fraction = (lower + upper) / 2
-  return [from[0] + longitudeDelta * fraction, from[1] + (to[1] - from[1]) * fraction]
+  return interpolateMapCoordinate(from, to, fraction)
 }
 
 function clipRingToVisibleGlobe(ring: Position[], context: GlobeClipContext): Position[][] {
@@ -471,6 +454,8 @@ function geometryToScreenShape(
   let south = -Infinity
 
   const paths: string[] = []
+  const curvedProjection =
+    globeClipContext !== undefined && globeClipContext.visibilityThreshold > -1
   for (const polygon of polygons) {
     const outerRings = globeClipContext
       ? clipRingToVisibleGlobe(polygon[0] ?? [], globeClipContext)
@@ -489,7 +474,8 @@ function geometryToScreenShape(
     ]
     const polygonPaths = rings.flatMap((ring) => {
       if (ring.length < 4) return []
-      const points = ring.map(([longitude, latitude]) => {
+      const coordinates = curvedProjection ? densifyProjectedRing(ring, map) : ring
+      const points = coordinates.map(([longitude, latitude]) => {
         const point = map.project([longitude, latitude])
         west = Math.min(west, point.x)
         north = Math.min(north, point.y)
@@ -508,6 +494,31 @@ function geometryToScreenShape(
   return { path, bounds: [west, north, east, south] }
 }
 
+/** Subdivide globe-projected edges until their screen curve is close to SVG's straight segments. */
+function densifyProjectedRing(ring: Position[], map: MapLibreMap): Position[] {
+  const result: Position[] = [ring[0]]
+  const maxDepth = 3
+  const maximumDeviation = 1
+
+  const subdivide = (from: Position, to: Position, depth: number): Position[] => {
+    const midpoint = interpolateMapCoordinate(from, to, 0.5)
+    const fromScreen = map.project([from[0], from[1]])
+    const toScreen = map.project([to[0], to[1]])
+    const midpointScreen = map.project([midpoint[0], midpoint[1]])
+    const deviation = Math.hypot(
+      midpointScreen.x - (fromScreen.x + toScreen.x) / 2,
+      midpointScreen.y - (fromScreen.y + toScreen.y) / 2
+    )
+    if (depth >= maxDepth || deviation <= maximumDeviation) return [to]
+    return [...subdivide(from, midpoint, depth + 1), ...subdivide(midpoint, to, depth + 1)]
+  }
+
+  for (let index = 1; index < ring.length; index += 1) {
+    result.push(...subdivide(ring[index - 1], ring[index], 0))
+  }
+  return result
+}
+
 function getVisibleScreenBounds(bounds: Bounds, map: MapLibreMap): Bounds | null {
   const visible: Bounds = [
     Math.max(0, bounds[0]),
@@ -516,12 +527,6 @@ function getVisibleScreenBounds(bounds: Bounds, map: MapLibreMap): Bounds | null
     Math.min(map.getCanvas().clientHeight, bounds[3])
   ]
   return visible[0] < visible[2] && visible[1] < visible[3] ? visible : null
-}
-
-function getResolutionOpacity(resolution: '110m' | '50m' | '10m', zoom: number): number {
-  if (resolution === '110m') return Math.max(0, Math.min(1, 3 - zoom))
-  if (resolution === '50m') return Math.max(0, Math.min(1, zoom < 3 ? zoom - 2 : 5 - zoom))
-  return Math.max(0, Math.min(1, zoom - 4))
 }
 
 function getOverlayLabelSize(zoom: number): number {
@@ -566,7 +571,6 @@ function readProperties(feature: Feature<Geometry>): Record<string, unknown> {
 export const MapFlagOverlay = memo(function MapFlagOverlay({
   map,
   globeMode,
-  projectionRevision,
   revision,
   zoom,
   world110m,
@@ -591,12 +595,8 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
 }: MapFlagOverlayProps): React.JSX.Element {
   const { skin } = useSkin()
   const overlayViewportRef = useRef<HTMLDivElement>(null)
-  const overlaySvgRef = useRef<SVGSVGElement>(null)
-  const baselineSvgRef = useRef<SVGSVGElement>(null)
-  const baseCameraRef = useRef<MapCameraSnapshot | null>(null)
-  const baselineCameraRef = useRef<MapCameraSnapshot | null>(null)
-  const fallbackCameraFrameRef = useRef<number | null>(null)
   const [cameraRevision, setCameraRevision] = useState(0)
+  const [cameraMoving, setCameraMoving] = useState(() => map.isMoving())
   const width = map.getCanvas().clientWidth
   const height = map.getCanvas().clientHeight
   const limitFlagCount = maxFlags < labels.features.length
@@ -617,6 +617,27 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- camera and map revisions are intentional invalidation signals.
     [cameraRevision, globeMode, map, revision, zoom]
   )
+
+  useEffect(() => {
+    const handleMoveStart = (): void => setCameraMoving(true)
+    const handleMoveEnd = (): void => {
+      setCameraRevision((current) => current + 1)
+      setCameraMoving(false)
+    }
+    const handleIdle = (): void => {
+      // Projection changes can end a camera transition without a final moveend.
+      setCameraRevision((current) => current + 1)
+      setCameraMoving(false)
+    }
+    map.on('movestart', handleMoveStart)
+    map.on('moveend', handleMoveEnd)
+    map.on('idle', handleIdle)
+    return () => {
+      map.off('movestart', handleMoveStart)
+      map.off('moveend', handleMoveEnd)
+      map.off('idle', handleIdle)
+    }
+  }, [map])
   const globeBoundaryPath = useMemo(
     () =>
       globeClipContext && globeClipContext.visibilityThreshold >= 0
@@ -625,177 +646,6 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- canvas size changes independently of the Map object.
     [globeClipContext, height, map, width]
   )
-
-  // Le rendu mondial 110m sert de fond temporaire pendant le déplacement.
-  // Le calque détaillé le recouvre après le recalcul limité à la zone visible.
-  const baseline = useMemo<FlagOverlayBaseline>(() => {
-    const rankedLabels = [...labels.features]
-      .sort((first, second) => first.properties.priority - second.properties.priority)
-      .slice(0, Math.max(0, Math.floor(maxFlags)))
-    const allowedEntities = new Set(
-      rankedLabels.flatMap((label) =>
-        label.properties.entityId ? [label.properties.entityId] : []
-      )
-    )
-    const allowedSources = new Set(
-      rankedLabels.flatMap((label) => {
-        const id = label.properties.sourceFeatureId
-        return id === null || id === undefined ? [] : [normalizeId(id)]
-      })
-    )
-    const features = world110m.features.flatMap((feature, index) => {
-      const geometry = feature.geometry
-      if (!geometry || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) {
-        return []
-      }
-
-      const properties = readProperties(feature)
-      const alpha2 = typeof properties.flagAlpha2 === 'string' ? properties.flagAlpha2 : null
-      if (!alpha2) return []
-
-      const sourceFeatureId =
-        typeof properties.sourceId === 'string' || typeof properties.sourceId === 'number'
-          ? properties.sourceId
-          : null
-      const entityId = typeof properties.entityId === 'string' ? properties.entityId : null
-      if (
-        limitFlagCount &&
-        ((entityId && !allowedEntities.has(entityId)) ||
-          (!entityId &&
-            (sourceFeatureId === null || !allowedSources.has(normalizeId(sourceFeatureId)))))
-      )
-        return []
-      const rawKey = String(feature.id ?? `${sourceFeatureId ?? 'feature'}-${index}`)
-
-      const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-
-      return polygons.flatMap((polygon, polygonIndex) => {
-        const screenShape = geometryToScreenShape({ type: 'Polygon', coordinates: polygon }, map)
-        if (!screenShape) return []
-
-        return [
-          {
-            key: `baseline-${rawKey.replace(/[^a-zA-Z0-9_-]/g, '-')}-${polygonIndex}`,
-            polygons: [{ path: screenShape.path, imageBounds: screenShape.bounds, opacity: 1 }],
-            alpha2,
-            sourceFeatureIds: sourceFeatureId === null ? [] : [sourceFeatureId],
-            entityId
-          }
-        ]
-      })
-    })
-
-    return { camera: getCameraSnapshot(map), features }
-    // Canvas and projection revisions invalidate geometry generated from MapLibre's mutable state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- these are external refresh signals.
-  }, [
-    globeMode,
-    height,
-    labels,
-    limitFlagCount,
-    map,
-    maxFlags,
-    projectionRevision,
-    width,
-    world110m
-  ])
-
-  useLayoutEffect(() => {
-    baselineCameraRef.current = baseline.camera
-    if (baselineSvgRef.current) {
-      baselineSvgRef.current.style.transform = 'none'
-      baselineSvgRef.current.style.opacity = '0'
-    }
-  }, [baseline])
-
-  useLayoutEffect(() => {
-    baseCameraRef.current = getCameraSnapshot(map)
-    if (overlaySvgRef.current) overlaySvgRef.current.style.transform = 'none'
-    if (baselineSvgRef.current) baselineSvgRef.current.style.opacity = '0'
-  }, [cameraRevision, map, revision, zoom])
-
-  useEffect(() => {
-    const updateOverlayTransform = (): void => {
-      const overlaySvg = overlaySvgRef.current
-      const baseCamera = baseCameraRef.current
-      const baselineSvg = baselineSvgRef.current
-      const baselineCamera = baselineCameraRef.current
-      if (!overlaySvg || !baseCamera) return
-
-      const camera = getCameraSnapshot(map)
-      if (globeMode && zoom < GLOBE_TRANSITION_START_ZOOM) {
-        // Les transformations affines ne suivent pas la courbure du globe.
-        // Le calque détaillé est recalculé régulièrement pendant le déplacement.
-        overlaySvg.style.transform = 'none'
-        if (baselineSvg) {
-          baselineSvg.style.transform = 'none'
-          baselineSvg.style.opacity = '0'
-        }
-        return
-      }
-
-      const updateSvgTransform = (
-        svg: SVGSVGElement | null,
-        referenceCamera: MapCameraSnapshot | null
-      ): void => {
-        if (!svg || !referenceCamera) return
-
-        if (
-          camera.width !== referenceCamera.width ||
-          camera.height !== referenceCamera.height ||
-          Math.abs(map.getBearing()) > 0.00001 ||
-          Math.abs(map.getPitch()) > 0.00001
-        ) {
-          svg.style.transform = 'none'
-          return
-        }
-
-        const scale = 2 ** (camera.zoom - referenceCamera.zoom)
-        const worldSize = 512 * 2 ** camera.zoom
-        const translateX = ((referenceCamera.longitude - camera.longitude) / 360) * worldSize
-        const translateY =
-          (mercatorY(referenceCamera.latitude) - mercatorY(camera.latitude)) * worldSize
-        const transform = `translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0) scale(${scale.toFixed(6)})`
-        if (svg.style.transform !== transform) svg.style.transform = transform
-      }
-
-      if (map.isMoving() && baselineSvg && baselineSvg.style.opacity !== '1') {
-        baselineSvg.style.opacity = '1'
-      }
-      updateSvgTransform(baselineSvg, baselineCamera)
-
-      if (
-        camera.width !== baseCamera.width ||
-        camera.height !== baseCamera.height ||
-        Math.abs(map.getBearing()) > 0.00001 ||
-        Math.abs(map.getPitch()) > 0.00001
-      ) {
-        overlaySvg.style.transform = 'none'
-        if (
-          camera.width === baseCamera.width &&
-          camera.height === baseCamera.height &&
-          (Math.abs(map.getBearing()) > 0.00001 || Math.abs(map.getPitch()) > 0.00001) &&
-          fallbackCameraFrameRef.current === null
-        ) {
-          fallbackCameraFrameRef.current = window.requestAnimationFrame(() => {
-            fallbackCameraFrameRef.current = null
-            setCameraRevision((current) => current + 1)
-          })
-        }
-        return
-      }
-
-      updateSvgTransform(overlaySvg, baseCamera)
-    }
-
-    map.on('render', updateOverlayTransform)
-    return () => {
-      map.off('render', updateOverlayTransform)
-      if (fallbackCameraFrameRef.current !== null) {
-        window.cancelAnimationFrame(fallbackCameraFrameRef.current)
-      }
-    }
-  }, [globeMode, map, zoom])
 
   const overlayFeatures = useMemo<FlagOverlayFeature[]>(() => {
     const rankedLabels = [...labels.features]
@@ -830,7 +680,10 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
     const groupedFeatures = new Map<string, FlagOverlayFeature>()
 
     for (const { dataset, id: resolutionId } of resolutions) {
-      const resolutionOpacity = getResolutionOpacity(resolutionId as '110m' | '50m' | '10m', zoom)
+      const resolutionOpacity = getCountryFillResolutionOpacity(
+        resolutionId as '110m' | '50m' | '10m',
+        zoom
+      )
       if (resolutionOpacity <= 0) continue
       dataset.features.forEach((feature, index) => {
         const geometry = feature.geometry
@@ -922,17 +775,12 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
     world50m,
     zoom
   ])
-
-  const allFlagFeatures = useMemo(
-    () => [...baseline.features, ...overlayFeatures],
-    [baseline.features, overlayFeatures]
-  )
   const visibleFlagCodes = useMemo(
     () =>
       Array.from(
-        new Set(allFlagFeatures.flatMap((feature) => (feature.alpha2 ? [feature.alpha2] : [])))
+        new Set(overlayFeatures.flatMap((feature) => (feature.alpha2 ? [feature.alpha2] : [])))
       ),
-    [allFlagFeatures]
+    [overlayFeatures]
   )
   const [flagImageRevision, setFlagImageRevision] = useState(0)
   const flagImageRefreshTimeoutRef = useRef<number | null>(null)
@@ -966,7 +814,7 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
   const flagImageLayers = useMemo(
     () =>
       new Map(
-        allFlagFeatures.flatMap((feature) =>
+        overlayFeatures.flatMap((feature) =>
           feature.alpha2
             ? [
                 [
@@ -977,7 +825,7 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
                     layers: getFlagImageLayers(
                       feature.alpha2!,
                       polygon.imageBounds,
-                      getFlagEdgeImages(feature.alpha2!)
+                      globeMode ? null : getFlagEdgeImages(feature.alpha2!)
                     )
                   }))
                 ] as const
@@ -986,7 +834,7 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
         )
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a loaded flag image triggers this explicit cache refresh.
-    [allFlagFeatures, flagImageRevision]
+    [globeMode, overlayFeatures, flagImageRevision]
   )
 
   const overlayLabels = useMemo<FlagOverlayLabel[]>(() => {
@@ -1120,69 +968,13 @@ export const MapFlagOverlay = memo(function MapFlagOverlay({
     <div
       ref={overlayViewportRef}
       className="map-flag-overlay-viewport"
-      style={{ opacity: overlayOpacity, zIndex: overlayZIndex }}
+      style={{
+        opacity: cameraMoving ? 0 : overlayOpacity,
+        visibility: cameraMoving ? 'hidden' : 'visible',
+        zIndex: overlayZIndex
+      }}
     >
       <svg
-        ref={baselineSvgRef}
-        className="map-flag-overlay map-flag-overlay-baseline"
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        aria-hidden="true"
-        style={{ opacity: 0 }}
-      >
-        <defs>
-          {globeBoundaryPath && (
-            <clipPath id="map-flag-globe-boundary-baseline" clipPathUnits="userSpaceOnUse">
-              <path d={globeBoundaryPath} />
-            </clipPath>
-          )}
-          {baseline.features.flatMap((feature) =>
-            feature.polygons.map(({ path }, index) => (
-              <clipPath
-                key={`${feature.key}-${index}`}
-                id={`map-flag-clip-baseline-${feature.key}-${index}`}
-                clipPathUnits="userSpaceOnUse"
-              >
-                <path d={path} fillRule="evenodd" clipRule="evenodd" />
-              </clipPath>
-            ))
-          )}
-        </defs>
-
-        <g clipPath={globeBoundaryPath ? 'url(#map-flag-globe-boundary-baseline)' : undefined}>
-          {baseline.features.map((feature) => (
-            <g key={feature.key}>
-              {(flagImageLayers.get(feature.key) ?? []).map(({ clipId, layers }) => (
-                <g key={clipId} clipPath={`url(#map-flag-clip-baseline-${clipId})`}>
-                  {layers.map((layer) => (
-                    <image
-                      key={layer.key}
-                      href={layer.href}
-                      x={layer.x}
-                      y={layer.y}
-                      width={layer.width}
-                      height={layer.height}
-                      preserveAspectRatio="none"
-                    />
-                  ))}
-                </g>
-              ))}
-              {isWrongAnswer(feature) &&
-                feature.polygons.map(({ path }, index) => (
-                  <path
-                    key={`wrong-answer-${wrongAnswerTarget?.id}-${feature.key}-${index}`}
-                    className="map-wrong-answer-highlight"
-                    d={path}
-                  />
-                ))}
-            </g>
-          ))}
-        </g>
-      </svg>
-
-      <svg
-        ref={overlaySvgRef}
         className="map-flag-overlay"
         width={width}
         height={height}

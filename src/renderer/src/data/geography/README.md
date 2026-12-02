@@ -23,6 +23,11 @@ Natural Earth d'origine et ses index. Les collections `world110mMap`,
 `world50mMap` et `world10mMap` regroupent ensuite les polygones liés par entité
 pour que la carte puisse sélectionner et colorer un territoire séparément. Les
 points d'étiquette continuent d'être calculés depuis les collections d'origine.
+Les polygones nationaux sans lien géométrique explicite reçoivent leur
+identifiant pays depuis `countryCatalog.json`; les liens de territoire par
+polygone restent prioritaires lorsqu'un pays souverain et un territoire
+partagent le même identifiant source. Ainsi, chaque pays et territoire conserve
+une identité stable dans les interactions cartographiques et les quiz.
 Les index de `sourcePolygonIndex` doivent être vérifiés dans chaque résolution :
 leur ordre peut différer d'un fichier Natural Earth à l'autre.
 
@@ -38,3 +43,10 @@ les îles principales et archipels nommés, pas chaque rocher ou îlet.
 tracé, l’aire sphérique d’un polygone et les conversions d’unités utilisées par
 l’outil de mesure de l’Exploration. Les segments rendus sont séparés au passage
 de l’antiméridien ; les points restent stockés en longitude et latitude.
+
+`timeZones.json` embarque l’aperçu mondial Natural Earth 10m des fuseaux
+horaires. C’est une couche cartographique hors ligne, pas un service d’heure
+civile à jour : les décalages proviennent principalement d’une carte source de
+2012 et ne décrivent pas les changements d’heure saisonniers.
+`mapReferenceLayers.ts` calcule hors ligne la grille longitude/latitude ainsi
+que l’équateur, les tropiques et les cercles polaires.

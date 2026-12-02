@@ -1,6 +1,6 @@
-import world110mData from 'world-atlas/countries-110m.json'
-import world50mData from 'world-atlas/countries-50m.json'
-import world10mData from 'world-atlas/countries-10m.json'
+import world110mData from 'world-atlas/countries-110m.json' with { type: 'json' }
+import world50mData from 'world-atlas/countries-50m.json' with { type: 'json' }
+import world10mData from 'world-atlas/countries-10m.json' with { type: 'json' }
 
 import { feature } from 'topojson-client'
 
@@ -9,6 +9,11 @@ import { fixGeoJson } from 'antimeridian-ts'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
+import countryCatalog from './quiz/countryCatalog.json' with { type: 'json' }
+import {
+  createCountryEntityIdBySourceFeatureId,
+  resolveMapEntityId
+} from './geography/mapEntityIdentity'
 
 import {
   getGeometryLinkBySourceFeature,
@@ -21,6 +26,8 @@ const worldDatasets = {
   '50m': world50mData,
   '10m': world10mData
 }
+
+const countryEntityIdBySourceFeatureId = createCountryEntityIdBySourceFeatureId(countryCatalog)
 
 const vaticanTemplateGeometry = (() => {
   const topology = world50mData as unknown as Topology
@@ -187,7 +194,11 @@ function prepareWorldDataset(
           worldAtlasId,
           sourceId: sourceId ?? null,
           sourceName: name,
-          entityId: geometryLink?.entityId ?? null,
+          entityId: resolveMapEntityId(
+            geometryLink?.entityId,
+            sourceId,
+            countryEntityIdBySourceFeatureId
+          ),
           polygonEntityIds: geometryLinks.reduce<Record<string, string>>(
             (entitiesByPolygon, link) => {
               if (link.sourcePolygonIndex !== undefined) {

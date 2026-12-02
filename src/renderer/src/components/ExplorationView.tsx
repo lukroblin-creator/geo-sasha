@@ -23,6 +23,7 @@ import { mountainRanges } from '../data/geography/physical/mountainRanges'
 import { listExplorationViews } from '../data/geography/explorationViews'
 import countryCatalog from '../data/quiz/countryCatalog.json'
 import { getContinentIdForCountry, quizRegions } from '../data/quiz/countryContinents'
+import { WORLD_BASE_ZOOM } from './mapProjectionUtils'
 import {
   defaultMapLayerOpacities,
   defaultMapLayerOrder,
@@ -50,6 +51,10 @@ type SavedExplorationView = {
   showBorders: boolean
   showTerritories: boolean
   showLabels: boolean
+  showTimeZones?: boolean
+  showTimeZoneLabels?: boolean
+  showCoordinates?: boolean
+  showReferenceParallels?: boolean
   showMarineLabels?: boolean
   showMarineBorders?: boolean
   showFlagTerritories: boolean
@@ -154,6 +159,10 @@ export function ExplorationView({
   const [showBorders, setShowBorders] = useState(true)
   const [showTerritories, setShowTerritories] = useState(true)
   const [showLabels, setShowLabels] = useState(false)
+  const [showTimeZones, setShowTimeZones] = useState(false)
+  const [showTimeZoneLabels, setShowTimeZoneLabels] = useState(false)
+  const [showCoordinates, setShowCoordinates] = useState(false)
+  const [showReferenceParallels, setShowReferenceParallels] = useState(false)
   const [showMarineLabels, setShowMarineLabels] = useState(false)
   const [showMarineBorders, setShowMarineBorders] = useState(false)
   const [showFlagTerritories, setShowFlagTerritories] = useState(false)
@@ -196,6 +205,10 @@ export function ExplorationView({
     showBorders: true,
     showTerritories: true,
     showLabels: false,
+    showTimeZones: false,
+    showTimeZoneLabels: false,
+    showCoordinates: false,
+    showReferenceParallels: false,
     showMarineLabels: false,
     showMarineBorders: false,
     showFlagTerritories: false,
@@ -216,7 +229,7 @@ export function ExplorationView({
     camera: {
       longitude: 0,
       latitude: 0,
-      zoom: 1.5,
+      zoom: WORLD_BASE_ZOOM,
       bearing: 0,
       pitch: 0,
       roll: 0,
@@ -250,7 +263,7 @@ export function ExplorationView({
   const [cameraView, setCameraView] = useState({
     longitude: 0,
     latitude: 0,
-    zoom: 1.5,
+    zoom: WORLD_BASE_ZOOM,
     bearing: 0,
     pitch: 0,
     roll: 0,
@@ -286,6 +299,10 @@ export function ExplorationView({
       showBorders,
       showTerritories,
       showLabels,
+      showTimeZones,
+      showTimeZoneLabels,
+      showCoordinates,
+      showReferenceParallels,
       showMarineLabels,
       showMarineBorders,
       showFlagTerritories,
@@ -318,6 +335,10 @@ export function ExplorationView({
     setShowBorders(view.showBorders)
     setShowTerritories(view.showTerritories)
     setShowLabels(view.showLabels)
+    setShowTimeZones(view.showTimeZones ?? false)
+    setShowTimeZoneLabels(view.showTimeZoneLabels ?? false)
+    setShowCoordinates(view.showCoordinates ?? false)
+    setShowReferenceParallels(view.showReferenceParallels ?? false)
     setShowMarineLabels(view.showMarineLabels ?? false)
     setShowMarineBorders(view.showMarineBorders ?? false)
     setShowFlagTerritories(view.showFlagTerritories)
@@ -423,6 +444,22 @@ export function ExplorationView({
     setFocusEntityRequest({ entityId, sequence: focusSequenceRef.current })
   }
   const toggleLayer = (id: string, enabled: boolean): void => {
+    if (id === 'timeZones') {
+      setShowTimeZones(enabled)
+      return
+    }
+    if (id === 'timeZoneLabels') {
+      setShowTimeZoneLabels(enabled)
+      return
+    }
+    if (id === 'coordinates') {
+      setShowCoordinates(enabled)
+      return
+    }
+    if (id === 'referenceParallels') {
+      setShowReferenceParallels(enabled)
+      return
+    }
     if (id === 'summits') {
       setShowSummits(enabled)
       if (enabled && layerDensities.mountains === 0) {
@@ -667,6 +704,41 @@ export function ExplorationView({
             enabled: showLabels,
             density: layerDensities.labels,
             maximum: mapLayerDensityMaximums.labels
+          },
+          {
+            id: 'timeZones',
+            label: 'Fuseaux horaires',
+            enabled: showTimeZones,
+            density: 0,
+            maximum: 0,
+            hideSummary: true,
+            subLayer: {
+              id: 'timeZoneLabels',
+              label: 'Valeurs UTC',
+              enabled: showTimeZoneLabels,
+              density: 0,
+              maximum: 0,
+              showDensity: false
+            },
+            title: 'Afficher les limites générales des fuseaux horaires et leur décalage UTC'
+          },
+          {
+            id: 'coordinates',
+            label: 'Longitude / latitude',
+            enabled: showCoordinates,
+            density: 0,
+            maximum: 0,
+            border: true,
+            title: 'Afficher une grille géographique tous les 15 degrés'
+          },
+          {
+            id: 'referenceParallels',
+            label: 'Équateur et tropiques',
+            enabled: showReferenceParallels,
+            density: 0,
+            maximum: 0,
+            border: true,
+            title: 'Afficher l’équateur, les tropiques et les cercles polaires'
           },
           {
             id: 'marineLabels',
@@ -961,6 +1033,10 @@ export function ExplorationView({
               showBorders={showBorders}
               showTerritories={showTerritories}
               showLabels={showLabels}
+              showTimeZones={showTimeZones}
+              showTimeZoneLabels={showTimeZoneLabels}
+              showCoordinates={showCoordinates}
+              showReferenceParallels={showReferenceParallels}
               showMarineLabels={showMarineLabels}
               showMarineBorders={showMarineBorders}
               measurementToolAvailable

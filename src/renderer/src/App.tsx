@@ -21,6 +21,7 @@ import {
 import { SimpleQuizSetup } from './components/SimpleQuizSetup'
 import { QuizAchievementSpotlight } from './components/QuizAchievementCelebration'
 import { SimpleMarineQuizView } from './components/SimpleMarineQuizView'
+import { GeographicFeatureQuizView } from './components/GeographicFeatureQuizView'
 import { CountryKnowledgeQuizView } from './components/CountryKnowledgeQuizView'
 import { CountryComparatorView } from './components/CountryComparatorView'
 import { EstimationQuizView } from './components/EstimationQuizView'
@@ -63,6 +64,7 @@ import {
 import {
   getAvailableQuizQuestionCount,
   getQuizQuestionsForRegion,
+  shouldUseQuizBaseRegion,
   quizRegions,
   type QuizQuestionCount,
   type QuizRegion,
@@ -76,6 +78,12 @@ import {
   type SimpleQuizPlayStyle
 } from './data/quiz/simpleQuiz'
 import type { SimpleMarineQuizQuestion } from './data/quiz/simpleMarineQuiz'
+import {
+  createGeographicFeatureQuestions,
+  type GeographicFeatureAnswerStyle,
+  type GeographicFeatureQuizKind,
+  type GeographicFeatureQuizQuestion
+} from './data/quiz/geographicFeatureQuiz'
 import { loadQuizProgress, saveCompletedQuiz, type QuizMode } from './data/quiz/progress'
 import {
   loadCountryQuizStats,
@@ -85,6 +93,13 @@ import {
 import { getMapProximityResult, type MapProximityResult } from './data/quiz/mapProximity'
 import { getExplorationDetails } from './data/geography/exploration'
 import countryCatalog from './data/quiz/countryCatalog.json'
+import { world10mMap } from './data/world'
+import { getCountryEntityId } from './data/geography/entities'
+import {
+  combineMapQuizQuestionPools,
+  createTerritoryMapQuizQuestions,
+  quizQuestionAcceptsMapEntity
+} from './data/quiz/territoryQuiz'
 import { activateUndoScope, undoActiveScope } from './data/undo'
 import {
   loadDefaultQuizPresetId,
@@ -140,6 +155,10 @@ type MapLayerId =
   | 'labels'
   | 'marineLabels'
   | 'marineBorders'
+  | 'timeZones'
+  | 'timeZoneLabels'
+  | 'coordinates'
+  | 'referenceParallels'
   | 'flags'
   | 'summits'
 type MapLayerVisibility = Record<MapLayerId, boolean>
@@ -166,6 +185,37 @@ function normalizeCountrySearchText(value: string): string {
     .trim()
 }
 
+function requiredAnySupplementalContent(
+  settings: SupplementalQuizFactSettings | undefined
+): boolean {
+  return Object.values(settings ?? {}).some(Boolean)
+}
+
+function getCompatibleTerritoryQuestionCount(
+  language: 'en' | 'fr' | 'es',
+  region: QuizRegion,
+  clues: QuizClues,
+  answers: QuizAnswers,
+  supplementalClues?: SupplementalQuizFactSettings,
+  supplementalAnswers?: SupplementalQuizFactSettings
+): number {
+  return createTerritoryMapQuizQuestions(
+    language,
+    {
+      region,
+      countryNameClue: clues.countryName,
+      capitalClue: clues.capital,
+      flagClue: clues.flag,
+      onlyMapAnswer:
+        answers.countryOnMap && !answers.countryName && !answers.capital && !answers.flag,
+      hasSupplementalContent:
+        requiredAnySupplementalContent(supplementalClues) ||
+        requiredAnySupplementalContent(supplementalAnswers)
+    },
+    world10mMap.features
+  ).length
+}
+
 const mapLayerOptions: {
   id: MapLayerId
   label: string
@@ -180,6 +230,25 @@ const mapLayerOptions: {
     title: 'Afficher ou masquer les frontières des pays et territoires'
   },
   { id: 'labels', label: 'Noms des pays', available: true },
+  {
+    id: 'timeZones',
+    label: 'Fuseaux horaires',
+    available: true,
+    title: 'Afficher les limites générales des fuseaux horaires et leur décalage UTC',
+    subLayer: { id: 'timeZoneLabels', label: 'Valeurs UTC', showDensity: false }
+  },
+  {
+    id: 'coordinates',
+    label: 'Longitude / latitude',
+    available: true,
+    title: 'Afficher une grille géographique tous les 15 degrés'
+  },
+  {
+    id: 'referenceParallels',
+    label: 'Équateur et tropiques',
+    available: true,
+    title: 'Afficher l’équateur, les tropiques et les cercles polaires'
+  },
   {
     id: 'marineLabels',
     label: 'Mer/Océans',
@@ -244,6 +313,7 @@ function App(): React.JSX.Element {
     | 'country-quiz'
     | 'comparator'
     | 'simple-marine'
+    | 'geographic-feature-quiz'
   const [appView, setAppView] = useState<AppView>('quiz')
   const [quizExperience, setQuizExperience] = useState<QuizExperience>('curious')
   const curiousQuizSettingsRef = useRef<{
@@ -254,6 +324,7 @@ function App(): React.JSX.Element {
     timing: QuizTimingSettings
     supplementalClues: SupplementalQuizFactSettings
     supplementalAnswers: SupplementalQuizFactSettings
+    includeTerritories: boolean
     selectedPresetId: string
   } | null>(null)
   const [activeSimpleQuiz, setActiveSimpleQuiz] = useState<{
@@ -263,12 +334,27 @@ function App(): React.JSX.Element {
     choiceCount: number
     showChoicesAtStart: boolean
     eligibleAlpha2s: string[]
+    eligibleTerritoryEntityIds: string[]
     simple: QuizHistorySimpleSettings
   } | null>(null)
   const [simpleMarineConfiguration, setSimpleMarineConfiguration] = useState<{
     questions: SimpleMarineQuizQuestion[]
     simple: QuizHistorySimpleSettings
   } | null>(null)
+  const [geographicFeatureConfiguration, setGeographicFeatureConfiguration] = useState<{
+    kind: GeographicFeatureQuizKind
+    questions: GeographicFeatureQuizQuestion[]
+    answerStyle: GeographicFeatureAnswerStyle
+    difficulty: SimpleQuizDifficulty
+    region: QuizRegion
+  } | null>(null)
+  const [quizFeatureKind, setQuizFeatureKind] = useState<GeographicFeatureQuizKind | 'countries'>(
+    'countries'
+  )
+  const [geographicFeatureDifficulty, setGeographicFeatureDifficulty] =
+    useState<SimpleQuizDifficulty>('easy')
+  const [geographicFeatureAnswerStyle, setGeographicFeatureAnswerStyle] =
+    useState<GeographicFeatureAnswerStyle>('choices')
   const [simpleChoicesVisible, setSimpleChoicesVisible] = useState(false)
   const [simpleEliminatedFeatureIds, setSimpleEliminatedFeatureIds] = useState<number[]>([])
   const [statisticsReturnView, setStatisticsReturnView] =
@@ -292,6 +378,10 @@ function App(): React.JSX.Element {
     labels: false,
     marineLabels: false,
     marineBorders: false,
+    timeZones: false,
+    timeZoneLabels: false,
+    coordinates: false,
+    referenceParallels: false,
     flags: false
   })
   const [mapLayerDensities, setMapLayerDensities] =
@@ -335,7 +425,17 @@ function App(): React.JSX.Element {
     initialDefaultQuizPreset
       ? Math.min(
           initialDefaultQuizPreset.questionCount,
-          getAvailableQuizQuestionCount(initialDefaultQuizPreset.region)
+          getAvailableQuizQuestionCount(initialDefaultQuizPreset.region) +
+            (initialDefaultQuizPreset.includeTerritories
+              ? getCompatibleTerritoryQuestionCount(
+                  language,
+                  initialDefaultQuizPreset.region,
+                  initialDefaultQuizPreset.clues,
+                  initialDefaultQuizPreset.answers,
+                  initialDefaultQuizPreset.supplementalClues,
+                  initialDefaultQuizPreset.supplementalAnswers
+                )
+              : 0)
         )
       : 10
   )
@@ -353,6 +453,9 @@ function App(): React.JSX.Element {
   )
   const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>(
     initialDefaultQuizPreset?.answers ?? flagPresetAnswers
+  )
+  const [quizIncludeTerritories, setQuizIncludeTerritories] = useState(
+    initialDefaultQuizPreset?.includeTerritories ?? false
   )
   const [supplementalQuizClues, setSupplementalQuizClues] = useState<SupplementalQuizFactSettings>(
     initialDefaultQuizPreset?.supplementalClues ?? {}
@@ -446,7 +549,8 @@ function App(): React.JSX.Element {
     return createRunSnapshot(
       setup.region,
       [
-        `${t('Nombre de pays')} : ${Math.min(setup.questionCount, getAvailableQuizQuestionCount(setup.region))}`,
+        `${t('Nombre de questions')} : ${setup.questionCount}`,
+        ...(setup.includeTerritories ? [t('Territoires inclus dans la partie')] : []),
         `${t('Indices')} : ${clueLabels.join(', ') || '—'}`,
         `${t('Réponses')} : ${answerLabels.join(', ') || '—'}`,
         ...(effectiveTiming.mode === 'none'
@@ -461,11 +565,12 @@ function App(): React.JSX.Element {
       {
         gameMode: 'base',
         region: setup.region,
-        questionCount: Math.min(setup.questionCount, getAvailableQuizQuestionCount(setup.region)),
+        questionCount: setup.questionCount,
         clues: setup.clues,
         answers: setup.answers,
         supplementalClues,
-        supplementalAnswers
+        supplementalAnswers,
+        includeTerritories: Boolean(setup.includeTerritories)
       },
       effectiveTiming,
       {
@@ -486,7 +591,8 @@ function App(): React.JSX.Element {
           ...Object.entries(supplementalAnswers)
             .filter(([, enabled]) => enabled)
             .map(([id]) => id)
-        ]
+        ],
+        includeTerritories: Boolean(setup.includeTerritories)
       }
     )
   }
@@ -635,7 +741,17 @@ function App(): React.JSX.Element {
     }
     const expectedQuestionCount = Math.min(
       selectedPreset.questionCount,
-      getAvailableQuizQuestionCount(selectedPreset.region)
+      getAvailableQuizQuestionCount(selectedPreset.region) +
+        (selectedPreset.includeTerritories
+          ? getCompatibleTerritoryQuestionCount(
+              language,
+              selectedPreset.region,
+              selectedPreset.clues,
+              selectedPreset.answers,
+              selectedPreset.supplementalClues,
+              selectedPreset.supplementalAnswers
+            )
+          : 0)
     )
     const presetMode = selectedPreset.gameMode ?? 'base'
     const sameList = (first: string[], second: string[]): boolean =>
@@ -929,7 +1045,21 @@ function App(): React.JSX.Element {
     }
   }, [bindings])
 
-  const maxQuizQuestionCount = selectedQuizCountry ? 1 : getAvailableQuizQuestionCount(quizRegion)
+  const configuredTerritoryQuestionCount =
+    quizGameMode === 'base' && quizFeatureKind === 'countries'
+      ? getCompatibleTerritoryQuestionCount(
+          language,
+          quizRegion,
+          quizClues,
+          quizAnswers,
+          supplementalQuizClues,
+          supplementalQuizAnswers
+        )
+      : 0
+  const maxQuizQuestionCount = selectedQuizCountry
+    ? 1
+    : getAvailableQuizQuestionCount(quizRegion) +
+      (quizIncludeTerritories ? configuredTerritoryQuestionCount : 0)
   const quizCountProgress =
     ((Math.min(quizQuestionCount, maxQuizQuestionCount) - 1) /
       Math.max(1, maxQuizQuestionCount - 1)) *
@@ -1091,7 +1221,7 @@ function App(): React.JSX.Element {
     ? getExplorationDetails(
         currentQuizQuestion.sourceFeatureId,
         currentQuizQuestion.frenchCountryName,
-        null
+        currentQuizQuestion.entityId ?? null
       )
     : null
   const reviewQuizCountry = reviewQuizCountryAlpha2
@@ -1110,7 +1240,19 @@ function App(): React.JSX.Element {
 
   const handleQuizRegionChange = (region: QuizRegion): void => {
     setQuizRegion(region)
-    setQuizQuestionCount((current) => Math.min(current, getAvailableQuizQuestionCount(region)))
+    const territoryCount = quizIncludeTerritories
+      ? getCompatibleTerritoryQuestionCount(
+          language,
+          region,
+          quizClues,
+          quizAnswers,
+          supplementalQuizClues,
+          supplementalQuizAnswers
+        )
+      : 0
+    setQuizQuestionCount((current) =>
+      Math.min(current, getAvailableQuizQuestionCount(region) + territoryCount)
+    )
   }
 
   const startCountryQuiz = (alpha2: string): void => {
@@ -1215,7 +1357,8 @@ function App(): React.JSX.Element {
     clearSelectedPreset = false,
     presetOverride?: QuizPreset,
     eligibleAlpha2s?: readonly string[],
-    simpleSettings?: QuizHistorySimpleSettings
+    simpleSettings?: QuizHistorySimpleSettings,
+    eligibleTerritoryEntityIds?: readonly string[]
   ): void => {
     const selectedTiming = setup.timing ?? quizTiming
     const hasClue =
@@ -1232,7 +1375,19 @@ function App(): React.JSX.Element {
     setRecentCorrectMapAnswer(null)
     borderlessMapPrecisionRef.current = { total: 0, samples: 0 }
 
-    const questionCount = Math.min(setup.questionCount, getAvailableQuizQuestionCount(setup.region))
+    const availableCountryQuestionCount = getAvailableQuizQuestionCount(setup.region)
+    const availableTerritoryQuestionCount = setup.includeTerritories
+      ? getCompatibleTerritoryQuestionCount(
+          language,
+          setup.region,
+          setup.clues,
+          setup.answers,
+          setup.supplementalClues,
+          setup.supplementalAnswers
+        )
+      : 0
+    const availableQuestionCount = availableCountryQuestionCount + availableTerritoryQuestionCount
+    const questionCount = Math.min(setup.questionCount, availableQuestionCount)
     const candidatePreset =
       presetOverride ??
       (!clearSelectedPreset
@@ -1241,12 +1396,10 @@ function App(): React.JSX.Element {
     const matchedPreset =
       candidatePreset &&
       candidatePreset.region === setup.region &&
-      Math.min(
-        candidatePreset.questionCount,
-        getAvailableQuizQuestionCount(candidatePreset.region)
-      ) === questionCount &&
+      Math.min(candidatePreset.questionCount, availableQuestionCount) === questionCount &&
       JSON.stringify(candidatePreset.clues) === JSON.stringify(setup.clues) &&
       JSON.stringify(candidatePreset.answers) === JSON.stringify(setup.answers) &&
+      Boolean(candidatePreset.includeTerritories) === Boolean(setup.includeTerritories) &&
       JSON.stringify(candidatePreset.timing ?? noQuizTiming) === JSON.stringify(selectedTiming) &&
       matchesSupplementalQuizSettings(candidatePreset.supplementalClues, setup.supplementalClues) &&
       matchesSupplementalQuizSettings(
@@ -1256,8 +1409,43 @@ function App(): React.JSX.Element {
         ? candidatePreset
         : undefined
     const eligibleCountries = eligibleAlpha2s ? new Set(eligibleAlpha2s) : null
-    const generatedQuestions = createCountryQuizQuestions(language).filter(
-      (question) => !eligibleCountries || eligibleCountries.has(question.alpha2)
+    const eligibleTerritories = eligibleTerritoryEntityIds
+      ? new Set(eligibleTerritoryEntityIds)
+      : null
+    const countryQuestions = createCountryQuizQuestions(language).map((question) => ({
+      ...question,
+      entityId: getCountryEntityId(question.alpha2)
+    }))
+    const includeTerritoryQuestions = Boolean(setup.includeTerritories)
+    const territoryQuestions = includeTerritoryQuestions
+      ? createTerritoryMapQuizQuestions(
+          language,
+          {
+            region: setup.region,
+            countryNameClue: setup.clues.countryName,
+            capitalClue: setup.clues.capital,
+            flagClue: setup.clues.flag,
+            onlyMapAnswer:
+              setup.answers.countryOnMap &&
+              !setup.answers.countryName &&
+              !setup.answers.capital &&
+              !setup.answers.flag,
+            hasSupplementalContent:
+              requiredAnySupplementalContent(setup.supplementalClues) ||
+              requiredAnySupplementalContent(setup.supplementalAnswers)
+          },
+          world10mMap.features
+        )
+      : []
+    const generatedQuestions = combineMapQuizQuestionPools(
+      countryQuestions,
+      territoryQuestions,
+      includeTerritoryQuestions
+    ).filter((question) =>
+      question.isTerritory
+        ? !eligibleTerritories ||
+          Boolean(question.entityId && eligibleTerritories.has(question.entityId))
+        : !eligibleCountries || eligibleCountries.has(question.alpha2)
     )
     const requiredSupplementalClues = supplementalQuizFactOptions.filter(
       ({ id }) => setup.supplementalClues?.[id]
@@ -1312,6 +1500,7 @@ function App(): React.JSX.Element {
         countryAnswerGroup: matchingCountries.map((country) => ({
           alpha2: country.alpha2,
           sourceFeatureId: country.sourceFeatureId,
+          entityId: country.entityId,
           name: localizedCountryNames.of(country.alpha2) ?? country.countryName
         }))
       }
@@ -1333,7 +1522,17 @@ function App(): React.JSX.Element {
               ) === index
           )
         : groupedQuestions
-    const quizQuestions = getQuizQuestionsForRegion(questionsForRun, setup.region, questionCount)
+    const regionQuestionCount = getQuizQuestionsForRegion(
+      questionsForRun,
+      setup.region,
+      Number.MAX_SAFE_INTEGER
+    ).length
+    const effectiveQuestionCount = Math.min(setup.questionCount, regionQuestionCount)
+    const quizQuestions = getQuizQuestionsForRegion(
+      questionsForRun,
+      setup.region,
+      effectiveQuestionCount
+    )
     if (!quizQuestions.length) return
 
     const runSetup = { ...setup, timing: selectedTiming, questionCount: quizQuestions.length }
@@ -1344,9 +1543,10 @@ function App(): React.JSX.Element {
     setReviewQuizCountryAlpha2(null)
     setQuizRegion(setup.region)
     setQuizGameMode('base')
-    setQuizQuestionCount(questionCount)
+    setQuizQuestionCount(quizQuestions.length)
     setQuizClues(setup.clues)
     setQuizAnswers(setup.answers)
+    setQuizIncludeTerritories(Boolean(setup.includeTerritories))
     if (clearSelectedPreset) setSelectedQuizPresetId('')
 
     const hasSupplementalContent =
@@ -1385,6 +1585,7 @@ function App(): React.JSX.Element {
     choiceCount: number
     showChoicesAtStart: boolean
     eligibleAlpha2s: string[]
+    eligibleTerritoryEntityIds: string[]
     marineQuestions: SimpleMarineQuizQuestion[]
   }): void => {
     setNewlyUnlockedAchievements([])
@@ -1394,7 +1595,8 @@ function App(): React.JSX.Element {
       region: configuration.setup.region,
       difficulty: configuration.difficulty,
       choiceCount: configuration.choiceCount,
-      showChoicesAtStart: configuration.showChoicesAtStart
+      showChoicesAtStart: configuration.showChoicesAtStart,
+      includeTerritories: configuration.setup.includeTerritories ?? false
     }
     if (configuration.category === 'marine') {
       setSimpleMarineConfiguration({
@@ -1413,6 +1615,7 @@ function App(): React.JSX.Element {
         timing: { ...quizTiming },
         supplementalClues: { ...supplementalQuizClues },
         supplementalAnswers: { ...supplementalQuizAnswers },
+        includeTerritories: quizIncludeTerritories,
         selectedPresetId: selectedQuizPresetId
       }
     }
@@ -1423,6 +1626,7 @@ function App(): React.JSX.Element {
       choiceCount: configuration.choiceCount,
       showChoicesAtStart: configuration.showChoicesAtStart,
       eligibleAlpha2s: configuration.eligibleAlpha2s,
+      eligibleTerritoryEntityIds: configuration.eligibleTerritoryEntityIds,
       simple: simpleSettings
     })
     setSimpleChoicesVisible(configuration.showChoicesAtStart)
@@ -1432,7 +1636,8 @@ function App(): React.JSX.Element {
       true,
       undefined,
       configuration.eligibleAlpha2s,
-      simpleSettings
+      simpleSettings,
+      configuration.eligibleTerritoryEntityIds
     )
   }
 
@@ -1445,7 +1650,8 @@ function App(): React.JSX.Element {
       true,
       undefined,
       activeSimpleQuiz.eligibleAlpha2s,
-      activeSimpleQuiz.simple
+      activeSimpleQuiz.simple,
+      activeSimpleQuiz.eligibleTerritoryEntityIds
     )
   }
 
@@ -1459,12 +1665,78 @@ function App(): React.JSX.Element {
     setQuizTiming(settings.timing)
     setSupplementalQuizClues(settings.supplementalClues)
     setSupplementalQuizAnswers(settings.supplementalAnswers)
+    setQuizIncludeTerritories(settings.includeTerritories)
     setSelectedQuizPresetId(settings.selectedPresetId)
     curiousQuizSettingsRef.current = null
   }
 
   const startNewQuiz = (): void => {
     setNewlyUnlockedAchievements([])
+    if (quizGameMode === 'base' && quizFeatureKind !== 'countries') {
+      const questions = createGeographicFeatureQuestions(
+        quizFeatureKind,
+        quizRegion,
+        geographicFeatureDifficulty,
+        language
+      )
+      if (questions.length === 0) return
+      const preset = savedQuizPresets.find((item) => item.id === selectedQuizPresetId)
+      const contentLabel =
+        quizFeatureKind === 'mountains'
+          ? 'Montagnes'
+          : quizFeatureKind === 'rivers'
+            ? 'Fleuves'
+            : 'Mers et océans'
+      const difficultyLabel =
+        geographicFeatureDifficulty === 'easy'
+          ? 'Facile'
+          : geographicFeatureDifficulty === 'medium'
+            ? 'Moyen'
+            : 'Expert'
+      const answerLabel =
+        geographicFeatureAnswerStyle === 'choices'
+          ? 'Choix multiple'
+          : geographicFeatureAnswerStyle === 'text'
+            ? 'Réponse libre'
+            : 'Repérage sur la carte'
+      const settings = [
+        `${t('Contenu du quiz')} : ${t(contentLabel)}`,
+        `${t('Difficulté')} : ${t(difficultyLabel)}`,
+        `${t('Réponses à donner')} : ${t(answerLabel)}`
+      ]
+      setActiveQuizHistorySnapshot(
+        createRunSnapshot(
+          quizRegion,
+          settings,
+          preset,
+          {
+            gameMode: 'base',
+            region: quizRegion,
+            content: quizFeatureKind,
+            difficulty: geographicFeatureDifficulty,
+            answerStyle: geographicFeatureAnswerStyle
+          },
+          noQuizTiming,
+          {
+            region: quizRegion,
+            gameMode: 'base',
+            clues: [`geographic-feature:${quizFeatureKind}`],
+            answers: [`${geographicFeatureAnswerStyle}:${geographicFeatureDifficulty}`]
+          }
+        )
+      )
+      setGeographicFeatureConfiguration({
+        kind: quizFeatureKind,
+        questions,
+        answerStyle: geographicFeatureAnswerStyle,
+        difficulty: geographicFeatureDifficulty,
+        region: quizRegion
+      })
+      setAppView('geographic-feature-quiz')
+      setIsQuizSetupOpen(false)
+      setIsPresetQuickMenuOpen(false)
+      return
+    }
     if (quizGameMode === 'estimation') {
       const questions = createEstimationQuestions(estimationRegion, estimationAlpha2s, language)
       const preset = savedQuizPresets.find((item) => item.id === selectedQuizPresetId)
@@ -1521,6 +1793,7 @@ function App(): React.JSX.Element {
       answers: quizAnswers,
       supplementalClues: supplementalQuizClues,
       supplementalAnswers: supplementalQuizAnswers,
+      includeTerritories: quizIncludeTerritories,
       timing: quizTiming
     })
   }
@@ -1540,9 +1813,19 @@ function App(): React.JSX.Element {
     setSupplementalQuizClues(preset.supplementalClues ?? {})
     setSupplementalQuizAnswers(preset.supplementalAnswers ?? {})
     setSupplementalQuizMenuSide(null)
+    const presetTerritoryQuestionCount = preset.includeTerritories
+      ? getCompatibleTerritoryQuestionCount(
+          language,
+          preset.region,
+          preset.clues,
+          preset.answers,
+          preset.supplementalClues,
+          preset.supplementalAnswers
+        )
+      : 0
     const questionCount = Math.min(
       preset.questionCount,
-      getAvailableQuizQuestionCount(preset.region)
+      getAvailableQuizQuestionCount(preset.region) + presetTerritoryQuestionCount
     )
     const gameMode = preset.gameMode ?? 'base'
 
@@ -1555,6 +1838,7 @@ function App(): React.JSX.Element {
           answers: preset.answers,
           supplementalClues: preset.supplementalClues ?? {},
           supplementalAnswers: preset.supplementalAnswers ?? {},
+          includeTerritories: preset.includeTerritories ?? false,
           timing: preset.timing ?? noQuizTiming
         },
         false,
@@ -1567,6 +1851,7 @@ function App(): React.JSX.Element {
     setQuizQuestionCount(questionCount)
     setQuizClues(preset.clues)
     setQuizAnswers(preset.answers)
+    setQuizIncludeTerritories(preset.includeTerritories ?? false)
     setQuizGameMode(gameMode)
     setEstimationRegion(preset.estimationRegion ?? 'world')
     setEstimationAlpha2s(preset.estimationAlpha2s ?? [])
@@ -1681,11 +1966,35 @@ function App(): React.JSX.Element {
 
     setQuizRegion(preset.region)
     setQuizTiming(preset.timing ?? noQuizTiming)
+    const presetTerritoryQuestionCount = preset.includeTerritories
+      ? createTerritoryMapQuizQuestions(
+          language,
+          {
+            region: preset.region,
+            countryNameClue: preset.clues.countryName,
+            capitalClue: preset.clues.capital,
+            flagClue: preset.clues.flag,
+            onlyMapAnswer:
+              preset.answers.countryOnMap &&
+              !preset.answers.countryName &&
+              !preset.answers.capital &&
+              !preset.answers.flag,
+            hasSupplementalContent:
+              requiredAnySupplementalContent(preset.supplementalClues) ||
+              requiredAnySupplementalContent(preset.supplementalAnswers)
+          },
+          world10mMap.features
+        ).length
+      : 0
     setQuizQuestionCount(
-      Math.min(preset.questionCount, getAvailableQuizQuestionCount(preset.region))
+      Math.min(
+        preset.questionCount,
+        getAvailableQuizQuestionCount(preset.region) + presetTerritoryQuestionCount
+      )
     )
     setQuizClues(preset.clues)
     setQuizAnswers(preset.answers)
+    setQuizIncludeTerritories(preset.includeTerritories ?? false)
     setSupplementalQuizClues(preset.supplementalClues ?? {})
     setSupplementalQuizAnswers(preset.supplementalAnswers ?? {})
     setSupplementalQuizMenuSide(null)
@@ -1739,7 +2048,7 @@ function App(): React.JSX.Element {
       id: existing?.id ?? `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
       region: quizRegion,
-      questionCount: Math.min(quizQuestionCount, getAvailableQuizQuestionCount(quizRegion)),
+      questionCount: Math.min(quizQuestionCount, maxQuizQuestionCount),
       clues: { ...quizClues },
       answers: { ...quizAnswers },
       supplementalClues: { ...supplementalQuizClues },
@@ -1749,7 +2058,8 @@ function App(): React.JSX.Element {
       estimationRegion,
       estimationAlpha2s: [...estimationAlpha2s],
       drawContinents: [...drawContinents],
-      drawCountryAlpha2
+      drawCountryAlpha2,
+      includeTerritories: quizIncludeTerritories
     }
     const updated = existing
       ? savedQuizPresets.map((item) => (item.id === existing.id ? preset : item))
@@ -1907,6 +2217,7 @@ function App(): React.JSX.Element {
     if (activeSimpleQuiz?.playStyle === 'choices' && simpleChoicesVisible) {
       const choice = countryCatalog.find(
         (item) =>
+          entityId === getCountryEntityId(item.alpha2) &&
           Number(item.sourceFeatureId) === Number(sourceFeatureId) &&
           simpleAnswerChoices.some((candidate) => candidate.alpha2 === item.alpha2)
       )
@@ -1918,7 +2229,9 @@ function App(): React.JSX.Element {
 
     if (question.countryAnswerGroup.length > 1) {
       const country = countryCatalog.find(
-        (item) => Number(item.sourceFeatureId) === Number(sourceFeatureId)
+        (item) =>
+          entityId === getCountryEntityId(item.alpha2) &&
+          Number(item.sourceFeatureId) === Number(sourceFeatureId)
       )
       if (!country) return false
       const alreadySelected = selectedMapAnswerAlpha2s.includes(country.alpha2)
@@ -1944,15 +2257,18 @@ function App(): React.JSX.Element {
           : null
       )
       setMapProximity(null)
-      return question.countryAnswerGroup.some((answer) => answer.alpha2 === country.alpha2)
+      return quizQuestionAcceptsMapEntity(question, { sourceFeatureId, entityId })
     }
 
     setMapProximity(null)
     setSelectedMapCountry({ sourceFeatureId, name, entityId, revealed: false })
-    const mapAnswerIsCorrect = Number(sourceFeatureId) === question.sourceFeatureId
+    const mapAnswerIsCorrect = quizQuestionAcceptsMapEntity(question, {
+      sourceFeatureId,
+      entityId
+    })
     quiz.answerItems(
       { countryOnMap: mapAnswerIsCorrect },
-      JSON.stringify({ countryOnMap: sourceFeatureId })
+      JSON.stringify({ countryOnMap: entityId ?? sourceFeatureId })
     )
     if (mapAnswerIsCorrect && activeSimpleQuiz?.playStyle === 'eliminate') {
       setSimpleEliminatedFeatureIds((current) =>
@@ -1997,7 +2313,8 @@ function App(): React.JSX.Element {
 
   const handleQuizMapClick = (
     [longitude, latitude]: [number, number],
-    clickedSourceFeatureId?: string | number
+    clickedSourceFeatureId?: string | number,
+    clickedEntityId?: string | null
   ): MapProximityResult | null => {
     if (rejectLateQuestionAction()) return null
     const question = quiz.session.questionOrder[quiz.session.questionIndex]
@@ -2014,9 +2331,12 @@ function App(): React.JSX.Element {
 
     const proximity =
       clickedSourceFeatureId !== undefined &&
-      Number(clickedSourceFeatureId) === question.sourceFeatureId
+      quizQuestionAcceptsMapEntity(question, {
+        sourceFeatureId: clickedSourceFeatureId,
+        entityId: clickedEntityId
+      })
         ? { score: 100, distanceKm: 0 }
-        : getMapProximityResult(question.sourceFeatureId, longitude, latitude)
+        : getMapProximityResult(question.sourceFeatureId, longitude, latitude, question.entityId)
     if (!mapLayers.borders) {
       borderlessMapPrecisionRef.current.total += proximity.score
       borderlessMapPrecisionRef.current.samples += 1
@@ -2043,7 +2363,7 @@ function App(): React.JSX.Element {
     setSelectedMapCountry({
       sourceFeatureId: question.sourceFeatureId,
       name: question.frenchCountryName,
-      entityId: null,
+      entityId: question.entityId ?? null,
       revealed: true
     })
     setShowExpandedQuizCountry(false)
@@ -2225,6 +2545,48 @@ function App(): React.JSX.Element {
     )
   }
 
+  if (appView === 'geographic-feature-quiz' && geographicFeatureConfiguration) {
+    return (
+      <GeographicFeatureQuizView
+        kind={geographicFeatureConfiguration.kind}
+        questions={geographicFeatureConfiguration.questions}
+        answerStyle={geographicFeatureConfiguration.answerStyle}
+        choiceCount={4}
+        globeMode={globeMode}
+        onToggleGlobeMode={toggleGlobeMode}
+        onModeChange={(mode) => {
+          setGeographicFeatureConfiguration(null)
+          openPrimaryMode(mode)
+        }}
+        onOpenStatistics={openStatistics}
+        onCompleted={(score, total, rows) => {
+          appendQuizHistory(
+            createHistoryEntry(
+              'custom',
+              score,
+              total,
+              activeQuizHistorySnapshot,
+              rows,
+              undefined,
+              activeQuizHistorySnapshot?.comparisonKey
+            )
+          )
+        }}
+        earnedAchievements={newlyUnlockedAchievements}
+        history={quizHistory}
+        onStop={() => {
+          setGeographicFeatureConfiguration(null)
+          setAppView('quiz')
+        }}
+        onExperienceChange={(experience) => {
+          setGeographicFeatureConfiguration(null)
+          setQuizExperience(experience)
+          setAppView('quiz')
+        }}
+      />
+    )
+  }
+
   if (appView === 'exploration') {
     return (
       <ExplorationView
@@ -2322,7 +2684,11 @@ function App(): React.JSX.Element {
           layer.id === 'borders' ||
           layer.id === 'mountains' ||
           layer.id === 'marineLabels' ||
-          layer.id === 'marineBorders'
+          layer.id === 'marineBorders' ||
+          layer.id === 'timeZones' ||
+          layer.id === 'timeZoneLabels' ||
+          layer.id === 'coordinates' ||
+          layer.id === 'referenceParallels'
             ? null
             : (layer.id as DensityLayerId)
         return {
@@ -2342,9 +2708,12 @@ function App(): React.JSX.Element {
                 showDensity: layer.subLayer.showDensity
               }
             : undefined,
-          hideSummary: layer.id === 'marineLabels',
+          hideSummary: layer.id === 'marineLabels' || layer.id === 'timeZones',
           title: layer.title,
-          border: layer.id === 'borders',
+          border:
+            layer.id === 'borders' ||
+            layer.id === 'coordinates' ||
+            layer.id === 'referenceParallels',
           disabled: !layer.available
         }
       })}
@@ -2358,6 +2727,8 @@ function App(): React.JSX.Element {
           layerId !== 'borders' &&
           layerId !== 'marineLabels' &&
           layerId !== 'marineBorders' &&
+          layerId !== 'timeZones' &&
+          layerId !== 'timeZoneLabels' &&
           layerId !== 'mountains' &&
           layerId !== 'summits'
         ) {
@@ -2379,10 +2750,17 @@ function App(): React.JSX.Element {
 
   const canStartQuiz =
     quizGameMode !== 'base' ||
-    ((Object.values(quizClues).some(Boolean) ||
-      Object.values(supplementalQuizClues).some(Boolean)) &&
-      (Object.values(quizAnswers).some(Boolean) ||
-        Object.values(supplementalQuizAnswers).some(Boolean)))
+    (quizFeatureKind === 'countries'
+      ? (Object.values(quizClues).some(Boolean) ||
+          Object.values(supplementalQuizClues).some(Boolean)) &&
+        (Object.values(quizAnswers).some(Boolean) ||
+          Object.values(supplementalQuizAnswers).some(Boolean))
+      : createGeographicFeatureQuestions(
+          quizFeatureKind,
+          quizRegion,
+          geographicFeatureDifficulty,
+          language
+        ).length > 0)
 
   const runningQuizTotal = quiz.session.questionOrder.length
   const runningQuizAnswered = Math.min(
@@ -2708,7 +3086,7 @@ function App(): React.JSX.Element {
                       </header>
 
                       <div
-                        className={`quiz-settings-selectors${quizGameMode === 'draw-borders' ? ' is-single' : ''}`}
+                        className={`quiz-settings-selectors${quizGameMode === 'draw-borders' ? ' is-single' : ''}${quizGameMode === 'base' ? ' has-content-category' : ''}`}
                       >
                         <label className="quiz-game-mode-field">
                           <span>{t('MODE DE JEU')}</span>
@@ -2754,9 +3132,74 @@ function App(): React.JSX.Element {
                             </select>
                           </label>
                         )}
+                        {quizGameMode === 'base' && (
+                          <label className="quiz-settings-content-field">
+                            <span>{t('CONTENU DU QUIZ')}</span>
+                            <select
+                              value={quizFeatureKind}
+                              onChange={(event) =>
+                                setQuizFeatureKind(
+                                  event.target.value as GeographicFeatureQuizKind | 'countries'
+                                )
+                              }
+                            >
+                              <option value="countries">{t('Pays')}</option>
+                              <option value="mountains">{t('Montagnes')}</option>
+                              <option value="rivers">{t('Fleuves')}</option>
+                              <option value="marine">{t('Mers et océans')}</option>
+                            </select>
+                          </label>
+                        )}
                       </div>
 
-                      {
+                      {quizGameMode === 'base' && quizFeatureKind === 'countries' && (
+                        <section
+                          className="quiz-timing-settings"
+                          aria-label={t('Portée géographique du quiz')}
+                        >
+                          <label className="quiz-content-setting">
+                            <input
+                              type="checkbox"
+                              checked={quizIncludeTerritories}
+                              onChange={(event) => {
+                                const nextValue = event.target.checked
+                                const wasAtCountryMaximum =
+                                  quizQuestionCount === getAvailableQuizQuestionCount(quizRegion)
+                                const nextMaximum =
+                                  getAvailableQuizQuestionCount(quizRegion) +
+                                  (nextValue ? configuredTerritoryQuestionCount : 0)
+                                setQuizIncludeTerritories(nextValue)
+                                setQuizQuestionCount((current) =>
+                                  Math.min(
+                                    wasAtCountryMaximum && nextValue ? nextMaximum : current,
+                                    nextMaximum
+                                  )
+                                )
+                              }}
+                            />
+                            <span>{t('Inclure les territoires')}</span>
+                          </label>
+                          <p className="quiz-content-picker-help">
+                            {t(
+                              quizClues.flag
+                                ? 'Aucun pool local de drapeaux territoriaux n’est défini ; les territoires sont exclus avec cet indice.'
+                                : requiredAnySupplementalContent(supplementalQuizClues) ||
+                                    requiredAnySupplementalContent(supplementalQuizAnswers)
+                                  ? 'Les territoires sont exclus lorsque des faits complémentaires sont requis, car ces données ne sont pas définies pour eux.'
+                                  : quizAnswers.countryOnMap &&
+                                      !quizAnswers.countryName &&
+                                      !quizAnswers.capital &&
+                                      !quizAnswers.flag
+                                    ? quizClues.capital
+                                      ? 'Les territoires restent distincts. Seuls ceux dont la capitale est documentée sont inclus avec une réponse cartographique.'
+                                      : 'Les territoires restent des entités distinctes et sont inclus avec une réponse cartographique.'
+                                    : 'Les territoires ne sont inclus que si la carte est le seul format de réponse.'
+                            )}
+                          </p>
+                        </section>
+                      )}
+
+                      {(quizGameMode !== 'base' || quizFeatureKind === 'countries') && (
                         <section className="quiz-timing-settings" aria-label={t('Chronométrage')}>
                           <div>
                             <span className="quiz-content-picker-caption">
@@ -2835,9 +3278,9 @@ function App(): React.JSX.Element {
                             </div>
                           )}
                         </section>
-                      }
+                      )}
 
-                      {quizGameMode === 'base' ? (
+                      {quizGameMode === 'base' && quizFeatureKind === 'countries' ? (
                         <section
                           className="quiz-toolbar quiz-base-settings"
                           aria-label={t('Réglages de la partie')}
@@ -3178,6 +3621,71 @@ function App(): React.JSX.Element {
                             </div>
                           </div>
                         </section>
+                      ) : quizGameMode === 'base' ? (
+                        <section className="special-mode-setup geographic-feature-setup">
+                          <div className="special-mode-setup-copy">
+                            <div>
+                              <span>
+                                {t(
+                                  quizFeatureKind === 'mountains'
+                                    ? 'MONTAGNES'
+                                    : quizFeatureKind === 'rivers'
+                                      ? 'FLEUVES'
+                                      : 'MERS ET OCÉANS'
+                                )}
+                              </span>
+                              <h3>{t('Explore les repères géographiques')}</h3>
+                              <p>
+                                {t(
+                                  'Choisis la difficulté et la manière de répondre. Les repères et questions sont disponibles hors ligne.'
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="geographic-feature-settings">
+                            <label>
+                              <span>{t('Difficulté')}</span>
+                              <select
+                                value={geographicFeatureDifficulty}
+                                onChange={(event) =>
+                                  setGeographicFeatureDifficulty(
+                                    event.target.value as SimpleQuizDifficulty
+                                  )
+                                }
+                              >
+                                <option value="easy">{t('Facile')}</option>
+                                <option value="medium">{t('Moyen')}</option>
+                                <option value="expert">{t('Expert')}</option>
+                              </select>
+                            </label>
+                            <label>
+                              <span>{t('Réponses à donner')}</span>
+                              <select
+                                value={geographicFeatureAnswerStyle}
+                                onChange={(event) =>
+                                  setGeographicFeatureAnswerStyle(
+                                    event.target.value as GeographicFeatureAnswerStyle
+                                  )
+                                }
+                              >
+                                <option value="choices">{t('Choix multiple')}</option>
+                                <option value="text">{t('Réponse libre')}</option>
+                                <option value="map">{t('Repérage sur la carte')}</option>
+                              </select>
+                            </label>
+                            <p>
+                              {t('Nombre de questions disponibles')} :{' '}
+                              {quizFeatureKind === 'countries'
+                                ? 0
+                                : createGeographicFeatureQuestions(
+                                    quizFeatureKind,
+                                    quizRegion,
+                                    geographicFeatureDifficulty,
+                                    language
+                                  ).length}
+                            </p>
+                          </div>
+                        </section>
                       ) : quizGameMode === 'estimation' ? (
                         <section className="special-mode-setup estimation-mode-setup">
                           <div className="special-mode-setup-copy">
@@ -3489,6 +3997,10 @@ function App(): React.JSX.Element {
               <WorldMap
                 showBorders={mapLayers.borders}
                 showLabels={mapLayers.labels}
+                showTimeZones={mapLayers.timeZones}
+                showTimeZoneLabels={mapLayers.timeZoneLabels}
+                showCoordinates={mapLayers.coordinates}
+                showReferenceParallels={mapLayers.referenceParallels}
                 showMarineLabels={mapLayers.marineLabels}
                 showMarineBorders={mapLayers.marineBorders}
                 globeMode={globeMode}
@@ -3502,6 +4014,21 @@ function App(): React.JSX.Element {
                   isQuizRunning || isQuizFullscreen ? null : perspectiveComparisonPortal
                 }
                 showSelectionFeedback={isQuizRunning && activeQuizAnswers.countryOnMap}
+                quizCountriesOnly={isQuizRunning && activeQuizAnswers.countryOnMap}
+                quizSelectableEntityIds={
+                  isQuizRunning && activeQuizAnswers.countryOnMap
+                    ? [
+                        ...new Set(
+                          quiz.session.questionOrder.flatMap((question) => [
+                            ...(question.entityId ? [question.entityId] : []),
+                            ...question.countryAnswerGroup.flatMap((answer) =>
+                              answer.entityId ? [answer.entityId] : []
+                            )
+                          ])
+                        )
+                      ]
+                    : []
+                }
                 quizEliminatedFeatureIds={
                   activeSimpleQuiz?.playStyle === 'eliminate' ? simpleEliminatedFeatureIds : []
                 }
@@ -3523,8 +4050,13 @@ function App(): React.JSX.Element {
                   activeQuizAnswers.countryOnMap &&
                   quiz.session.answerResults.countryOnMap === false &&
                   !quiz.session.answerRevealed &&
-                  Number(selectedMapCountry?.sourceFeatureId) !==
-                    quiz.session.questionOrder[quiz.session.questionIndex]?.sourceFeatureId
+                  currentQuizQuestion &&
+                  selectedMapCountry
+                    ? !quizQuestionAcceptsMapEntity(currentQuizQuestion, {
+                        sourceFeatureId: selectedMapCountry.sourceFeatureId,
+                        entityId: selectedMapCountry.entityId
+                      })
+                    : false
                 }
                 concealMapSelectionName={Boolean(
                   isQuizRunning &&
@@ -3536,13 +4068,29 @@ function App(): React.JSX.Element {
                 quizTargetFeatureId={
                   reviewQuizCountry?.sourceFeatureId ??
                   (isQuizRunning && (activeQuizClues.countryOnMap || quiz.session.answerRevealed)
-                    ? (quiz.session.questionOrder[quiz.session.questionIndex]?.sourceFeatureId ??
-                      null)
+                    ? quiz.session.questionOrder[quiz.session.questionIndex]?.entityId
+                      ? null
+                      : (quiz.session.questionOrder[quiz.session.questionIndex]?.sourceFeatureId ??
+                        null)
                     : null)
                 }
                 quizTargetFeatureIds={quizRevealTargetFeatureIds}
+                quizTargetEntityIds={
+                  reviewQuizCountry
+                    ? []
+                    : isQuizRunning && (activeQuizClues.countryOnMap || quiz.session.answerRevealed)
+                      ? (quiz.session.questionOrder[quiz.session.questionIndex]?.countryAnswerGroup
+                          .map((answer) => answer.entityId)
+                          .filter((entityId): entityId is string => Boolean(entityId)) ?? [])
+                      : []
+                }
                 quizBaseRegion={
-                  isQuizRunning && !quiz.session.answerRevealed && !activeQuizClues.countryOnMap
+                  isQuizRunning &&
+                  shouldUseQuizBaseRegion({
+                    answerRevealed: quiz.session.answerRevealed,
+                    hasMapClue: activeQuizClues.countryOnMap,
+                    targetIsTerritory: currentQuizQuestion?.isTerritory === true
+                  })
                     ? activeQuizRegion
                     : null
                 }

@@ -19,9 +19,10 @@ export const sourceCatalog: SourceCatalogEntry[] = [
     id: 'natural-earth',
     name: 'Natural Earth',
     usage:
-      'Géométries mondiales, cours d’eau, villes, points de relief, libellés marins de secours et texture cartographique 1:50m du relief.',
+      'Géométries mondiales, fuseaux horaires 10m, cours d’eau, villes, points de relief, libellés marins de secours et texture cartographique 1:50m du relief.',
     url: 'https://www.naturalearthdata.com/',
-    license: 'Domaine public.'
+    license: 'Domaine public.',
+    note: 'Le jeu Natural Earth Time Zones 5.0.0 (version locale de 2021) donne un aperçu cartographique des décalages UTC, principalement issu d’une carte CIA de 2012 ; il ne représente pas les changements d’heure saisonniers ni l’heure civile actuelle.'
   },
   {
     id: 'world-atlas',

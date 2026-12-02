@@ -105,10 +105,19 @@ import {
 } from '../data/keyboardShortcuts'
 import { getExplorationDetails } from '../data/geography/exploration'
 import {
+  coordinateGridLabels,
+  completeCoordinateGrid,
+  createVisibleTimeZoneLabels,
+  referenceParallels,
+  timeZoneBoundaries,
+  timeZoneLabels
+} from '../data/geography/mapReferenceLayers'
+import {
   getPerspectiveMercatorScale,
   getPerspectiveSelectionGroup,
   mergePerspectiveSelections,
   selectPerspectiveRectangle,
+  transformPerspectiveDragPoint,
   togglePerspectiveSelection
 } from '../data/geography/perspectiveSelection'
 import { fullMapLayerDensities, type MapLayerDensities } from '../data/geography/mapLayerDensity'
@@ -119,6 +128,8 @@ import earthTopographyTexture from '../assets/map-layers/earth-topography-mercat
 import {
   GLOBE_TRANSITION_END_ZOOM,
   GLOBE_TRANSITION_START_ZOOM,
+  WORLD_BASE_ZOOM,
+  isGlobeCoordinateVisible,
   isGlobeLabelVisible
 } from './mapProjectionUtils'
 import { useLanguage, type AppLanguage } from '../data/i18n'
@@ -128,6 +139,7 @@ import {
   getGeometryBounds,
   getCountryFeatureAtPoint,
   isCountryFillFeature,
+  isQuizSelectableCountryFeature,
   lowZoomMissingCountryMarkers,
   mediumZoomMissingCountryMarkers,
   normalizeSourceFeatureId,
@@ -193,14 +205,22 @@ import {
   type MountainRangeRecord
 } from '../data/geography/physical/mountainRanges'
 
-const WORLD_BASE_ZOOM = 1
-
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 type WorldMapProps = {
   showBorders: boolean
   showTerritories?: boolean
   showLabels: boolean
+  showTimeZones?: boolean
+  showTimeZoneLabels?: boolean
+  showCoordinates?: boolean
+  showReferenceParallels?: boolean
+  quizCountriesOnly?: boolean
+  quizSelectableEntityIds?: string[]
+  quizTargetEntityIds?: string[]
+  physicalQuizActive?: boolean
+  physicalQuizTargetId?: string | null
+  onPhysicalQuizClick?: (featureId: string) => void
   showMarineLabels?: boolean
   showMarineBorders?: boolean
   measurementToolAvailable?: boolean
@@ -279,7 +299,8 @@ type WorldMapProps = {
   onCountryDeselected?: () => void
   onMapClick?: (
     position: [number, number],
-    sourceFeatureId?: string | number
+    sourceFeatureId?: string | number,
+    entityId?: string | null
   ) => MapProximityResult | null
   mapProximityAttempts?: number
   onCountrySelected?: (
@@ -434,7 +455,6 @@ type PerspectiveSelection = {
 
 type PerspectiveDrag = {
   members: PerspectiveSelection[]
-  center: { x: number; y: number }
   originLatitude: number
   startPointer: { x: number; y: number }
   pointer: { x: number; y: number }
@@ -625,13 +645,9 @@ function getPerspectiveGhostRings(
   map: MapLibreMap,
   drag: PerspectiveDrag
 ): { x: number; y: number }[][] {
-  const offsetX = drag.pointer.x - drag.startPointer.x
-  const offsetY = drag.pointer.y - drag.startPointer.y
-  const centerX = drag.center.x + offsetX
-  const centerY = drag.center.y + offsetY
   const destinationLatitude = Math.max(
     -85.05,
-    Math.min(85.05, map.unproject([centerX, centerY]).lat)
+    Math.min(85.05, map.unproject([drag.pointer.x, drag.pointer.y]).lat)
   )
   // Keep the source's map distortion at the start; correct only for the latitude change.
   const scale = getPerspectiveMercatorScale(drag.originLatitude, destinationLatitude)
@@ -641,10 +657,7 @@ function getPerspectiveGhostRings(
     for (const ring of getGeometryRings(geometry)) {
       const points = ring.map(([longitude, latitude]) => {
         const projected = map.project([longitude, latitude])
-        return {
-          x: centerX + (projected.x - drag.center.x) * scale,
-          y: centerY + (projected.y - drag.center.y) * scale
-        }
+        return transformPerspectiveDragPoint(projected, drag.startPointer, drag.pointer, scale)
       })
       if (points.length >= 3) rings.push(points)
     }
@@ -677,30 +690,6 @@ function getPerspectiveSelectionPath(geometry: Geometry, map: MapLibreMap): stri
           .join(' L ')} Z`
     )
     .join(' ')
-}
-
-function getPerspectiveGroupAnchor(
-  members: PerspectiveSelection[],
-  map: MapLibreMap
-): { center: { x: number; y: number }; originLatitude: number } | null {
-  let minX = Number.POSITIVE_INFINITY
-  let maxX = Number.NEGATIVE_INFINITY
-  let minY = Number.POSITIVE_INFINITY
-  let maxY = Number.NEGATIVE_INFINITY
-  for (const member of members) {
-    for (const ring of getGeometryRings(member.geometry)) {
-      for (const [longitude, latitude] of ring) {
-        const point = map.project([longitude, latitude])
-        minX = Math.min(minX, point.x)
-        maxX = Math.max(maxX, point.x)
-        minY = Math.min(minY, point.y)
-        maxY = Math.max(maxY, point.y)
-      }
-    }
-  }
-  if (!Number.isFinite(minX + maxX + minY + maxY)) return null
-  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
-  return { center, originLatitude: map.unproject([center.x, center.y]).lat }
 }
 
 function isPointInsidePerspectiveGhost(
@@ -817,6 +806,16 @@ function WorldMap({
   showBorders,
   showTerritories = true,
   showLabels,
+  showTimeZones = false,
+  showTimeZoneLabels = false,
+  showCoordinates = false,
+  showReferenceParallels = false,
+  quizCountriesOnly = false,
+  quizSelectableEntityIds = [],
+  quizTargetEntityIds = [],
+  physicalQuizActive = false,
+  physicalQuizTargetId = null,
+  onPhysicalQuizClick,
   showMarineLabels = false,
   showMarineBorders = false,
   measurementToolAvailable = false,
@@ -879,6 +878,10 @@ function WorldMap({
   const { language, t } = useLanguage()
   const { bindings } = useKeyboardShortcuts()
   const { skin } = useSkin()
+  const quizTargetFeatureIdsKey = JSON.stringify(quizTargetFeatureIds)
+  const quizTargetEntityIdsKey = JSON.stringify(quizTargetEntityIds)
+  const stableQuizTargetFeatureIds = useMemo(() => quizTargetFeatureIds, [quizTargetFeatureIdsKey])
+  const stableQuizTargetEntityIds = useMemo(() => quizTargetEntityIds, [quizTargetEntityIdsKey])
   const isMinimalSkin = skin === 'minimal'
   const isMatrixSkin = skin === 'matrix'
   const density = { ...fullMapLayerDensities, ...layerDensities }
@@ -1097,7 +1100,7 @@ function WorldMap({
     frame: null
   })
   const magnifierCameraChangedRef = useRef(false)
-  const [mapZoom, setMapZoom] = useState(1.5)
+  const [mapZoom, setMapZoom] = useState(WORLD_BASE_ZOOM)
   const [perspectiveCorrectionEnabled, setPerspectiveCorrectionEnabled] = useState(false)
   const [perspectiveEntrySelection, setPerspectiveEntrySelection] = useState<
     PerspectiveSelection[]
@@ -1508,7 +1511,6 @@ function WorldMap({
   )
   const [mapViewRevision, setMapViewRevision] = useState(0)
   const [resourceOverlayRevision, setResourceOverlayRevision] = useState(0)
-  const [flagProjectionRevision, setFlagProjectionRevision] = useState(0)
   const [savedQuizTargetView, setSavedQuizTargetView] = useState<{
     key: string
     center: [number, number]
@@ -2545,12 +2547,6 @@ function WorldMap({
     const map = mapRef.current?.getMap()
     if (!map) return
 
-    const updateFlagProjectionRevision = (): void => {
-      map.off('render', updateFlagProjectionRevision)
-      setFlagProjectionRevision((current) => current + 1)
-    }
-    map.on('render', updateFlagProjectionRevision)
-
     const projection = cameraOrbitMode
       ? { type: 'globe' }
       : globeMode
@@ -2572,10 +2568,6 @@ function WorldMap({
     map.setProjection(projection as Parameters<MapLibreMap['setProjection']>[0])
     scheduleFlagOverlayUpdate()
     setResourceOverlayRevision((current) => current + 1)
-
-    return () => {
-      map.off('render', updateFlagProjectionRevision)
-    }
   }, [cameraOrbitMode, globeMode, mapLoaded, scheduleFlagOverlayUpdate])
 
   useKeyboardShortcut('map.panTool', () => setCameraPanMode(true), cameraOrbitMode)
@@ -2877,21 +2869,27 @@ function WorldMap({
       const map = mapRef.current?.getMap()
       if (!map) return
 
-      const targetIds = quizTargetFeatureIds.length
-        ? quizTargetFeatureIds
+      const targetIds = stableQuizTargetFeatureIds.length
+        ? stableQuizTargetFeatureIds
         : quizTargetFeatureId === null
           ? []
           : [quizTargetFeatureId]
-      if (targetIds.length === 0) return
+      if (targetIds.length === 0 && stableQuizTargetEntityIds.length === 0) return
 
       const normalizedTargetIds = new Set(targetIds.map(normalizeSourceFeatureId))
-      const targetFeatures = world10m.features.filter((feature) => {
-        const sourceFeatureId = feature.properties?.sourceId
-        return (
-          (typeof sourceFeatureId === 'string' || typeof sourceFeatureId === 'number') &&
-          normalizedTargetIds.has(normalizeSourceFeatureId(sourceFeatureId))
-        )
-      })
+      const targetEntityIds = new Set(stableQuizTargetEntityIds)
+      const targetFeatures =
+        targetEntityIds.size > 0
+          ? world10mMap.features.filter((feature) =>
+              targetEntityIds.has(String(feature.properties?.entityId ?? ''))
+            )
+          : world10m.features.filter((feature) => {
+              const sourceFeatureId = feature.properties?.sourceId
+              return (
+                (typeof sourceFeatureId === 'string' || typeof sourceFeatureId === 'number') &&
+                normalizedTargetIds.has(normalizeSourceFeatureId(sourceFeatureId))
+              )
+            })
       const targetBounds = targetFeatures.flatMap((feature) => {
         const bounds = feature.geometry ? getGeometryBounds(feature.geometry) : null
         return bounds ? [bounds] : []
@@ -2962,8 +2960,9 @@ function WorldMap({
       }
     },
     [
+      stableQuizTargetEntityIds,
       quizTargetFeatureId,
-      quizTargetFeatureIds,
+      stableQuizTargetFeatureIds,
       quizTargetMaxZoom,
       currentQuizTargetViewKey,
       showQuizRevealCard
@@ -2983,7 +2982,11 @@ function WorldMap({
     if (regionBounds) {
       // Keep the quick target-view button available while the base view frames
       // the whole continent.
-      if (quizTargetFeatureId !== null || quizTargetFeatureIds.length > 0) {
+      if (
+        quizTargetFeatureId !== null ||
+        stableQuizTargetFeatureIds.length > 0 ||
+        stableQuizTargetEntityIds.length > 0
+      ) {
         focusOnQuizTarget(false)
       }
       const padding = Math.min(48, map.getCanvas().clientWidth * 0.04)
@@ -2996,18 +2999,33 @@ function WorldMap({
     }
 
     focusOnQuizTarget()
-  }, [focusOnQuizTarget, quizBaseRegion, quizTargetFeatureId, quizTargetFeatureIds])
+  }, [
+    focusOnQuizTarget,
+    quizBaseRegion,
+    stableQuizTargetEntityIds,
+    quizTargetFeatureId,
+    stableQuizTargetFeatureIds
+  ])
 
   useEffect(() => {
     if (!mapLoaded) return
 
     if (
       quizTargetFeatureId !== null ||
-      quizTargetFeatureIds.length > 0 ||
+      stableQuizTargetFeatureIds.length > 0 ||
+      stableQuizTargetEntityIds.length > 0 ||
       quizBaseRegion !== null
     ) {
-      focusOnQuizBaseView()
-      return
+      // Quiz setup panels can change the map container size in the same commit
+      // that starts a session. Resize after layout settles before fitting the
+      // continent or target bounds, otherwise MapLibre may retain the prior view.
+      const frame = window.requestAnimationFrame(() => {
+        const map = mapRef.current?.getMap()
+        if (!map) return
+        map.resize()
+        focusOnQuizBaseView()
+      })
+      return () => window.cancelAnimationFrame(frame)
     }
 
     if (interactionResetKey !== undefined) {
@@ -3017,13 +3035,15 @@ function WorldMap({
         duration: 650
       })
     }
+    return undefined
   }, [
     focusOnQuizBaseView,
     interactionResetKey,
     mapLoaded,
     quizBaseRegion,
+    stableQuizTargetEntityIds,
     quizTargetFeatureId,
-    quizTargetFeatureIds
+    stableQuizTargetFeatureIds
   ])
 
   useEffect(() => {
@@ -3081,10 +3101,11 @@ function WorldMap({
     longitude: number,
     latitude: number,
     attemptCount = mapProximityAttempts,
-    sourceFeatureId?: string | number
+    sourceFeatureId?: string | number,
+    entityId?: string | null
   ): void => {
     if (showBorders && attemptCount < 3) return
-    const proximity = onMapClick?.([longitude, latitude], sourceFeatureId)
+    const proximity = onMapClick?.([longitude, latitude], sourceFeatureId, entityId)
     if (proximity === null || proximity === undefined) return
 
     proximityMarkerIdRef.current += 1
@@ -3271,10 +3292,14 @@ function WorldMap({
       ? toPerspectiveSelection(feature as InteractiveCountryFeature)
       : null
     const additive = event.originalEvent.metaKey || event.originalEvent.ctrlKey
+    const pointerBounds = mapInstance.getCanvasContainer().getBoundingClientRect()
+    const pointer = {
+      x: event.originalEvent.clientX - pointerBounds.left,
+      y: event.originalEvent.clientY - pointerBounds.top
+    }
     if (additive || !selectedFeature) {
       event.originalEvent.preventDefault()
       event.originalEvent.stopPropagation()
-      const pointer = { x: event.point.x, y: event.point.y }
       const box: PerspectiveSelectionBox = {
         start: pointer,
         pointer,
@@ -3291,18 +3316,14 @@ function WorldMap({
       ? perspectiveSelection
       : [selectedFeature]
     const group = getPerspectiveSelectionGroup(selected, selectedFeature.id)
-    const anchor = getPerspectiveGroupAnchor(group, mapInstance)
-    if (!anchor) return
     const areaKm2 = group.every((member) => member.areaKm2 !== null)
       ? group.reduce((total, member) => total + (member.areaKm2 ?? 0), 0)
       : null
     const groupName = group.map((member) => member.name).join(' · ')
 
-    const pointer = { x: event.point.x, y: event.point.y }
     const next: PerspectiveDrag = {
       members: group,
-      center: anchor.center,
-      originLatitude: anchor.originLatitude,
+      originLatitude: mapInstance.unproject([pointer.x, pointer.y]).lat,
       startPointer: pointer,
       pointer,
       name: group.length > 1 ? groupName : selectedFeature.name,
@@ -3499,7 +3520,7 @@ function WorldMap({
             : properties.nameEn
       if (name) {
         openPhysicalFeatureDetails({
-          id: `river:${name.toLocaleLowerCase()}`,
+          id: `river:${properties.name.toLocaleLowerCase()}`,
           longitude: event.lngLat.lng,
           latitude: event.lngLat.lat,
           kind: 'river',
@@ -3541,6 +3562,13 @@ function WorldMap({
     const sourceFeatureId = feature.properties?.sourceId
     const entityId =
       typeof feature.properties?.entityId === 'string' ? feature.properties.entityId : null
+
+    if (quizCountriesOnly) {
+      const isInQuestionPool = entityId
+        ? quizSelectableEntityIds.length === 0 || quizSelectableEntityIds.includes(entityId)
+        : isQuizSelectableCountryFeature(feature) && quizSelectableEntityIds.length === 0
+      if (!isInQuestionPool) return
+    }
 
     if ((typeof sourceFeatureId !== 'string' && typeof sourceFeatureId !== 'number') || !name) {
       return
@@ -3627,7 +3655,8 @@ function WorldMap({
         event.lngLat.lng,
         event.lngLat.lat,
         mapProximityAttempts + 1,
-        sourceFeatureId
+        sourceFeatureId,
+        entityId
       )
       return
     }
@@ -3638,7 +3667,8 @@ function WorldMap({
           event.lngLat.lng,
           event.lngLat.lat,
           mapProximityAttempts + 1,
-          sourceFeatureId
+          sourceFeatureId,
+          entityId
         )
       } else {
         clearMapProximityFeedback()
@@ -4220,14 +4250,16 @@ function WorldMap({
         : ['==', ['get', 'sourceId'], country.sourceFeatureId]
     )
   }
-  if (quizTargetFeatureId !== null) {
+  if (quizTargetEntityIds.length > 0) {
+    selectedFeatureExpressions.push(['in', ['get', 'entityId'], ['literal', quizTargetEntityIds]])
+  } else if (quizTargetFeatureId !== null) {
     selectedFeatureExpressions.push([
       '==',
       ['to-number', ['get', 'sourceId']],
       Number(quizTargetFeatureId)
     ])
   }
-  for (const featureId of quizTargetFeatureIds) {
+  for (const featureId of quizTargetEntityIds.length > 0 ? [] : quizTargetFeatureIds) {
     selectedFeatureExpressions.push(['==', ['to-number', ['get', 'sourceId']], Number(featureId)])
   }
   if (selectedFeatureExpressions.length === 0) selectedFeatureExpressions.push(false)
@@ -4244,14 +4276,16 @@ function WorldMap({
   } else if (hoveredCountry) {
     hoveredFeatureExpressions.push(['==', ['get', 'sourceId'], hoveredCountry.sourceFeatureId])
   }
-  if (quizTargetFeatureId !== null) {
+  if (quizTargetEntityIds.length > 0) {
+    hoveredFeatureExpressions.push(['in', ['get', 'entityId'], ['literal', quizTargetEntityIds]])
+  } else if (quizTargetFeatureId !== null) {
     hoveredFeatureExpressions.push([
       '==',
       ['to-number', ['get', 'sourceId']],
       Number(quizTargetFeatureId)
     ])
   }
-  for (const featureId of quizTargetFeatureIds) {
+  for (const featureId of quizTargetEntityIds.length > 0 ? [] : quizTargetFeatureIds) {
     hoveredFeatureExpressions.push(['==', ['to-number', ['get', 'sourceId']], Number(featureId)])
   }
   if (hoveredFeatureExpressions.length === 0) hoveredFeatureExpressions.push(false)
@@ -4548,6 +4582,61 @@ function WorldMap({
     return { type: 'FeatureCollection', features }
   }, [globeLabelsActive, language, mapInstance, mapZoom, globeLabelRevision, visibleMarineLabels])
 
+  const filterReferenceLabels = useCallback(
+    <T extends { geometry: { coordinates: number[] } }>(features: T[]): T[] => {
+      if (!globeLabelsActive || !mapInstance) return features
+      return features.filter((feature) =>
+        isGlobeLabelVisible(
+          mapInstance,
+          feature.geometry.coordinates as [number, number],
+          mapZoom,
+          GLOBE_TRANSITION_START_ZOOM,
+          GLOBE_TRANSITION_END_ZOOM
+        )
+      )
+    },
+    [globeLabelsActive, mapInstance, mapZoom, globeLabelRevision]
+  )
+  const filterVisibleTimeZoneLabels = useCallback(
+    <T extends { geometry: { coordinates: number[] } }>(features: T[]): T[] => {
+      if (!globeLabelsActive || !mapInstance) return features
+      return features.filter((feature) =>
+        isGlobeCoordinateVisible(
+          mapInstance,
+          feature.geometry.coordinates as [number, number],
+          mapZoom,
+          GLOBE_TRANSITION_START_ZOOM,
+          GLOBE_TRANSITION_END_ZOOM
+        )
+      )
+    },
+    [globeLabelsActive, mapInstance, mapZoom, globeLabelRevision]
+  )
+  const visibleTimeZoneLabels = useMemo(() => {
+    if (!mapInstance) return timeZoneLabels
+    const bounds = mapInstance.getBounds()
+    return createVisibleTimeZoneLabels([
+      bounds.getWest(),
+      bounds.getSouth(),
+      bounds.getEast(),
+      bounds.getNorth()
+    ])
+  }, [globeLabelRevision, mapInstance, mapViewRevision, mapZoom])
+  const timeZoneLabelsForMap = useMemo(
+    () => ({
+      ...visibleTimeZoneLabels,
+      features: filterVisibleTimeZoneLabels(visibleTimeZoneLabels.features)
+    }),
+    [filterVisibleTimeZoneLabels, visibleTimeZoneLabels]
+  )
+  const coordinateLabelsForMap = useMemo(
+    () => ({
+      ...coordinateGridLabels,
+      features: filterReferenceLabels(coordinateGridLabels.features)
+    }),
+    [filterReferenceLabels]
+  )
+
   const marineBoundariesForMap = useMemo<
     FeatureCollection<MultiLineString, MarineOutlineProperties>
   >(
@@ -4725,7 +4814,10 @@ function WorldMap({
         )
       )
         continue
-      if (accepted.some(({ x, y }) => Math.hypot(point.x - x, point.y - y) < minimumSpacing))
+      if (
+        marker.id !== physicalQuizTargetId &&
+        accepted.some(({ x, y }) => Math.hypot(point.x - x, point.y - y) < minimumSpacing)
+      )
         continue
       accepted.push({ marker, x: point.x, y: point.y })
       seen.add(uniqueKey)
@@ -4740,6 +4832,7 @@ function WorldMap({
     mapInstance,
     mapLoaded,
     mapViewRevision,
+    physicalQuizTargetId,
     mapZoom,
     showMountains,
     showSummits,
@@ -4811,8 +4904,8 @@ function WorldMap({
     'text-font': ['Open Sans Regular'],
     'symbol-sort-key': ['get', 'priority'],
     'text-padding': globeLabelsActive ? 0 : 2,
-    'text-allow-overlap': globeLabelsActive,
-    'text-ignore-placement': globeLabelsActive
+    'text-allow-overlap': false,
+    'text-ignore-placement': false
   }
 
   const labelPaint: SymbolLayerSpecification['paint'] = {
@@ -4947,19 +5040,19 @@ function WorldMap({
             event.viewState.zoom >= GLOBE_TRANSITION_START_ZOOM
           ) {
             globeLabelsRequestedRef.current = false
-            scheduleFlagOverlayUpdate()
             return
           }
           if (!globeLabelsRequestedRef.current) {
             globeLabelsRequestedRef.current = true
-            updateVisibleLabels()
+            if (!showFlagTerritories) updateVisibleLabels()
           }
           const now = performance.now()
           if (now - lastGlobeOverlayUpdateRef.current < 100) return
           lastGlobeOverlayUpdateRef.current = now
+          if (showFlagTerritories) return
           setMapZoom(event.viewState.zoom)
           setGlobeLabelRevision((current) => current + 1)
-          if (showFlagTerritories || showResources || showRivers || showMountains || showSummits) {
+          if (showResources || showRivers || showMountains || showSummits) {
             scheduleFlagOverlayUpdate()
           }
         }}
@@ -4982,7 +5075,6 @@ function WorldMap({
             })
           }
           updateVisibleLabels()
-          scheduleFlagOverlayUpdate()
           setResourceOverlayRevision((current) => current + 1)
           setMapViewRevision((current) => current + 1)
         }}
@@ -5018,7 +5110,7 @@ function WorldMap({
           !perspectiveCorrectionEnabled &&
           (!cameraOrbitMode || cameraPanMode)
         }
-        scrollZoom={!mapMagnifier && !perspectiveCorrectionEnabled && !cameraOrbitMode}
+        scrollZoom={!mapMagnifier && !cameraOrbitMode}
         doubleClickZoom={!perspectiveCorrectionEnabled}
         keyboard={!perspectiveCorrectionEnabled}
         boxZoom={!perspectiveCorrectionEnabled}
@@ -5027,6 +5119,7 @@ function WorldMap({
         touchPitch={!perspectiveCorrectionEnabled && !cameraOrbitMode}
         interactiveLayerIds={[
           ...countryFillLayerIds,
+          'small-country-locator-hit-area',
           ...(showRivers ? physicalRiverLayerIds : []),
           ...(showMarineLabels ? ['marine-place-labels'] : [])
         ]}
@@ -5243,6 +5336,134 @@ function WorldMap({
             paint={hoverFillPaint}
           />
         </Source>
+
+        {showTimeZones && (
+          <Source id="time-zone-reference-data" type="geojson" data={timeZoneBoundaries}>
+            <Layer
+              id="time-zone-boundaries"
+              type="line"
+              paint={{
+                'line-color': isMatrixSkin ? '#39de6f' : isMinimalSkin ? '#9a6d31' : '#f1bf66',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.45, 6, 1],
+                'line-opacity': 0.82
+              }}
+            />
+          </Source>
+        )}
+        {showTimeZones && showTimeZoneLabels && (
+          <Source id="time-zone-label-data" type="geojson" data={timeZoneLabelsForMap}>
+            <Layer
+              id="time-zone-offset-labels"
+              type="symbol"
+              layout={{
+                'text-field': ['get', 'utcFormat'],
+                'text-font': ['Open Sans Regular'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 0, 8, 5, 11],
+                'text-allow-overlap': false
+              }}
+              paint={{
+                'text-color': isMatrixSkin ? '#b5ffc7' : isMinimalSkin ? '#382712' : '#fff1cb',
+                'text-halo-color': isMinimalSkin ? '#f6f2e9' : '#101820',
+                'text-halo-width': 1.1
+              }}
+            />
+          </Source>
+        )}
+        {showCoordinates && (
+          <Source id="coordinate-grid-data" type="geojson" data={completeCoordinateGrid}>
+            <Layer
+              id="coordinate-grid-lines"
+              type="line"
+              minzoom={0}
+              maxzoom={4.5}
+              filter={['==', ['get', 'interval'], 15]}
+              paint={{
+                'line-color': isMatrixSkin ? '#5d976b' : isMinimalSkin ? '#786d5a' : '#91a5b7',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.35, 7, 0.7],
+                'line-opacity': isMinimalSkin ? 0.42 : 0.32
+              }}
+            />
+            <Layer
+              id="coordinate-grid-detail-lines"
+              type="line"
+              minzoom={4.5}
+              maxzoom={7}
+              filter={['==', ['get', 'interval'], 5]}
+              paint={{
+                'line-color': isMatrixSkin ? '#5d976b' : isMinimalSkin ? '#786d5a' : '#91a5b7',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.35, 7, 0.7],
+                'line-opacity': isMinimalSkin ? 0.42 : 0.32
+              }}
+            />
+            <Layer
+              id="coordinate-grid-fine-lines"
+              type="line"
+              minzoom={7}
+              filter={['==', ['get', 'interval'], 1]}
+              paint={{
+                'line-color': isMatrixSkin ? '#5d976b' : isMinimalSkin ? '#786d5a' : '#91a5b7',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.35, 7, 0.7],
+                'line-opacity': isMinimalSkin ? 0.42 : 0.32
+              }}
+            />
+          </Source>
+        )}
+        {showCoordinates && (
+          <Source id="coordinate-grid-label-data" type="geojson" data={coordinateLabelsForMap}>
+            <Layer
+              id="coordinate-grid-labels"
+              type="symbol"
+              layout={{
+                'text-field': [
+                  'get',
+                  language === 'en' ? 'labelEn' : language === 'es' ? 'labelEs' : 'label'
+                ],
+                'text-font': ['Open Sans Regular'],
+                'text-size': 9,
+                'text-allow-overlap': false
+              }}
+              paint={{
+                'text-color': isMatrixSkin ? '#c1e9cb' : isMinimalSkin ? '#514637' : '#d7e4ef',
+                'text-halo-color': isMinimalSkin ? '#f6f2e9' : '#101820',
+                'text-halo-width': 1
+              }}
+            />
+          </Source>
+        )}
+        {showReferenceParallels && (
+          <Source id="reference-parallels-data" type="geojson" data={referenceParallels}>
+            <Layer
+              id="reference-parallel-lines"
+              type="line"
+              paint={{
+                'line-color': isMatrixSkin ? '#ff806b' : isMinimalSkin ? '#9c4e3a' : '#ff8b6a',
+                'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1.1, 7, 1.8],
+                'line-opacity': 0.9
+              }}
+            />
+            <Layer
+              id="reference-parallel-labels"
+              type="symbol"
+              layout={{
+                'text-field': [
+                  'get',
+                  language === 'en' ? 'labelEn' : language === 'es' ? 'labelEs' : 'label'
+                ],
+                'text-font': ['Open Sans Regular'],
+                'text-size': 10,
+                'symbol-placement': 'line',
+                'symbol-spacing': 720,
+                'text-keep-upright': true,
+                'text-allow-overlap': false
+              }}
+              paint={{
+                'text-color': isMatrixSkin ? '#ffad9f' : isMinimalSkin ? '#603023' : '#ffd1bd',
+                'text-halo-color': isMinimalSkin ? '#f6f2e9' : '#101820',
+                'text-halo-width': 1.3
+              }}
+            />
+          </Source>
+        )}
 
         {(showTerritories || (showLabels && density.labels > 0)) && (
           <Source id="low-zoom-country-markers" type="geojson" data={lowZoomMissingCountryMarkers}>
@@ -5655,7 +5876,8 @@ function WorldMap({
                     aria-expanded={isSelected}
                     onClick={(event) => {
                       event.stopPropagation()
-                      openPhysicalFeatureDetails(marker)
+                      if (physicalQuizActive) onPhysicalQuizClick?.(marker.id)
+                      else openPhysicalFeatureDetails(marker)
                     }}
                   >
                     {marker.name}
@@ -5670,7 +5892,8 @@ function WorldMap({
                       aria-expanded={isSelected}
                       onClick={(event) => {
                         event.stopPropagation()
-                        openPhysicalFeatureDetails(marker)
+                        if (physicalQuizActive) onPhysicalQuizClick?.(marker.id)
+                        else openPhysicalFeatureDetails(marker)
                       }}
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -5918,6 +6141,28 @@ function WorldMap({
           type="geojson"
           data={smallCountryHighlightMarkers}
         >
+          <Layer
+            id="small-country-locator-hit-area"
+            type="circle"
+            paint={{
+              'circle-radius': 8,
+              'circle-color': '#ffffff',
+              'circle-opacity': 0.01,
+              'circle-stroke-width': 0
+            }}
+          />
+          <Layer
+            id="small-country-locator-points"
+            type="circle"
+            paint={{
+              'circle-radius': 3.1,
+              'circle-color': isMinimalSkin ? '#8a622d' : isMatrixSkin ? '#36ff72' : '#54bbf4',
+              'circle-stroke-color': isMinimalSkin ? '#f6f2e9' : '#101820',
+              'circle-stroke-width': 1,
+              'circle-opacity': 0.96,
+              'circle-stroke-opacity': 0.95
+            }}
+          />
           <Layer
             id="small-country-selection-highlight"
             type="circle"
@@ -6275,7 +6520,6 @@ function WorldMap({
         <MapFlagOverlay
           map={mapInstance}
           globeMode={(globeMode || cameraOrbitMode) && mapZoom < GLOBE_TRANSITION_START_ZOOM}
-          projectionRevision={flagProjectionRevision}
           revision={mapViewRevision}
           zoom={mapZoom}
           world110m={world110mFlagMap}
@@ -6528,7 +6772,7 @@ function WorldMap({
             onClick={() =>
               mapRef.current?.getMap().easeTo({
                 center: [0, 0],
-                zoom: 1.5,
+                zoom: WORLD_BASE_ZOOM,
                 duration: 450
               })
             }

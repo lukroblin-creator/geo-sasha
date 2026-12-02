@@ -28,15 +28,15 @@ Effectuer les mesures principales sur la version empaquetée. Le mode développe
 
 Utiliser les mêmes scénarios pour la référence initiale et chaque comparaison ultérieure :
 
-| ID | Vue et action | Durée / répétitions |
-| --- | --- | --- |
-| P1 | Carte mondiale en plan, couches de base seulement ; panoramique régulier puis zoom avant/arrière | 60 s, 3 répétitions |
-| P2 | France et Alpes à fort niveau de détail ; panoramique et zoom continu | 60 s, 3 répétitions |
-| P3 | Globe 3D ; rotation continue, passage des pôles et zoom | 60 s, 3 répétitions |
-| P4 | Carte mondiale avec toutes les couches disponibles activées et densités au maximum ; panoramique et zoom | 60 s, 3 répétitions |
-| P5 | Quiz cartographique ; sélectionner des territoires, afficher le retour correct/incorrect et passer à la question suivante | 20 interactions par répétition, 3 répétitions |
-| P6 | Démarrage de l’application, ouverture de l’Exploration, puis activation successive des couches | 5 démarrages froids et 5 chauds ; 3 activations par couche |
-| P7 | Exploration laissée ouverte avec toutes les couches activées | relever au repos, après 5 min, puis après 15 min |
+| ID  | Vue et action                                                                                                             | Durée / répétitions                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| P1  | Carte mondiale en plan, couches de base seulement ; panoramique régulier puis zoom avant/arrière                          | 60 s, 3 répétitions                                        |
+| P2  | France et Alpes à fort niveau de détail ; panoramique et zoom continu                                                     | 60 s, 3 répétitions                                        |
+| P3  | Globe 3D ; rotation continue, passage des pôles et zoom                                                                   | 60 s, 3 répétitions                                        |
+| P4  | Carte mondiale avec toutes les couches disponibles activées et densités au maximum ; panoramique et zoom                  | 60 s, 3 répétitions                                        |
+| P5  | Quiz cartographique ; sélectionner des territoires, afficher le retour correct/incorrect et passer à la question suivante | 20 interactions par répétition, 3 répétitions              |
+| P6  | Démarrage de l’application, ouverture de l’Exploration, puis activation successive des couches                            | 5 démarrages froids et 5 chauds ; 3 activations par couche |
+| P7  | Exploration laissée ouverte avec toutes les couches activées                                                              | relever au repos, après 5 min, puis après 15 min           |
 
 Pour P4, noter précisément les couches, sous-couches, densités, opacités et masques actifs. Le panier actuel inclut notamment frontières, noms des pays, libellés et contours marins, fleuves, chaînes et sommets, drapeaux et ressources, en plus de la texture, de la topographie et des territoires. Si une couche n’est pas disponible dans la version mesurée, le noter plutôt que de simuler son activation.
 
@@ -92,16 +92,37 @@ Cette série distingue le coût propre d’une couche de l’effet combiné de p
 
 Créer une copie de ce tableau par version mesurée. Indiquer `ND` lorsqu’une mesure n’a pas été faite.
 
-| Version / commit | Scénario | Couches / densités | FPS médian / p95 | Images lentes (%) | Réaction médiane / p95 / max (ms) | RAM au début / fin (Mo) | Chargement médian / p95 (s) | Notes / artefacts |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Référence initiale | P1 | Base | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P2 | Base + détails visibles | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P3 | Base, globe | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P4 | Toutes, densités maximales | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P5 | Quiz cartographique | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P6 | Chargements | ND | ND | ND | ND | ND | À mesurer |
-| Référence initiale | P7 | Toutes, densités maximales | ND | ND | ND | ND | ND | À mesurer |
+| Version / commit   | Scénario | Couches / densités         | FPS médian / p95 | Images lentes (%) | Réaction médiane / p95 / max (ms) | RAM au début / fin (Mo) | Chargement médian / p95 (s) | Notes / artefacts |
+| ------------------ | -------- | -------------------------- | ---------------- | ----------------- | --------------------------------- | ----------------------- | --------------------------- | ----------------- |
+| Référence initiale | P1       | Base                       | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P2       | Base + détails visibles    | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P3       | Base, globe                | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P4       | Toutes, densités maximales | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P5       | Quiz cartographique        | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P6       | Chargements                | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
+| Référence initiale | P7       | Toutes, densités maximales | ND               | ND                | ND                                | ND                      | ND                          | À mesurer         |
 
 ## 7. Optimisation pour la version du 5 février 2027
 
 La première campagne établit le point de départ ; elle ne constitue pas un seuil de qualité. Toute optimisation décidée à partir d’elle doit être vérifiée par une nouvelle campagne comparable. Avant la livraison du 5 février 2027, rejouer au minimum P1 à P7 sur la version candidate empaquetée, vérifier le jeu avec les couches usuelles et maximales, puis conserver le relevé avec le commit évalué. Prioriser les défauts répétés de fluidité, de délai de réponse, de croissance mémoire ou de chargement ; ne pas échanger la précision, les interactions ou le fonctionnement hors ligne contre un gain isolé de FPS.
+
+## 8. Repère statique du build empaqueté
+
+Ce relevé caractérise le paquet produit pour préparer la première campagne. Il complète les scénarios P1 à P7, mais ne constitue pas une mesure de fluidité, de mémoire en fonctionnement ou de temps de chargement.
+
+| Date       | Application / commit                                          | Machine et système                             | Paquet                      |
+| ---------- | ------------------------------------------------------------- | ---------------------------------------------- | --------------------------- |
+| 2026-12-01 | World Atlas 2.1.0, `ef2f8b5` + modifications locales en cours | MacBook Pro M3 Max, 36 Go, macOS 26.6.2, arm64 | Electron 44.10.2, non signé |
+
+| Mesure statique                  | Taille                    | Méthode / notes                                             |
+| -------------------------------- | ------------------------- | ----------------------------------------------------------- |
+| Répertoire `out/renderer/assets` | 84 784 Kio (≈ 82,8 Mio)   | Build de production, fichiers avant empaquetage             |
+| Application `.app` empaquetée    | 677 408 Kio (≈ 661,5 Mio) | Paquet arm64 créé dans `/tmp`, signature macOS indisponible |
+| Texture nuages                   | 21,0 Mo                   | `earth-clouds-mercator`                                     |
+| Bundle principal du renderer     | 19,6 Mo                   | `index-*.js`                                                |
+| Bundle de la carte               | 16,5 Mo                   | `WorldMap-*.js`                                             |
+| Texture topographique            | 10,9 Mo                   | `earth-topography-mercator`                                 |
+| Texture terrestre jour           | 8,2 Mo                    | `earth-day-mercator`                                        |
+| Texture terrestre nuit           | 4,4 Mo                    | `earth-night-mercator`                                      |
+
+Le lancement fonctionnel du paquet a été vérifié sur cette machine. Les valeurs dynamiques P1 à P7 restent `ND` : les parcours chronométrés et leurs répétitions n’ont pas encore été mesurés. La résolution et la fréquence de l’écran n’ont pas été consignées pour ce repère ; elles devront l’être avant la première comparaison instrumentée.

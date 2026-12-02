@@ -9,6 +9,8 @@ export type QuizHistoryConfiguration = {
   gameMode: QuizGameMode
   clues: string[]
   answers: string[]
+  /** Missing on older history entries; interpreted as countries only. */
+  includeTerritories?: boolean
 }
 
 export type QuizHistoryQuestionStatus = 'completed' | 'timed-out' | 'not-reached'
@@ -29,6 +31,8 @@ export type QuizHistorySimpleSettings = {
   difficulty: SimpleQuizDifficulty
   choiceCount: number
   showChoicesAtStart: boolean
+  /** Missing on older entries; interpreted as countries only. */
+  includeTerritories?: boolean
 }
 
 export type QuizHistoryQuestion = {
@@ -83,6 +87,7 @@ export function summarizeQuizHistoryQuestions(
   return rows.map((row) => {
     const question = row.question as {
       alpha2?: string
+      isTerritory?: boolean
       countryName?: string
       frenchCountryName?: string
       prompt?: string
@@ -90,7 +95,7 @@ export function summarizeQuizHistoryQuestions(
       capitalName?: string
       countryAnswerGroup?: { alpha2: string; name: string }[]
     }
-    const alpha2 = question.alpha2?.toUpperCase() ?? null
+    const alpha2 = question.isTerritory ? null : (question.alpha2?.toUpperCase() ?? null)
     const countryName = alpha2
       ? (localizedNames.of(alpha2) ?? question.frenchCountryName ?? question.countryName ?? alpha2)
       : (question.frenchCountryName ?? question.countryName ?? '')
@@ -185,7 +190,9 @@ function isHistoryConfiguration(value: unknown): value is QuizHistoryConfigurati
     Array.isArray(configuration.clues) &&
     configuration.clues.every((item) => typeof item === 'string') &&
     Array.isArray(configuration.answers) &&
-    configuration.answers.every((item) => typeof item === 'string')
+    configuration.answers.every((item) => typeof item === 'string') &&
+    (configuration.includeTerritories === undefined ||
+      typeof configuration.includeTerritories === 'boolean')
   )
 }
 
@@ -202,7 +209,8 @@ function isSimpleQuizHistorySettings(value: unknown): value is QuizHistorySimple
     typeof settings.choiceCount === 'number' &&
     Number.isInteger(settings.choiceCount) &&
     settings.choiceCount >= 2 &&
-    typeof settings.showChoicesAtStart === 'boolean'
+    typeof settings.showChoicesAtStart === 'boolean' &&
+    (settings.includeTerritories === undefined || typeof settings.includeTerritories === 'boolean')
   )
 }
 

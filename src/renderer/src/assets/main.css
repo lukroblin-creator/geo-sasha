@@ -1279,6 +1279,7 @@ select:focus-visible {
 }
 
 .map-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -12579,12 +12580,22 @@ html[data-skin='matrix'] #root :is(.map-camera-adjustment output, .map-camera-ad
 }
 
 .perspective-comparison-toolbar-slot {
+  position: absolute;
+  z-index: 20;
+  top: 50%;
+  right: 0;
   display: flex;
+  width: min(390px, calc(100% - 16px));
   min-width: 0;
-  flex: 1 1 auto;
   align-items: center;
   justify-content: flex-end;
-  margin-left: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.exploration-map-toolbar > .perspective-comparison-toolbar-slot {
+  right: 46px;
+  width: min(390px, calc(100% - 60px));
 }
 
 .perspective-area-comparison.is-toolbar {
@@ -13997,8 +14008,7 @@ html[data-skin='matrix'] #root .app-mode-fullscreen {
 
 @media (max-width: 1050px) {
   .app-mode-page-title ~ .quiz-achievement-spotlight {
-    flex-basis: 185px;
-    margin-left: 4px;
+    display: none;
   }
   .quiz-live-topbar > .quiz-achievement-spotlight {
     flex-basis: 185px;
@@ -14006,9 +14016,6 @@ html[data-skin='matrix'] #root .app-mode-fullscreen {
 }
 
 @media (max-width: 760px) {
-  .app-mode-page-title ~ .quiz-achievement-spotlight {
-    display: none;
-  }
   .quiz-live-topbar > .quiz-achievement-spotlight {
     display: none;
   }
@@ -14202,8 +14209,13 @@ html[data-skin='matrix'] #root .app-mode-fullscreen {
   grid-template-columns: minmax(0, 410px);
 }
 
+.quiz-settings-selectors.has-content-category {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .quiz-game-mode-field,
-.quiz-settings-region-field {
+.quiz-settings-region-field,
+.quiz-settings-content-field {
   display: grid;
   gap: 7px;
   min-width: 0;
@@ -14214,7 +14226,8 @@ html[data-skin='matrix'] #root .app-mode-fullscreen {
 }
 
 .quiz-game-mode-field select,
-.quiz-settings-region-field select {
+.quiz-settings-region-field select,
+.quiz-settings-content-field select {
   width: 100%;
   min-height: 42px;
   padding: 0 12px;
@@ -14225,6 +14238,36 @@ html[data-skin='matrix'] #root .app-mode-fullscreen {
   font: inherit;
   font-size: 13px;
   letter-spacing: normal;
+}
+
+.geographic-feature-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.geographic-feature-settings label {
+  display: grid;
+  gap: 7px;
+  color: #91a9bf;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.geographic-feature-settings select {
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #40566b;
+  border-radius: 8px;
+  background: #141f2b;
+  color: #e2ebf3;
+}
+
+.geographic-feature-settings p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #94a8ba;
+  font-size: 12px;
 }
 
 .special-mode-setup {
@@ -15333,7 +15376,9 @@ html[data-skin='matrix']
   }
 
   .quiz-settings-selectors,
-  .quiz-settings-selectors.is-single {
+  .quiz-settings-selectors.is-single,
+  .quiz-settings-selectors.has-content-category,
+  .geographic-feature-settings {
     grid-template-columns: minmax(0, 1fr);
   }
 

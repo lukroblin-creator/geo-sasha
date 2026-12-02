@@ -5,6 +5,8 @@ export type PerspectiveSelectionFeature = {
   geometry: Geometry
 }
 
+export type PerspectiveScreenPoint = { x: number; y: number }
+
 export function getPerspectiveMercatorScale(
   originLatitude: number,
   destinationLatitude: number
@@ -13,6 +15,18 @@ export function getPerspectiveMercatorScale(
   const originScale = Math.cos((originLatitude * Math.PI) / 180)
   const destinationScale = Math.cos((destinationLatitude * Math.PI) / 180)
   return Math.max(0.12, Math.min(8, originScale / destinationScale))
+}
+
+export function transformPerspectiveDragPoint(
+  point: PerspectiveScreenPoint,
+  startPointer: PerspectiveScreenPoint,
+  pointer: PerspectiveScreenPoint,
+  scale: number
+): PerspectiveScreenPoint {
+  return {
+    x: pointer.x + (point.x - startPointer.x) * scale,
+    y: pointer.y + (point.y - startPointer.y) * scale
+  }
 }
 
 type Ring = Position[]

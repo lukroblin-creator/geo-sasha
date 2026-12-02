@@ -40,6 +40,7 @@ import {
   mergePerspectiveSelections,
   perspectiveGeometriesTouch,
   selectPerspectiveRectangle,
+  transformPerspectiveDragPoint,
   togglePerspectiveSelection,
   type PerspectiveSelectionFeature
 } from '../src/renderer/src/data/geography/perspectiveSelection.ts'
@@ -167,6 +168,15 @@ test('la correction Mercator déforme pareillement les latitudes nord et sud', (
   assert.ok(argentinaToGreenland > 1)
   assert.equal(argentinaToGreenland, northernMirror)
   assert.equal(getPerspectiveMercatorScale(-72, -35), getPerspectiveMercatorScale(72, 35))
+})
+
+test('le point saisi reste sous le curseur pendant le déplacement corrigé', (): void => {
+  const startPointer = { x: 300, y: 200 }
+  const pointer = { x: 520, y: 90 }
+  assert.deepEqual(
+    transformPerspectiveDragPoint(startPointer, startPointer, pointer, 1.45),
+    pointer
+  )
 })
 
 function featureCollection(

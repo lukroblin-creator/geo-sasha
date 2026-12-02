@@ -7,6 +7,7 @@ export type SimpleQuizStatisticsFilters = {
   playStyle: SimpleQuizPlayStyle | 'all'
   region: QuizRegion | 'all'
   difficulty: SimpleQuizDifficulty | 'all'
+  territoryScope?: 'all' | 'countries' | 'with-territories'
 }
 
 export type SimpleQuizStatistics = {
@@ -48,6 +49,8 @@ function matchesSimpleQuizFilters(
     (filters.category === 'all' || settings.category === filters.category) &&
     (filters.playStyle === 'all' || settings.playStyle === filters.playStyle) &&
     (filters.region === 'all' || settings.region === filters.region) &&
-    (filters.difficulty === 'all' || settings.difficulty === filters.difficulty)
+    (filters.difficulty === 'all' || settings.difficulty === filters.difficulty) &&
+    ((filters.territoryScope ?? 'all') === 'all' ||
+      Boolean(settings.includeTerritories) === (filters.territoryScope === 'with-territories'))
   )
 }

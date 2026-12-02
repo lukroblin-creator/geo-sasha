@@ -29,6 +29,22 @@ It attributes Estimation and Draw Borders sessions regionally only when their
 stored configuration identifies one continent or a set of countries contained
 entirely within it.
 
+The Curious Base setup also offers offline quizzes for mountain ranges, rivers,
+and seas/oceans. `geographicFeatureQuiz.ts` owns their regional pools, difficulty
+selection, multiple-choice distractors, and typed-answer matching. Text answers
+share the 75% normalized-spelling tolerance used by the capital quiz. Map answers
+use the existing physical and marine markers rather than a second geometry set.
+`GeographicFeatureQuizView.tsx` handles the question display and appends the
+completed result to the ordinary quiz history.
+
+`territoryQuiz.ts` builds the optional map-answer pool from geographic entities
+that have local map geometry. It assigns quiz regions from the territory's own
+map position, keeps source-feature IDs only as geometry references, and uses
+`entityId` for exact answer matching. Territory questions are included only
+when the selected map-answer format and clues have the required local data;
+territories without ISO codes remain usable for map and name questions. Missing
+`includeTerritories` fields in presets and history are interpreted as false.
+
 Completed Simple games are tagged in `quizHistory.ts` with their category,
 play style, region, difficulty, and proposal settings. The Statistics view uses
 `simpleQuizStatistics.ts` to apply independent filters and summarize only these

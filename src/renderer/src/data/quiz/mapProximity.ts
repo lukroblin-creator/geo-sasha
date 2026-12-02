@@ -1,6 +1,7 @@
 import type { Geometry } from 'geojson'
 import { getGeometryInteriorPoint } from '../geography/labels'
-import { world10m } from '../world'
+import { world10m, world10mMap } from '../world'
+import { findMapProximityTargetFeature } from './mapProximityTarget'
 
 const EARTH_RADIUS_KM = 6371.0088
 const ZERO_SCORE_RADIUS_KM = 5000
@@ -13,11 +14,6 @@ export type MapProximityResult = {
 
 function normalizeLongitude(longitude: number): number {
   return ((((longitude + 180) % 360) + 360) % 360) - 180
-}
-
-function normalizeSourceFeatureId(sourceFeatureId: string | number): string {
-  const value = String(sourceFeatureId)
-  return /^-?\d+$/.test(value) ? String(Number(value)) : value
 }
 
 function getInteriorPoint(geometry: Geometry): [number, number] | null {
@@ -50,17 +46,14 @@ function getDistanceKm(first: [number, number], second: [number, number]): numbe
 export function getMapProximityResult(
   sourceFeatureId: string | number,
   longitude: number,
-  latitude: number
+  latitude: number,
+  entityId?: string | null
 ): MapProximityResult {
-  const sourceFeatureKey = normalizeSourceFeatureId(sourceFeatureId)
-  const feature = world10m.features.find((candidate) => {
-    const properties = candidate.properties as Record<string, unknown> | null
-    const candidateId = properties?.sourceId
-    return (
-      (typeof candidateId === 'string' || typeof candidateId === 'number') &&
-      normalizeSourceFeatureId(candidateId) === sourceFeatureKey
-    )
-  })
+  const feature = findMapProximityTargetFeature(
+    entityId ? world10mMap.features : world10m.features,
+    sourceFeatureId,
+    entityId
+  )
   const geometry = feature?.geometry
 
   if (

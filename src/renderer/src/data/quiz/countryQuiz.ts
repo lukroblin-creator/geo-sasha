@@ -8,6 +8,8 @@ import { getAcceptedCapitalNames, getLocalizedCapitalName } from './capitalNames
 import type { AppLanguage } from '../i18n'
 import { shuffleItems } from './useQuizSession'
 import type { SupplementalQuizFactId } from './quizTypes'
+import { normalizeQuizAnswer } from './quizAnswerMatching.ts'
+export { getCapitalAnswerCorrection, normalizeQuizAnswer } from './quizAnswerMatching.ts'
 export { supplementalQuizFactOptions } from './quizTypes'
 export type {
   QuizAnswers,
@@ -24,6 +26,11 @@ export type CountryFlagChoice = {
 export type CountryQuizQuestion = {
   sourceFeatureId: number
   alpha2: string
+  /** Stable World Atlas identity; sourceFeatureId can be shared by territories. */
+  entityId?: string
+  isTerritory?: boolean
+  territoryAreaKm2?: number | null
+  quizRegion?: string
   countryName: string
   frenchCountryName: string
   capitalName: string
@@ -34,7 +41,12 @@ export type CountryQuizQuestion = {
   supplementalFacts: Partial<Record<SupplementalQuizFactId, string>>
   supplementalAnswerValues: Partial<Record<SupplementalQuizFactId, string[]>>
   supplementalFactKeys: Partial<Record<SupplementalQuizFactId, string[]>>
-  countryAnswerGroup: { alpha2: string; sourceFeatureId: number; name: string }[]
+  countryAnswerGroup: {
+    alpha2: string
+    sourceFeatureId: number
+    entityId?: string
+    name: string
+  }[]
 }
 
 type SupplementalCountryFactSources = {
@@ -239,6 +251,7 @@ export function createCountryQuizQuestions(language: AppLanguage = 'fr'): Countr
               {
                 alpha2: country.alpha2,
                 sourceFeatureId: country.sourceFeatureId,
+                entityId: `country:${country.alpha2.toLowerCase()}`,
                 name: countryNamesInFrench.of(country.alpha2) ?? country.countryName
               }
             ]
@@ -247,15 +260,6 @@ export function createCountryQuizQuestions(language: AppLanguage = 'fr'): Countr
       }
     ]
   })
-}
-
-export function normalizeQuizAnswer(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('fr')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
 }
 
 export function getCapitalAutocompleteOptions(language: AppLanguage = 'fr'): string[] {
@@ -308,72 +312,4 @@ export function getCapitalAutocompleteMatches(query: string, options: readonly s
   }
 
   return [...exactPrefixMatches, ...oneLetterOmissionMatches]
-}
-
-function getCapitalTypoDistance(first: string, second: string): number {
-  const distances = Array.from({ length: first.length + 1 }, () =>
-    Array<number>(second.length + 1).fill(0)
-  )
-
-  for (let firstIndex = 0; firstIndex <= first.length; firstIndex += 1) {
-    distances[firstIndex][0] = firstIndex
-  }
-  for (let secondIndex = 0; secondIndex <= second.length; secondIndex += 1) {
-    distances[0][secondIndex] = secondIndex
-  }
-
-  for (let firstIndex = 1; firstIndex <= first.length; firstIndex += 1) {
-    for (let secondIndex = 1; secondIndex <= second.length; secondIndex += 1) {
-      const substitutionCost = first[firstIndex - 1] === second[secondIndex - 1] ? 0 : 1
-      distances[firstIndex][secondIndex] = Math.min(
-        distances[firstIndex - 1][secondIndex] + 1,
-        distances[firstIndex][secondIndex - 1] + 1,
-        distances[firstIndex - 1][secondIndex - 1] + substitutionCost
-      )
-
-      if (
-        firstIndex > 1 &&
-        secondIndex > 1 &&
-        first[firstIndex - 1] === second[secondIndex - 2] &&
-        first[firstIndex - 2] === second[secondIndex - 1]
-      ) {
-        distances[firstIndex][secondIndex] = Math.min(
-          distances[firstIndex][secondIndex],
-          distances[firstIndex - 2][secondIndex - 2] + 1
-        )
-      }
-    }
-  }
-
-  return distances[first.length][second.length]
-}
-
-/** Returns a correction when the normalized spelling is at least 75% similar. */
-export function getCapitalAnswerCorrection(
-  answer: string,
-  acceptedAnswers: readonly string[],
-  displayedCapital: string
-): string | null {
-  const normalizedAnswer = normalizeQuizAnswer(answer)
-  if (!normalizedAnswer) return null
-
-  for (const acceptedAnswer of acceptedAnswers) {
-    const normalizedAccepted = normalizeQuizAnswer(acceptedAnswer)
-    if (!normalizedAccepted || normalizedAccepted === normalizedAnswer) continue
-
-    const compactAnswer = normalizedAnswer.replace(/\s/g, '')
-    const compactAccepted = normalizedAccepted.replace(/\s/g, '')
-    if (!compactAccepted) continue
-
-    if (compactAnswer === compactAccepted) return displayedCapital
-
-    const longestNameLength = Math.max(compactAnswer.length, compactAccepted.length)
-    const similarity =
-      1 - getCapitalTypoDistance(compactAnswer, compactAccepted) / longestNameLength
-    if (similarity >= 0.75) {
-      return displayedCapital
-    }
-  }
-
-  return null
 }

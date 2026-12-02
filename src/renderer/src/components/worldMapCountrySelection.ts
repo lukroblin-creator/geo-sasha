@@ -15,13 +15,16 @@ import {
   getCountryFeatureHit,
   getCountryFeatureIdentity,
   getSmallIslandSeaHitRadius,
-  isCountryFillFeature
+  isCountryFillFeature,
+  resolveCountryLocatorFeature
 } from '../data/geography/countryHitTesting'
 
 export { normalizeSourceFeatureId } from '../data/geography/sourceFeatureIds'
 export {
   getCountryFeatureIdentity,
-  isCountryFillFeature
+  isQuizSelectableCountryFeature,
+  isCountryFillFeature,
+  resolveCountryLocatorFeature
 } from '../data/geography/countryHitTesting'
 
 export const world110mFlagMap = addFlagTerritoryProperties(world110mMap)
@@ -111,6 +114,20 @@ export function getCountryFeatureAtPoint(
   point: { x: number; y: number },
   eventFeatures?: InteractiveCountryFeature[]
 ): InteractiveCountryFeature | undefined {
+  const locator = map.getLayer('small-country-locator-hit-area')
+    ? (map.queryRenderedFeatures([point.x, point.y], {
+        layers: ['small-country-locator-hit-area']
+      })[0] as InteractiveCountryFeature | undefined)
+    : undefined
+  if (locator) {
+    const resolved = resolveCountryLocatorFeature(
+      locator,
+      world10mFlagMap.features as unknown as InteractiveCountryFeature[]
+    )
+    if (resolved) {
+      return { ...resolved, layer: { id: 'countries-fill-10m' } } as InteractiveCountryFeature
+    }
+  }
   const layers = countryFillLayerIds.filter((layerId) => map.getLayer(layerId))
   const eventCountryFeatures = eventFeatures?.filter(isCountryFillFeature) ?? []
   if (!layers.length) return eventCountryFeatures[0]

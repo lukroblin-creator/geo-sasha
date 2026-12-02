@@ -38,6 +38,11 @@ import {
 import { getLabelPrecision } from '../src/renderer/src/data/geography/labelPrecision.ts'
 import { normalizeSourceFeatureId } from '../src/renderer/src/data/geography/sourceFeatureIds.ts'
 import { geographicGeometryLinks } from '../src/renderer/src/data/geography/geometries.ts'
+import {
+  getQuizRegionFocusBounds,
+  shouldUseQuizBaseRegion,
+  quizRegions
+} from '../src/renderer/src/data/quiz/countryContinents.ts'
 
 const catalog = JSON.parse(
   await readFile(
@@ -52,6 +57,42 @@ const capitals = JSON.parse(
     'utf8'
   )
 ) as CapitalRecord[]
+
+test('chaque continent disponible au quiz possède un cadrage cartographique valide', (): void => {
+  for (const { id } of quizRegions.filter(({ id }) => id !== 'world')) {
+    const bounds = getQuizRegionFocusBounds(id)
+    assert.ok(bounds, `${id} doit avoir un cadrage`)
+    assert.ok(bounds[0][0] < bounds[1][0], `${id} doit avoir une largeur positive`)
+    assert.ok(bounds[0][1] < bounds[1][1], `${id} doit avoir une hauteur positive`)
+  }
+})
+
+test('le quiz conserve le cadrage de zone pour les indices cartographiques des pays', (): void => {
+  assert.equal(
+    shouldUseQuizBaseRegion({
+      answerRevealed: false,
+      hasMapClue: true,
+      targetIsTerritory: false
+    }),
+    true
+  )
+  assert.equal(
+    shouldUseQuizBaseRegion({
+      answerRevealed: false,
+      hasMapClue: true,
+      targetIsTerritory: true
+    }),
+    false
+  )
+  assert.equal(
+    shouldUseQuizBaseRegion({
+      answerRevealed: true,
+      hasMapClue: false,
+      targetIsTerritory: false
+    }),
+    false
+  )
+})
 
 const explorationCountries = JSON.parse(
   await readFile(
@@ -292,6 +333,7 @@ test('les historiques plus anciens sans chrono restent lisibles', (): void => {
   const [entry] = loadQuizHistory()
   assert.equal(entry?.id, 'old')
   assert.equal(entry?.timing, undefined)
+  assert.equal(entry?.configuration, undefined)
 })
 
 test('l’historique conserve la configuration complète d’une partie Simple', (): void => {
@@ -393,6 +435,11 @@ test('un preset valide conserve le minuteur et son périmètre', (): void => {
     timing: { mode: 'countdown', scope: 'question', limitSeconds: 25 }
   }
   assert.equal(isQuizPreset(preset, ['world', 'europe'], []), true)
+  assert.equal(isQuizPreset({ ...preset, includeTerritories: true }, ['world', 'europe'], []), true)
+  assert.equal(
+    isQuizPreset({ ...preset, includeTerritories: 'yes' }, ['world', 'europe'], []),
+    false
+  )
   assert.equal(
     isQuizPreset(
       { ...preset, timing: { ...preset.timing, limitSeconds: 2 } },

@@ -48,6 +48,26 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'PARAMÈTRES DE LA PARTIE': 'GAME SETTINGS',
     'Choisis comment jouer': 'Choose how to play',
     'ZONE GÉOGRAPHIQUE': 'GEOGRAPHIC AREA',
+    'Mers et océans': 'Seas and oceans',
+    MONTAGNES: 'MOUNTAINS',
+    FLEUVES: 'RIVERS',
+    'MERS ET OCÉANS': 'SEAS AND OCEANS',
+    'Choix multiple': 'Multiple choice',
+    'Réponse libre': 'Free text',
+    'Repérage sur la carte': 'Find it on the map',
+    'Explore les repères géographiques': 'Explore geographic features',
+    'Choisis la difficulté et la manière de répondre. Les repères et questions sont disponibles hors ligne.':
+      'Choose a difficulty and answer style. Features and questions are available offline.',
+    'Nombre de questions disponibles': 'Available questions',
+    'Quel élément se trouve à cette position ?': 'Which feature is at this location?',
+    'Clique sur le repère correspondant sur la carte.': 'Click the matching marker on the map.',
+    'POSITION À IDENTIFIER': 'LOCATION TO IDENTIFY',
+    'ÉLÉMENT À REPÉRER': 'FEATURE TO FIND',
+    'Les données et les questions de cette partie fonctionnent hors ligne.':
+      'This game’s data and questions work offline.',
+    'Cette réponse ne correspond pas. Réessaie.': 'That answer does not match. Try again.',
+    'La réponse ne correspond pas. Vérifie l’orthographe et réessaie.':
+      'That answer does not match. Check the spelling and try again.',
     'Choisis une zone géographique, le nombre de pays et les indices ou réponses de la partie.':
       'Choose a geographic area, the number of countries, and the clues or answers for your game.',
     'Partie aléatoire': 'Random game',
@@ -64,6 +84,28 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Réponses à donner': 'Answers to give',
     Drapeau: 'Flag',
     'Nom du pays': 'Country name',
+    'Inclure les territoires': 'Include territories',
+    'Territoires inclus dans la partie': 'Territories included in this game',
+    'Portée géographique du quiz': 'Geographic scope of the quiz',
+    'Les territoires restent des entités distinctes. Ils sont proposés quand la réponse est cartographique et que les indices choisis disposent des données nécessaires.':
+      'Territories remain separate entities. They are included when the answer is on the map and the selected clues have the required data.',
+    'Les territoires sont exclus de ce format : aucun pool de drapeaux territoriaux n’est défini.':
+      'Territories are excluded from this format because no territory flag pool is defined.',
+    'Les territoires ajoutés se répondent sur la carte ; les propositions restent limitées aux pays.':
+      'Added territories are answered on the map; choices remain limited to countries.',
+    'Aucun pool local de drapeaux territoriaux n’est défini ; les territoires sont exclus avec cet indice.':
+      'No local territory flag pool is defined, so territories are excluded with this clue.',
+    'Les territoires sont exclus lorsque des faits complémentaires sont requis, car ces données ne sont pas définies pour eux.':
+      'Territories are excluded when supplemental facts are required because those data are not defined for them.',
+    'Les territoires restent distincts. Seuls ceux dont la capitale est documentée sont inclus avec une réponse cartographique.':
+      'Territories remain distinct. Only those with a documented capital are included with a map answer.',
+    'Les territoires restent des entités distinctes et sont inclus avec une réponse cartographique.':
+      'Territories remain separate entities and are included with a map answer.',
+    'Les territoires ne sont inclus que si la carte est le seul format de réponse.':
+      'Territories are included only when the map is the sole answer format.',
+    'Seuls les territoires avec une capitale documentée sont inclus.':
+      'Only territories with a documented capital are included.',
+    'pays et territoires dans cette partie': 'countries and territories in this game',
     Capitale: 'Capital',
     'Territoire sur la carte': 'Territory on the map',
     'Langue officielle': 'Official language',
@@ -579,6 +621,16 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Afficher les principaux sommets et reliefs documentés':
       'Show the main documented peaks and landforms',
     'Noms des pays': 'Country names',
+    'Fuseaux horaires': 'Time zones',
+    'Valeurs UTC': 'UTC offsets',
+    'Longitude / latitude': 'Longitude / latitude',
+    'Équateur et tropiques': 'Equator and tropics',
+    'Afficher les limites générales des fuseaux horaires et leur décalage UTC':
+      'Show general time-zone boundaries and their UTC offsets',
+    'Afficher une grille géographique tous les 15 degrés':
+      'Show a geographic grid at 15-degree intervals',
+    'Afficher l’équateur, les tropiques et les cercles polaires':
+      'Show the equator, tropics, and polar circles',
     'Mer/Océans': 'Seas/Oceans',
     Réelle: 'Satellite',
     Texture: 'Texture',
@@ -1469,6 +1521,27 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'PARAMÈTRES DE LA PARTIE': 'AJUSTES DE LA PARTIDA',
     'Choisis comment jouer': 'Elige cómo jugar',
     'ZONE GÉOGRAPHIQUE': 'ZONA GEOGRÁFICA',
+    'Mers et océans': 'Mares y océanos',
+    MONTAGNES: 'MONTAÑAS',
+    FLEUVES: 'RÍOS',
+    'MERS ET OCÉANS': 'MARES Y OCÉANOS',
+    'Choix multiple': 'Opción múltiple',
+    'Réponse libre': 'Respuesta libre',
+    'Repérage sur la carte': 'Ubicación en el mapa',
+    'Explore les repères géographiques': 'Explora elementos geográficos',
+    'Choisis la difficulté et la manière de répondre. Les repères et questions sont disponibles hors ligne.':
+      'Elige la dificultad y cómo responder. Los elementos y preguntas están disponibles sin conexión.',
+    'Nombre de questions disponibles': 'Preguntas disponibles',
+    'Quel élément se trouve à cette position ?': '¿Qué elemento está en esta posición?',
+    'Clique sur le repère correspondant sur la carte.':
+      'Haz clic en el marcador correspondiente del mapa.',
+    'POSITION À IDENTIFIER': 'UBICACIÓN POR IDENTIFICAR',
+    'ÉLÉMENT À REPÉRER': 'ELEMENTO POR ENCONTRAR',
+    'Les données et les questions de cette partie fonctionnent hors ligne.':
+      'Los datos y las preguntas de esta partida funcionan sin conexión.',
+    'Cette réponse ne correspond pas. Réessaie.': 'La respuesta no coincide. Inténtalo de nuevo.',
+    'La réponse ne correspond pas. Vérifie l’orthographe et réessaie.':
+      'La respuesta no coincide. Revisa la ortografía e inténtalo de nuevo.',
     'Choisis une zone géographique, le nombre de pays et les indices ou réponses de la partie.':
       'Elige una zona geográfica, el número de países y las pistas o respuestas de la partida.',
     'Partie aléatoire': 'Partida aleatoria',
@@ -1485,6 +1558,28 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Réponses à donner': 'Respuestas',
     Drapeau: 'Bandera',
     'Nom du pays': 'Nombre del país',
+    'Inclure les territoires': 'Incluir territorios',
+    'Territoires inclus dans la partie': 'Territorios incluidos en esta partida',
+    'Portée géographique du quiz': 'Alcance geográfico del cuestionario',
+    'Les territoires restent des entités distinctes. Ils sont proposés quand la réponse est cartographique et que les indices choisis disposent des données nécessaires.':
+      'Los territorios siguen siendo entidades distintas. Se incluyen cuando la respuesta es en el mapa y las pistas seleccionadas tienen los datos necesarios.',
+    'Les territoires sont exclus de ce format : aucun pool de drapeaux territoriaux n’est défini.':
+      'Los territorios se excluyen de este formato porque no hay un conjunto de banderas territoriales.',
+    'Les territoires ajoutés se répondent sur la carte ; les propositions restent limitées aux pays.':
+      'Los territorios añadidos se responden en el mapa; las opciones siguen limitadas a países.',
+    'Aucun pool local de drapeaux territoriaux n’est défini ; les territoires sont exclus avec cet indice.':
+      'No hay un conjunto local de banderas territoriales, por lo que se excluyen con esta pista.',
+    'Les territoires sont exclus lorsque des faits complémentaires sont requis, car ces données ne sont pas définies pour eux.':
+      'Los territorios se excluyen cuando se requieren datos complementarios, ya que esos datos no están definidos para ellos.',
+    'Les territoires restent distincts. Seuls ceux dont la capitale est documentée sont inclus avec une réponse cartographique.':
+      'Los territorios siguen siendo entidades distintas. Solo se incluyen los que tienen una capital documentada al responder en el mapa.',
+    'Les territoires restent des entités distinctes et sont inclus avec une réponse cartographique.':
+      'Los territorios siguen siendo entidades distintas y se incluyen con una respuesta en el mapa.',
+    'Les territoires ne sont inclus que si la carte est le seul format de réponse.':
+      'Los territorios solo se incluyen si el mapa es el único formato de respuesta.',
+    'Seuls les territoires avec une capitale documentée sont inclus.':
+      'Solo se incluyen los territorios con una capital documentada.',
+    'pays et territoires dans cette partie': 'países y territorios en esta partida',
     Capitale: 'Capital',
     'Territoire sur la carte': 'Territorio en el mapa',
     'Langue officielle': 'Idioma oficial',
@@ -2008,6 +2103,16 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Afficher les principaux sommets et reliefs documentés':
       'Mostrar las principales cumbres y relieves documentados',
     'Noms des pays': 'Nombres de países',
+    'Fuseaux horaires': 'Zonas horarias',
+    'Valeurs UTC': 'Valores UTC',
+    'Longitude / latitude': 'Longitud / latitud',
+    'Équateur et tropiques': 'Ecuador y trópicos',
+    'Afficher les limites générales des fuseaux horaires et leur décalage UTC':
+      'Mostrar los límites generales de las zonas horarias y sus desfases UTC',
+    'Afficher une grille géographique tous les 15 degrés':
+      'Mostrar una cuadrícula geográfica cada 15 grados',
+    'Afficher l’équateur, les tropiques et les cercles polaires':
+      'Mostrar el ecuador, los trópicos y los círculos polares',
     'Mer/Océans': 'Mares/Océanos',
     Topographie: 'Topografía',
     'Relief ombré et couleurs d’altitude (Natural Earth, échelle 1:50m)':

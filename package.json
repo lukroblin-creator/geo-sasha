@@ -10,7 +10,7 @@
     "docs:check": "node scripts/check-project-reference.mjs",
     "lint": "eslint --no-cache --quiet .",
     "lint:map": "eslint --no-cache --quiet src/renderer/src/data/geography/countryHitTesting.ts src/renderer/src/data/geography/opacityMaskLogic.ts src/renderer/src/components/worldMapCountrySelection.ts src/renderer/src/components/worldMapOpacityMasks.ts src/renderer/src/components/worldMapCamera.ts src/renderer/src/components/WorldMapCameraControls.tsx src/renderer/src/components/useWorldMapCountrySelection.ts tests/map-interaction.test.mts tests/map-camera.test.mts",
-    "typecheck:tests": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions --types node --skipLibCheck --strict tests/*.test.mts",
+    "typecheck:tests": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions --jsx react-jsx --types node --skipLibCheck --strict tests/*.test.mts",
     "test": "npm run typecheck:tests && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/*.test.mts",
     "coverage": "npm run typecheck:tests && c8 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/*.test.mts",
     "data:flag-metadata": "node scripts/generate-flag-metadata.mjs",

@@ -50,6 +50,14 @@ export function getQuizRegionFocusBounds(region: QuizRegion): QuizRegionBounds |
   return region === 'world' ? null : (quizRegionFocusBounds[region] ?? null)
 }
 
+export function shouldUseQuizBaseRegion(options: {
+  answerRevealed: boolean
+  hasMapClue: boolean
+  targetIsTerritory: boolean
+}): boolean {
+  return !options.answerRevealed && !(options.hasMapClue && options.targetIsTerritory)
+}
+
 export const quizRegions: { id: QuizRegion; label: string }[] = [
   { id: 'world', label: 'Monde entier' },
   { id: 'africa', label: 'Afrique' },
@@ -274,7 +282,9 @@ export function getAvailableQuizQuestionCount(region: QuizRegion): number {
   ).length
 }
 
-export function getQuizQuestionsForRegion<Question extends { sourceFeatureId: number }>(
+export function getQuizQuestionsForRegion<
+  Question extends { sourceFeatureId: number; entityId?: string; quizRegion?: string }
+>(
   questions: readonly Question[],
   region: QuizRegion,
   requestedCount: QuizQuestionCount
@@ -282,8 +292,10 @@ export function getQuizQuestionsForRegion<Question extends { sourceFeatureId: nu
   const availableQuestions =
     region === 'world'
       ? [...questions]
-      : questions.filter(
-          (question) => continentBySourceFeatureId.get(question.sourceFeatureId) === region
+      : questions.filter((question) =>
+          question.entityId?.startsWith('territory:')
+            ? question.quizRegion === region
+            : continentBySourceFeatureId.get(question.sourceFeatureId) === region
         )
 
   // Randomize before limiting so each short game gets a fresh sample.

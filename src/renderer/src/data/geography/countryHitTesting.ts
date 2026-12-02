@@ -136,6 +136,22 @@ export function getCountryFeatureIdentity(feature: {
     : null
 }
 
+/** Quiz monde targets sovereign country entries, never separate territories. */
+export function isQuizSelectableCountryFeature(feature: CountryHitFeature): boolean {
+  const entityId = feature.properties?.entityId
+  return typeof entityId !== 'string' || !entityId.startsWith('territory:')
+}
+
+/** Resolve a visible point locator back to its authoritative polygon feature. */
+export function resolveCountryLocatorFeature<T extends CountryHitFeature>(
+  locator: CountryHitFeature,
+  countryFeatures: readonly T[]
+): T | undefined {
+  const identity = getCountryFeatureIdentity(locator)
+  if (!identity) return undefined
+  return countryFeatures.find((feature) => getCountryFeatureIdentity(feature) === identity)
+}
+
 export function distanceToScreenSegment(
   point: ScreenPoint,
   start: ScreenPoint,

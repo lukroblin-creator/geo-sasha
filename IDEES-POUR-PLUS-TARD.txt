@@ -7,6 +7,15 @@ Modes d’affichage
 - Créer un long menu déroulant qui regroupe les modes d’affichage du logiciel.
 - Imaginer des modes Matrix, sobre en noir et blanc, carte au trésor, couches de données et d’autres styles à définir.
 
+Mini-jeux et évolutions de quiz
+- Affiner le mode Estimation.
+- Trouver un pays avec un indice chaud/froid.
+- Relier deux pays en passant par le moins de territoires possible.
+- Relier les frontières de pays selon un défi.
+- À partir d’une lettre, retrouver tous les pays dont le nom commence par cette lettre.
+- Reconnaître les pays sources d’un drapeau généré à partir de plusieurs drapeaux existants.
+- Trouver un pays ou territoire à partir de sa silhouette.
+
 Aide à l’utilisation
 - Si la page Exploration devient trop complexe, expliquer les outils avec de courtes vidéos d’écran enregistrées ou du motion design, à la manière de Lightroom.
 - Au survol d’un bouton, afficher une brève explication avec un bouton « ? ». Cliquer sur « ? » ouvre la vidéo correspondante dans un encadré.
