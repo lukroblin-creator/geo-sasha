@@ -66,27 +66,35 @@ export function CountryQuizFlagFilters({
   return (
     <div className="country-flag-filters">
       <div className="country-flag-color-filter">
-        <label htmlFor="flag-color-picker">{t('Couleur du drapeau')}</label>
-        <input
-          id="flag-color-picker"
-          type="color"
-          value={flagColorDraft}
-          onChange={(event) => setFlagColorDraft(event.target.value)}
-          aria-label={t('Choisir une couleur de drapeau')}
-          disabled={questionDisabled || flagIsCorrect}
-        />
-        <button
-          type="button"
-          onClick={() =>
-            setFlagColorFilters((current) =>
-              current.includes(flagColorDraft) ? current : [...current, flagColorDraft]
-            )
-          }
-          disabled={questionDisabled || flagIsCorrect || flagColorFilters.includes(flagColorDraft)}
+        <label htmlFor="flag-color-picker">{t('Couleur personnalisée')}</label>
+        <div className="country-flag-custom-color-row">
+          <input
+            id="flag-color-picker"
+            type="color"
+            value={flagColorDraft}
+            onChange={(event) => setFlagColorDraft(event.target.value)}
+            aria-label={t('Choisir une couleur de drapeau')}
+            disabled={questionDisabled || flagIsCorrect}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              setFlagColorFilters((current) =>
+                current.includes(flagColorDraft) ? current : [...current, flagColorDraft]
+              )
+            }
+            disabled={
+              questionDisabled || flagIsCorrect || flagColorFilters.includes(flagColorDraft)
+            }
+          >
+            {t('Ajouter la couleur')}
+          </button>
+        </div>
+        <div
+          className="country-flag-color-chips"
+          role="group"
+          aria-label={t('Couleurs du drapeau')}
         >
-          {t('Ajouter')}
-        </button>
-        <div className="country-flag-color-chips">
           {flagColorFilters.map((color) => (
             <button
               key={color}
@@ -102,21 +110,27 @@ export function CountryQuizFlagFilters({
             />
           ))}
         </div>
-        <div className="country-flag-named-color-filter">
-          <div className="country-flag-named-color-heading">
-            <span>{t('Couleurs par nom')}</span>
-            <small>{t('Toutes les couleurs sélectionnées sont requises.')}</small>
-          </div>
-          <div className="country-flag-named-color-options">
-            {flagNamedColorOptions.map((option) => {
-              const isSelected = flagNamedColorFilters.includes(option.id)
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`country-flag-named-color-button${isSelected ? ' is-active' : ''}`}
-                  aria-pressed={isSelected}
-                  onClick={() =>
+      </div>
+      <div className="country-flag-named-color-filter">
+        <div className="country-flag-named-color-heading">
+          <span>{t('Couleurs du drapeau')}</span>
+          <small>{t('Toutes les couleurs sélectionnées sont requises.')}</small>
+        </div>
+        <div className="country-flag-named-color-options">
+          {flagNamedColorOptions.map((option) => {
+            const isSelected = flagNamedColorFilters.includes(option.id)
+            return (
+              <label
+                key={option.id}
+                className="country-flag-named-color-option"
+                title={t(option.label)}
+                aria-label={t(option.label)}
+              >
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  aria-label={t(option.label)}
+                  onChange={() =>
                     setFlagNamedColorFilters((current) =>
                       isSelected
                         ? current.filter((id) => id !== option.id)
@@ -124,17 +138,16 @@ export function CountryQuizFlagFilters({
                     )
                   }
                   disabled={questionDisabled || flagIsCorrect}
-                >
-                  <span
-                    className="country-flag-named-color-swatch"
-                    style={{ backgroundColor: option.swatch }}
-                    aria-hidden="true"
-                  />
-                  {t(option.label)}
-                </button>
-              )
-            })}
-          </div>
+                />
+                <span
+                  className="country-flag-named-color-swatch"
+                  style={{ backgroundColor: option.swatch }}
+                  aria-hidden="true"
+                />
+                <span className="country-flag-named-color-label">{t(option.label)}</span>
+              </label>
+            )
+          })}
         </div>
       </div>
       <div className="country-flag-band-filter">

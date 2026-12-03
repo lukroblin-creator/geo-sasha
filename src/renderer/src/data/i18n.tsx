@@ -903,6 +903,13 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Utilise la recherche ou sélectionne un pays sur la carte.':
       'Search for a country or select one on the map.',
     'Commencer le quiz pays': 'Start country quiz',
+    'Paramétrer la partie': 'Configure game',
+    'Mode de réponse': 'Answer mode',
+    'Choix à chaque question': 'Choose for each question',
+    'Nombre de propositions': 'Number of choices',
+    'Afficher les propositions dès la question': 'Show choices with the question',
+    'Changer le mode de réponse': 'Change answer mode',
+    'Écris ta réponse': 'Type your answer',
     'Réponds à des questions mélangées sur sa capitale, ses villes, ses reliefs, sa devise, ses langues officielles, son alphabet et son domaine internet. Les questions apparaissent lorsque les données locales sont disponibles.':
       'Answer mixed questions about its capital, cities, landforms, currency, official languages, writing system, and web domain. Questions appear when local data is available.',
     'Les 195 pays du quiz sont disponibles.': 'All 195 countries are available in the quiz.',
@@ -1609,7 +1616,6 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     FLEUVES: 'RÍOS',
     'MERS ET OCÉANS': 'MARES Y OCÉANOS',
     'Choix multiple': 'Opción múltiple',
-    'Réponse libre': 'Respuesta libre',
     'Repérage sur la carte': 'Ubicación en el mapa',
     'Explore les repères géographiques': 'Explora elementos geográficos',
     'Choisis la difficulté et la manière de répondre. Les repères et questions sont disponibles hors ligne.':
@@ -2454,6 +2460,14 @@ const translations: Record<Exclude<AppLanguage, 'fr'>, Record<string, string>> =
     'Utilise la recherche ou sélectionne un pays sur la carte.':
       'Busca un país o selecciónalo en el mapa.',
     'Commencer le quiz pays': 'Empezar el cuestionario del país',
+    'Paramétrer la partie': 'Configurar la partida',
+    'Mode de réponse': 'Modo de respuesta',
+    'Réponse libre': 'Respuesta libre',
+    'Choix à chaque question': 'Elegir en cada pregunta',
+    'Nombre de propositions': 'Número de opciones',
+    'Afficher les propositions dès la question': 'Mostrar las opciones con la pregunta',
+    'Changer le mode de réponse': 'Cambiar el modo de respuesta',
+    'Écris ta réponse': 'Escribe tu respuesta',
     'Réponds à des questions mélangées sur sa capitale, ses villes, ses reliefs, sa devise, ses langues officielles, son alphabet et son domaine internet. Les questions apparaissent lorsque les données locales sont disponibles.':
       'Responde preguntas variadas sobre su capital, ciudades, relieves, moneda, idiomas oficiales, escritura y dominio de internet. Las preguntas aparecen cuando hay datos locales.',
     'Les 195 pays du quiz sont disponibles.':

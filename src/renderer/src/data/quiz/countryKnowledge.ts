@@ -4,6 +4,7 @@ import countryKnowledgeData from './countryKnowledgeData.json'
 import countryCultureData from '../geography/countryCultureData.json'
 import { quizRegions, getContinentLabelForCountry } from './countryContinents'
 import { normalizeQuizAnswer } from './countryQuiz'
+import { getCountryKnowledgeChoiceList } from './countryKnowledgeSettings'
 import { shuffleItems } from './useQuizSession'
 
 export type CountryKnowledgeQuestionKind =
@@ -270,13 +271,20 @@ function excludeCorrectAnswers(
   return candidates.filter((candidate) => !correct.has(normalizeQuizAnswer(candidate)))
 }
 
-function createChoices(answer: string, candidates: readonly string[]): string[] | null {
+function createChoices(
+  answer: string,
+  candidates: readonly string[],
+  requestedCount = 4
+): string[] | null {
   const distinctCandidates = uniqueByAnswer(candidates).filter(
     (candidate) => normalizeQuizAnswer(candidate) !== normalizeQuizAnswer(answer)
   )
-  if (distinctCandidates.length < 3) return null
-
-  return shuffleItems([answer, ...shuffleItems(distinctCandidates).slice(0, 3)])
+  const choices = getCountryKnowledgeChoiceList(
+    answer,
+    shuffleItems(distinctCandidates),
+    requestedCount
+  )
+  return choices ? shuffleItems(choices) : null
 }
 
 function countryNameFor(alpha2: string, fallback: string, language: CountryQuizLanguage): string {
@@ -315,7 +323,8 @@ function primaryWebDomain(record: CountryCultureRecord): string | null {
 
 export function createCountryKnowledgeQuestions(
   alpha2: string,
-  language: CountryQuizLanguage = 'fr'
+  language: CountryQuizLanguage = 'fr',
+  proposalCount = 4
 ): CountryKnowledgeQuestion[] {
   const code = alpha2.toUpperCase()
   const country = countryByAlpha2.get(code)
@@ -337,7 +346,7 @@ export function createCountryKnowledgeQuestions(
     candidates: readonly string[],
     explanation: string
   ): void => {
-    const choices = createChoices(answer, candidates)
+    const choices = createChoices(answer, candidates, Math.min(8, Math.max(2, proposalCount)))
     if (!choices) return
 
     questions.push({
@@ -415,13 +424,12 @@ export function createCountryKnowledgeQuestions(
       .sort((first, second) => second.population - first.population)
     if (rankedCities.length >= 4) {
       const largestCity = rankedCities[0]
-      const choices = shuffleItems(rankedCities.slice(1).map((city) => city.name)).slice(0, 3)
       createQuestion(
         'largest-city',
         copy.largestCity,
         copy.largestCityPrompt(displayName),
         largestCity.name,
-        choices,
+        rankedCities.slice(1).map((city) => city.name),
         copy.largestCityExplanation(largestCity.name)
       )
     }

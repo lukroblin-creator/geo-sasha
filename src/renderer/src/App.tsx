@@ -62,6 +62,11 @@ import {
   type CountryKnowledgeQuestion
 } from './data/quiz/countryKnowledge'
 import {
+  loadCountryKnowledgeSettings,
+  saveCountryKnowledgeSettings,
+  type CountryKnowledgeSettings
+} from './data/quiz/countryKnowledgeSettings'
+import {
   getAvailableQuizQuestionCount,
   getQuizQuestionsForRegion,
   shouldUseQuizBaseRegion,
@@ -95,7 +100,12 @@ import { getExplorationDetails } from './data/geography/exploration'
 import countryCatalog from './data/quiz/countryCatalog.json'
 import { world10mMap } from './data/world'
 import { getCountryEntityId } from './data/geography/entities'
-import { findSpatialFocusIndex, type SpatialDirection } from './data/spatialKeyboardNavigation'
+import {
+  isEnterActivatableCheckbox,
+  isLateralSpatialDirection,
+  moveSpatialFocus,
+  type SpatialDirection
+} from './data/spatialKeyboardNavigation'
 import {
   combineMapQuizQuestionPools,
   createTerritoryMapQuizQuestions,
@@ -580,6 +590,9 @@ function App(): React.JSX.Element {
   const [activeQuizHistorySnapshot, setActiveQuizHistorySnapshot] =
     useState<QuizRunSnapshot | null>(null)
   const [countryQuizStats, setCountryQuizStats] = useState(loadCountryQuizStats)
+  const [countryKnowledgeSettings, setCountryKnowledgeSettings] = useState(
+    loadCountryKnowledgeSettings
+  )
   const [selectedQuizPresetId, setSelectedQuizPresetId] = useState(
     initialDefaultQuizPreset?.id ?? ''
   )
@@ -954,40 +967,60 @@ function App(): React.JSX.Element {
       ArrowDown: 'down'
     }
     const handleSpatialNavigation = (event: KeyboardEvent): void => {
-      const direction = directions[event.key]
       const active = document.activeElement
+      if (
+        event.key === 'Enter' &&
+        !event.repeat &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.isComposing &&
+        active instanceof HTMLElement &&
+        isEnterActivatableCheckbox({
+          tagName: active.tagName,
+          type: active instanceof HTMLInputElement ? active.type : null,
+          role: active.getAttribute('role'),
+          disabled: active.matches(':disabled'),
+          ariaDisabled: active.getAttribute('aria-disabled')
+        })
+      ) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        active.click()
+        return
+      }
+
+      const direction = directions[event.key]
+      const dropdownContainer =
+        active instanceof HTMLElement ? active.closest('[role="menu"], [role="listbox"]') : null
+      const listboxTrigger =
+        active instanceof HTMLElement && active.getAttribute('aria-haspopup') === 'listbox'
+      const controlledPopupId =
+        active instanceof HTMLElement ? active.getAttribute('aria-controls') : null
+      const controlledPopup = controlledPopupId ? document.getElementById(controlledPopupId) : null
+      const exitsDropdown =
+        Boolean(direction && isLateralSpatialDirection(direction)) &&
+        (active instanceof HTMLSelectElement || Boolean(dropdownContainer) || listboxTrigger)
       if (
         !direction ||
         event.shiftKey ||
         !(active instanceof HTMLElement) ||
         isTextEditingTarget(active) ||
-        active instanceof HTMLSelectElement ||
+        (active instanceof HTMLSelectElement && !exitsDropdown) ||
         (active instanceof HTMLInputElement && active.type === 'range') ||
         active.getAttribute('role') === 'slider' ||
-        (active instanceof HTMLButtonElement &&
-          active.getAttribute('aria-haspopup') === 'listbox') ||
-        active.closest('[role="menu"], [role="listbox"], [role="grid"], [data-arrow-navigation]')
+        (listboxTrigger && !exitsDropdown) ||
+        (dropdownContainer && !exitsDropdown) ||
+        active.closest('[role="grid"], [data-arrow-navigation]')
       ) {
         return
       }
 
-      const focusable = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((element) => {
-        if (element === active || element.closest('[aria-hidden="true"]')) return false
-        return element.getClientRects().length > 0
-      })
-      const index = findSpatialFocusIndex(
-        active.getBoundingClientRect(),
-        focusable.map((element) => element.getBoundingClientRect()),
-        direction
-      )
-      if (index < 0) return
+      const outsideContainer = exitsDropdown ? (dropdownContainer ?? controlledPopup) : undefined
+      if (!moveSpatialFocus(active, direction, outsideContainer)) return
       event.preventDefault()
       event.stopPropagation()
-      focusable[index]?.focus()
     }
 
     document.addEventListener('keydown', handleSpatialNavigation, true)
@@ -1399,9 +1432,14 @@ function App(): React.JSX.Element {
   }
 
   const startCountryQuiz = (alpha2: string): void => {
-    const countryQuestions = createCountryKnowledgeQuestions(alpha2, language)
+    const countryQuestions = createCountryKnowledgeQuestions(
+      alpha2,
+      language,
+      countryKnowledgeSettings.proposalCount
+    )
     if (!countryQuestions.length) return
 
+    setNewlyUnlockedAchievements([])
     setCountryQuizReturnView(appView === 'statistics' ? 'statistics' : 'country-select')
     setCountryKnowledgeAlpha2(alpha2.toUpperCase())
     setReviewQuizCountryAlpha2(null)
@@ -1417,13 +1455,18 @@ function App(): React.JSX.Element {
     setAppView('country-quiz')
   }
 
+  const updateCountryKnowledgeSettings = (settings: CountryKnowledgeSettings): void => {
+    setCountryKnowledgeSettings(settings)
+    saveCountryKnowledgeSettings(settings)
+  }
+
   const answerCountryKnowledgeQuestion = (answer: string): void => {
     const current = countryKnowledgeQuiz.session
     const question = current.questionOrder[current.questionIndex]
     if (!question || current.answerCorrect === true || current.answerRevealed) return
     const questionKey = `${question.alpha2}:${current.questionIndex}:${question.id}`
 
-    const isCorrect = answer === question.answer
+    const isCorrect = normalizeQuizAnswer(answer) === normalizeQuizAnswer(question.answer)
     const attemptPoints = isCorrect
       ? getQuizAttemptPoints((current.answerAttempts.answer ?? 0) + 1)
       : 0
@@ -1484,7 +1527,14 @@ function App(): React.JSX.Element {
   const replayCountryQuiz = (): void => {
     if (!countryKnowledgeAlpha2) return
     countryKnowledgeRecordedQuestionRef.current = null
-    countryKnowledgeQuiz.restart(createCountryKnowledgeQuestions(countryKnowledgeAlpha2, language))
+    setNewlyUnlockedAchievements([])
+    countryKnowledgeQuiz.restart(
+      createCountryKnowledgeQuestions(
+        countryKnowledgeAlpha2,
+        language,
+        countryKnowledgeSettings.proposalCount
+      )
+    )
   }
 
   const stopCountryQuiz = (): void => {
@@ -2773,11 +2823,11 @@ function App(): React.JSX.Element {
         alpha2={countryKnowledgeAlpha2}
         globeMode={globeMode}
         onToggleGlobeMode={toggleGlobeMode}
-        isFullscreen={isMapFullscreen}
-        onToggleFullscreen={toggleMapFullscreen}
         onOpenStatistics={openStatistics}
-        onModeChange={openPrimaryMode}
         session={countryKnowledgeQuiz.session}
+        settings={countryKnowledgeSettings}
+        history={quizHistory}
+        earnedAchievements={newlyUnlockedAchievements}
         onAnswer={answerCountryKnowledgeQuestion}
         onRevealAnswer={revealCountryKnowledgeAnswer}
         onNext={countryKnowledgeQuiz.next}
@@ -2797,6 +2847,8 @@ function App(): React.JSX.Element {
         isFullscreen={isMapFullscreen}
         onToggleFullscreen={toggleMapFullscreen}
         onOpenStatistics={openStatistics}
+        settings={countryKnowledgeSettings}
+        onSettingsChange={updateCountryKnowledgeSettings}
       />
     )
   }

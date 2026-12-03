@@ -12,21 +12,28 @@ import { CorrectAnswerBanner } from './QuizPanels'
 import { QuizReview } from './QuizReview'
 import { useAdvanceQuestionOnEnter } from './useAdvanceQuestionOnEnter'
 import { MapFullscreenBar } from './MapFullscreenBar'
-import { AppModeSwitcher, type AppPrimaryMode } from './AppModeSwitcher'
 import countryCatalog from '../data/quiz/countryCatalog.json'
 import { getExplorationDetails } from '../data/geography/exploration'
 import { QuizReviewCountryCard } from './QuizPanels'
 import { QuizScoreHighlight } from './QuizScoreHighlight'
+import { QuizAchievementSpotlight, QuizAchievementWins } from './QuizAchievementCelebration'
+import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
+import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
+import {
+  getCountryKnowledgeChoices,
+  type CountryKnowledgeAnswerMode,
+  type CountryKnowledgeSettings
+} from '../data/quiz/countryKnowledgeSettings'
 
 type CountryKnowledgeQuizViewProps = {
   alpha2: string
   globeMode: boolean
   onToggleGlobeMode: () => void
-  isFullscreen: boolean
-  onToggleFullscreen: () => void
   onOpenStatistics: () => void
-  onModeChange: (mode: AppPrimaryMode) => void
   session: QuizSession<CountryKnowledgeQuestion>
+  settings: CountryKnowledgeSettings
+  history: readonly QuizHistoryEntry[]
+  earnedAchievements: readonly QuizAchievementProgress[]
   onAnswer: (answer: string) => void
   onRevealAnswer: () => void
   onNext: () => void
@@ -38,11 +45,11 @@ export function CountryKnowledgeQuizView({
   alpha2,
   globeMode,
   onToggleGlobeMode,
-  isFullscreen,
-  onToggleFullscreen,
   onOpenStatistics,
-  onModeChange,
   session,
+  settings,
+  history,
+  earnedAchievements,
   onAnswer,
   onRevealAnswer,
   onNext,
@@ -50,6 +57,11 @@ export function CountryKnowledgeQuizView({
   onStop
 }: CountryKnowledgeQuizViewProps): React.JSX.Element {
   const [reviewAlpha2, setReviewAlpha2] = useState<string | null>(null)
+  const [answerModeSelection, setAnswerModeSelection] = useState<{
+    questionId: string
+    mode: CountryKnowledgeAnswerMode
+  } | null>(null)
+  const [freeAnswerState, setFreeAnswerState] = useState({ questionId: '', value: '' })
   const { language, t } = useLanguage()
   const country = getCountryKnowledgeCountry(alpha2)
   const countryNames = new Intl.DisplayNames([language], { type: 'region' })
@@ -65,6 +77,16 @@ export function CountryKnowledgeQuizView({
     ? getExplorationDetails(reviewCountry.sourceFeatureId, reviewCountry.countryName, null)
     : null
   const questionSettled = session.answerCorrect === true || session.answerRevealed
+  const answerMode =
+    answerModeSelection?.questionId === question?.id
+      ? answerModeSelection.mode
+      : settings.answerMode
+  const proposalChoicesDelayed =
+    settings.answerMode === 'proposals' &&
+    answerMode === 'proposals' &&
+    !settings.showProposalsImmediately &&
+    session.attemptCount === 0
+  const freeAnswer = freeAnswerState.questionId === question?.id ? freeAnswerState.value : ''
   useAdvanceQuestionOnEnter(questionSettled && !session.completed, onNext)
   useKeyboardShortcut('quiz.stop', onStop)
   useKeyboardShortcut('quiz.restart', onRestart, session.completed)
@@ -77,37 +99,17 @@ export function CountryKnowledgeQuizView({
   const progress = total ? (completedCount / total) * 100 : 0
 
   return (
-    <main
-      className={`country-knowledge-screen${isFullscreen ? ' map-fullscreen-screen country-knowledge-map-fullscreen' : ''}`}
-    >
-      {isFullscreen && (
-        <MapFullscreenBar
-          title={`${t('Quiz pays')} · ${countryName}`}
-          onOpenStatistics={onOpenStatistics}
-          onExit={onToggleFullscreen}
-          showSettings={false}
-        />
-      )}
-      {!isFullscreen && (
-        <AppModeSwitcher
-          active="country-select"
-          onChange={onModeChange}
-          pageTitle={`${t('À la découverte de')} ${countryName}`}
-          onOpenStatistics={onOpenStatistics}
-          onToggleFullscreen={onToggleFullscreen}
-          collapsible
-          pageActions={
-            <button
-              className="app-mode-statistics"
-              type="button"
-              data-shortcut-action="quiz.stop"
-              onClick={onStop}
-            >
-              {t('Arrêter le quiz')}
-            </button>
-          }
-        />
-      )}
+    <main className="country-knowledge-screen map-fullscreen-screen country-knowledge-map-fullscreen">
+      <MapFullscreenBar
+        title={t('Quiz pays')}
+        onOpenStatistics={onOpenStatistics}
+        onExit={onStop}
+        exitLabel="Arrêter le quiz"
+        showSettings={false}
+        titleAccessory={
+          <QuizAchievementSpotlight history={history} newlyUnlocked={earnedAchievements} />
+        }
+      />
 
       <div className="country-knowledge-content">
         <section className="country-knowledge-map" aria-label={`${t('Carte')} ${countryName}`}>
@@ -148,6 +150,7 @@ export function CountryKnowledgeQuizView({
                 label={t('Score :')}
                 value={`${formatQuizScore(session.score, language)} / ${total}`}
               />
+              <QuizAchievementWins achievements={earnedAchievements} />
               <QuizReview session={session} onSelectCountry={setReviewAlpha2} />
               <div className="country-knowledge-complete-actions">
                 <button
@@ -189,33 +192,101 @@ export function CountryKnowledgeQuizView({
               <div className="country-knowledge-question">
                 <span className="country-knowledge-category">{question.category}</span>
                 <h2>{question.prompt}</h2>
-                <div
-                  className="country-knowledge-choices"
-                  role="group"
-                  aria-label={t('Choisir une réponse')}
-                >
-                  {question.choices.map((choice) => {
-                    const selected = session.selectedAnswer === choice
-                    const resultClass = selected
-                      ? session.answerCorrect
-                        ? ' country-knowledge-choice-correct'
-                        : ' country-knowledge-choice-incorrect'
-                      : ''
-
-                    return (
+                {answerMode === 'mixed' ? (
+                  <div className="country-knowledge-answer-mode" role="group">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        question &&
+                        setAnswerModeSelection({ questionId: question.id, mode: 'proposals' })
+                      }
+                    >
+                      {t('Propositions')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        question &&
+                        setAnswerModeSelection({ questionId: question.id, mode: 'free' })
+                      }
+                    >
+                      {t('Réponse libre')}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {settings.answerMode === 'mixed' && (
                       <button
-                        key={choice}
-                        className={`country-knowledge-choice${resultClass}`}
+                        className="country-knowledge-change-mode"
                         type="button"
-                        onClick={() => onAnswer(choice)}
-                        disabled={questionSettled}
-                        aria-pressed={selected}
+                        onClick={() =>
+                          question &&
+                          setAnswerModeSelection({ questionId: question.id, mode: 'mixed' })
+                        }
                       >
-                        {choice}
+                        {t('Changer le mode de réponse')}
                       </button>
-                    )
-                  })}
-                </div>
+                    )}
+                    {answerMode === 'free' || proposalChoicesDelayed ? (
+                      <form
+                        className="country-knowledge-free-answer"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          const answer = freeAnswer.trim()
+                          if (answer && !questionSettled) onAnswer(answer)
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={freeAnswer}
+                          onChange={(event) =>
+                            question &&
+                            setFreeAnswerState({
+                              questionId: question.id,
+                              value: event.target.value
+                            })
+                          }
+                          placeholder={t('Écris ta réponse')}
+                          aria-label={t('Réponse')}
+                          disabled={questionSettled}
+                        />
+                        <button type="submit" disabled={questionSettled || !freeAnswer.trim()}>
+                          {t('Valider')}
+                        </button>
+                      </form>
+                    ) : (
+                      <div
+                        className="country-knowledge-choices"
+                        role="group"
+                        aria-label={t('Choisir une réponse')}
+                      >
+                        {getCountryKnowledgeChoices(question, settings.proposalCount).map(
+                          (choice) => {
+                            const selected = session.selectedAnswer === choice
+                            const resultClass = selected
+                              ? session.answerCorrect
+                                ? ' country-knowledge-choice-correct'
+                                : ' country-knowledge-choice-incorrect'
+                              : ''
+
+                            return (
+                              <button
+                                key={choice}
+                                className={`country-knowledge-choice${resultClass}`}
+                                type="button"
+                                onClick={() => onAnswer(choice)}
+                                disabled={questionSettled}
+                                aria-pressed={selected}
+                              >
+                                {choice}
+                              </button>
+                            )
+                          }
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
 
                 {session.answerCorrect ? (
                   <CorrectAnswerBanner answer={question.answer}>
@@ -227,7 +298,9 @@ export function CountryKnowledgeQuizView({
                       <span>
                         {session.answerCorrect === false
                           ? `${t('Essai')} ${session.attemptCount} · ${t('Essaie encore.')}`
-                          : t('Choisis une réponse parmi les propositions.')}
+                          : answerMode === 'free' || proposalChoicesDelayed
+                            ? t('Écris ta réponse')
+                            : t('Choisis une réponse parmi les propositions.')}
                       </span>
                     ) : session.answerRevealed ? (
                       <span>

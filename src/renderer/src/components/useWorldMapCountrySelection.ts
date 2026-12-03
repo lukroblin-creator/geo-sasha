@@ -21,6 +21,7 @@ import {
   isCountryFillFeature,
   type InteractiveCountryFeature
 } from './worldMapCountrySelection'
+import { moveSpatialFocus, type SpatialDirection } from '../data/spatialKeyboardNavigation'
 
 export type HoveredCountry = {
   entityId: string | null
@@ -406,6 +407,25 @@ export function useWorldMapCountrySelection({
         event.altKey
       )
         return
+
+      const directionByKey: Record<string, SpatialDirection> = {
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        ArrowUp: 'up',
+        ArrowDown: 'down'
+      }
+      const mapCanvas = map.getCanvas()
+      const direction = directionByKey[event.key]
+      if (
+        direction &&
+        document.activeElement === mapCanvas &&
+        moveSpatialFocus(mapCanvas, direction)
+      ) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+
       event.preventDefault()
       event.stopImmediatePropagation()
       const pointerFeature = getCountryFeatureAtPoint(map, pointer)

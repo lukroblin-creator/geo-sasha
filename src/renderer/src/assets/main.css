@@ -4021,30 +4021,33 @@ html[data-skin='matrix'] #root .map-help-popover p {
 
 .country-flag-color-filter {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  max-height: 230px;
-  gap: 6px;
-  overflow-y: auto;
+  gap: 5px;
   color: #a1b2c2;
   font-size: 9px;
 }
 
 .country-flag-color-filter > label {
-  width: 100%;
   color: #91a5b8;
 }
 
-.country-flag-color-filter > input[type='color'] {
-  width: 30px;
-  height: 26px;
+.country-flag-custom-color-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.country-flag-custom-color-row > input[type='color'] {
+  width: 34px;
+  height: 30px;
   padding: 2px;
   border: 1px solid #465a6f;
   border-radius: 5px;
   background: #1b2a39;
+  cursor: pointer;
 }
 
-.country-flag-color-filter > button {
+.country-flag-custom-color-row > button {
   min-height: 26px;
   padding: 3px 7px;
   border: 1px solid #3b4f62;
@@ -4054,12 +4057,13 @@ html[data-skin='matrix'] #root .map-help-popover p {
   font-size: 9px;
 }
 
-.country-flag-color-filter > button:disabled {
+.country-flag-custom-color-row > button:disabled {
   opacity: 0.5;
 }
 
 .country-flag-color-chips {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
@@ -4073,7 +4077,6 @@ html[data-skin='matrix'] #root .map-help-popover p {
 
 .country-flag-named-color-filter {
   display: grid;
-  grid-column: 1 / -1;
   gap: 5px;
   padding-top: 5px;
   border-top: 1px solid #344456;
@@ -4094,48 +4097,89 @@ html[data-skin='matrix'] #root .map-help-popover p {
 }
 
 .country-flag-named-color-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
   gap: 4px;
 }
 
-.country-flag-named-color-button {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
+.country-flag-named-color-option {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 40px;
+  aspect-ratio: 1.15;
+  place-items: center;
+  overflow: hidden;
   border: 1px solid #3b4f62;
   border-radius: 5px;
   background: #1b2a39;
-  color: #aab9c8;
-  font-size: 9px;
   cursor: pointer;
 }
 
-.country-flag-named-color-button:hover:not(:disabled) {
-  border-color: #82add4;
-  color: #e3edf6;
+.country-flag-named-color-option > input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-.country-flag-named-color-button.is-active {
-  border-color: #82add4;
-  background: #29445b;
-  color: #f0f6fb;
-  box-shadow: inset 0 0 0 1px rgb(130 173 212 / 18%);
+.country-flag-named-color-option > input:focus-visible + .country-flag-named-color-swatch {
+  outline: 2px solid #b9dcf4;
+  outline-offset: -3px;
 }
 
-.country-flag-named-color-button:disabled {
+.country-flag-named-color-option > input:checked + .country-flag-named-color-swatch {
+  outline: 3px solid #dcecf8;
+  outline-offset: -4px;
+  filter: brightness(0.82);
+}
+
+.country-flag-named-color-option > input:checked + .country-flag-named-color-swatch::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  content: '✓';
+  font-size: 16px;
+  font-weight: 800;
+  text-shadow:
+    0 1px 3px #000000,
+    0 0 3px #000000;
+}
+
+.country-flag-named-color-option > input:disabled {
+  cursor: default;
+}
+
+.country-flag-named-color-option:has(> input:disabled) {
   cursor: default;
   opacity: 0.55;
 }
 
 .country-flag-named-color-swatch {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 9px;
-  border: 1px solid rgb(255 255 255 / 34%);
-  border-radius: 50%;
+  position: absolute;
+  inset: 2px 3px 14px;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: inherit;
+}
+
+.country-flag-named-color-label {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  overflow: hidden;
+  color: #dce7f1;
+  font-size: 7px;
+  line-height: 10px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .country-flag-ratio-filter {
@@ -5499,6 +5543,77 @@ html[data-skin='matrix'] #root .map-help-popover p {
   background: #392927;
   color: #f2d9d6;
   opacity: 1 !important;
+}
+
+.country-knowledge-settings-toggle {
+  width: 100%;
+}
+
+.country-knowledge-settings {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #34485b;
+  border-radius: 8px;
+  background: #101a25;
+}
+
+.country-knowledge-settings > label {
+  display: grid;
+  gap: 6px;
+  color: #a9bacb;
+  font-size: 11px;
+}
+
+.country-knowledge-settings select,
+.country-knowledge-free-answer input {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #364a5e;
+  border-radius: 6px;
+  background: #1b2a39;
+  color: #dce6ef;
+  font: inherit;
+}
+
+.country-knowledge-settings-checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+}
+
+.country-knowledge-answer-mode,
+.country-knowledge-free-answer {
+  display: flex;
+  gap: 9px;
+}
+
+.country-knowledge-answer-mode button,
+.country-knowledge-free-answer button,
+.country-knowledge-change-mode {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #43596d;
+  border-radius: 7px;
+  background: #1b2a39;
+  color: #dce6ef;
+  font: inherit;
+  cursor: pointer;
+}
+
+.country-knowledge-free-answer input {
+  flex: 1;
+}
+
+.country-knowledge-free-answer button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.country-knowledge-change-mode {
+  margin-bottom: 10px;
+  font-size: 11px;
 }
 
 .country-knowledge-feedback {
@@ -9674,12 +9789,26 @@ html[data-skin='matrix'] #root .exploration-saved-view-empty {
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.24);
 }
 
-.map-fullscreen-bar > strong {
+.map-fullscreen-bar-title {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-fullscreen-bar-title > strong {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: #e6edf4;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.map-fullscreen-bar-title > .quiz-achievement-spotlight {
+  flex: 0 1 230px;
 }
 
 .map-fullscreen-bar-actions {
@@ -9887,6 +10016,16 @@ html[data-skin='matrix'] #root .exploration-saved-view-empty {
 
   .map-fullscreen-bar-actions {
     gap: 5px;
+  }
+
+  .map-fullscreen-bar-title {
+    gap: 6px;
+  }
+
+  .map-fullscreen-bar-title > .quiz-achievement-spotlight {
+    flex-basis: 150px;
+    padding-right: 5px;
+    padding-left: 5px;
   }
 
   .map-fullscreen-action,
