@@ -6,7 +6,10 @@ import type {
 } from '../src/renderer/src/data/quiz/quizHistory.ts'
 import {
   calculateQuizAchievements,
+  getContinentMasteryTier,
   getNewlyUnlockedQuizAchievements,
+  quizAchievementTierColors,
+  quizAchievementTierOrder,
   type QuizAchievementProgress
 } from '../src/renderer/src/data/quiz/quizRewards.ts'
 import countryCatalog from '../src/renderer/src/data/quiz/countryCatalog.json' with { type: 'json' }
@@ -23,6 +26,7 @@ type EntryOverrides = Partial<
     | 'timing'
     | 'configuration'
     | 'simple'
+    | 'geographicFeatureKind'
   >
 >
 
@@ -82,6 +86,33 @@ test('les accomplissements de départ et de polyvalence progressent avec les par
     ).unlocked,
     true
   )
+})
+
+test('les niveaux des succès suivent les matériaux et possèdent chacun une couleur', (): void => {
+  assert.deepEqual(quizAchievementTierOrder, [
+    'Eau',
+    'Granite',
+    'Bois',
+    'Cuivre',
+    'Argent',
+    'Or',
+    'Platine',
+    'Diamant',
+    'Glace X',
+    'Antimatière'
+  ])
+  assert.equal(
+    new Set(Object.values(quizAchievementTierColors)).size,
+    quizAchievementTierOrder.length
+  )
+  assert.equal(achievement([], 'first-game').tier, 'Eau')
+  assert.equal(achievement([], 'map-world').tier, 'Glace X')
+  assert.equal(achievement([], 'antimatter').tier, 'Antimatière')
+  assert.equal(achievement([], 'personal-best').tier, 'Bois')
+  assert.equal(getContinentMasteryTier(12), 'Or')
+  assert.equal(getContinentMasteryTier(23), 'Platine')
+  assert.equal(getContinentMasteryTier(44), 'Diamant')
+  assert.equal(getContinentMasteryTier(54), 'Glace X')
 })
 
 test('la précision utilise les points réellement gagnés et garde une progression partielle', (): void => {
@@ -336,14 +367,86 @@ test('la maîtrise continentale exige une réponse juste pour chaque pays et un 
     total: countries.length - 1,
     score: countries.length - 1
   }
-  assert.equal(achievement([incomplete], 'map-continent').unlocked, false)
-  assert.equal(achievement([complete], 'map-continent').unlocked, true)
-  assert.equal(achievement([complete], 'flags-continent').unlocked, true)
+  assert.equal(achievement([incomplete], 'map-continent-south-america').unlocked, false)
+  assert.equal(achievement([complete], 'map-continent-south-america').unlocked, true)
+  assert.equal(achievement([complete], 'flags-continent-south-america').unlocked, true)
+  assert.equal(achievement([complete], 'map-continent-africa').current, 0)
   const withoutFlagClue = {
     ...complete,
     configuration: { ...complete.configuration!, clues: ['countryName'] }
   }
-  assert.equal(achievement([withoutFlagClue], 'flags-continent').unlocked, false)
+  assert.equal(achievement([withoutFlagClue], 'flags-continent-south-america').unlocked, false)
+})
+
+test('chaque maîtrise continentale a son propre seuil et un matériau proportionnel au nombre de pays', (): void => {
+  const southAmerica = achievement([], 'map-continent-south-america')
+  const africa = achievement([], 'map-continent-africa')
+
+  assert.ok(southAmerica.target < africa.target)
+  assert.ok(
+    quizAchievementTierOrder.indexOf(southAmerica.tier) <
+      quizAchievementTierOrder.indexOf(africa.tier)
+  )
+})
+
+test('les succès progressifs comptent les entités distinctes bien trouvées par catégorie', (): void => {
+  const countries = countryCatalog.slice(0, 10)
+  const capitalQuiz = entry('capital-progress', '2026-11-01T10:00:00.000Z', {
+    mode: 'capitals',
+    total: countries.length,
+    score: countries.length,
+    questions: countries.map(({ alpha2, countryName }) => question({ alpha2, countryName })),
+    configuration: {
+      region: 'world',
+      gameMode: 'base',
+      clues: ['countryName'],
+      answers: ['capital']
+    }
+  })
+  const duplicateAndWrong = entry('capital-repeat', '2026-11-02T10:00:00.000Z', {
+    mode: 'capitals',
+    total: 3,
+    score: 2,
+    questions: [
+      question({ alpha2: countries[0]!.alpha2 }),
+      question({ alpha2: countries[1]!.alpha2, correct: false }),
+      question({ alpha2: countries[0]!.alpha2 })
+    ],
+    configuration: capitalQuiz.configuration
+  })
+  const history = [capitalQuiz, duplicateAndWrong]
+
+  assert.equal(achievement(history, 'progress-capitals-1').unlocked, true)
+  assert.equal(achievement(history, 'progress-capitals-10').current, 10)
+  assert.equal(achievement(history, 'progress-capitals-10').tier, 'Cuivre')
+  assert.equal(achievement(history, 'progress-capitals-15').current, 10)
+  assert.equal(achievement(history, 'progress-capitals-15').unlocked, false)
+  assert.equal(achievement(history, 'progress-countries-10').current, 0)
+})
+
+test('les succès physiques comptent les identifiants uniques de leur propre catalogue', (): void => {
+  const completedAt = '2026-11-04T10:00:00.000Z'
+  const mountainQuiz = entry('mountain-progress', completedAt, {
+    mode: 'custom',
+    total: 15,
+    score: 15,
+    geographicFeatureKind: 'mountains',
+    questions: Array.from({ length: 15 }, (_, index) =>
+      question({
+        alpha2: null,
+        entityKey: `range:${index}`,
+        countryName: `Chaîne ${index}`
+      })
+    )
+  })
+
+  assert.equal(achievement([mountainQuiz], 'progress-mountains-15').unlocked, true)
+  assert.equal(achievement([mountainQuiz], 'progress-mountains-15').tier, 'Argent')
+  assert.equal(achievement([mountainQuiz], 'progress-mountains-20').tier, 'Or')
+  assert.equal(
+    calculateQuizAchievements([mountainQuiz]).some(({ id }) => id === 'progress-mountains-30'),
+    false
+  )
 })
 
 test('les victoires d’une partie se calculent comme les accomplissements nouvellement débloqués', (): void => {

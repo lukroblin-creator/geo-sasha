@@ -254,6 +254,7 @@ test('le résumé d’historique conserve le pays, le résultat et les points', 
     revealed: false,
     attempts: 2,
     points: 0.5,
+    answerResults: [{ id: 'countryName', correct: true, pointsEarned: 0.5 }],
     status: 'completed'
   })
 })
@@ -371,6 +372,43 @@ test('l’historique conserve la configuration complète d’une partie Simple',
     choiceCount: 5,
     showChoicesAtStart: false
   })
+})
+
+test('l’historique conserve les identifiants stables des quiz de relief', (): void => {
+  setLocalStorage({
+    'world-atlas:quiz-history:v1': JSON.stringify([
+      {
+        id: 'summit-history',
+        completedAt: '2026-11-27T00:00:00.000Z',
+        mode: 'custom',
+        score: 1,
+        total: 1,
+        presetId: null,
+        presetName: null,
+        region: 'world',
+        settings: [],
+        geographicFeatureKind: 'summits',
+        questions: [
+          {
+            alpha2: null,
+            entityKey: 'mountain:everest',
+            countryName: 'Everest',
+            prompt: 'Sommet',
+            answer: 'Everest',
+            selectedAnswer: 'Everest',
+            correct: true,
+            revealed: false,
+            attempts: 0,
+            points: 1
+          }
+        ]
+      }
+    ])
+  })
+
+  const [entry] = loadQuizHistory()
+  assert.equal(entry?.geographicFeatureKind, 'summits')
+  assert.equal(entry?.questions[0]?.entityKey, 'mountain:everest')
 })
 
 test('l’historique reste consultable en mémoire si localStorage échoue', (): void => {

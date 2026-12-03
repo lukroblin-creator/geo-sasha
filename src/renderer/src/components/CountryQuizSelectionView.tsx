@@ -53,7 +53,7 @@ export function CountryQuizSelectionView({
       <AppModeSwitcher
         active="country-select"
         onChange={onModeChange}
-        pageTitle={t('Choisir un pays à travailler')}
+        pageTitle={t('Quiz pays')}
         onOpenStatistics={onOpenStatistics}
         onToggleFullscreen={onToggleFullscreen}
         collapsible

@@ -1,6 +1,7 @@
 import type { Geometry } from 'geojson'
 import pointOnFeature from '@turf/point-on-feature'
 import riverLabelData from '../geography/physical/riverLabels.json' with { type: 'json' }
+import mountainPeakData from '../geography/physical/mountainPeaks.json' with { type: 'json' }
 import { mountainRanges } from '../geography/physical/mountainRanges.ts'
 import {
   createSimpleMarineQuizQuestions,
@@ -10,13 +11,13 @@ import type { SimpleQuizDifficulty } from './simpleQuiz.ts'
 import { getQuizRegionFocusBounds, type QuizRegion } from './countryContinents.ts'
 import { getCapitalAnswerCorrection, normalizeQuizAnswer } from './quizAnswerMatching.ts'
 
-export type GeographicFeatureQuizKind = 'mountains' | 'rivers' | 'marine'
+export type GeographicFeatureQuizKind = 'mountains' | 'summits' | 'rivers' | 'marine'
 export type GeographicFeatureAnswerStyle = 'choices' | 'text' | 'map'
 
 export type GeographicFeatureQuizQuestion = {
   id: string
   name: string
-  kind: 'range' | 'river' | 'sea' | 'ocean'
+  kind: 'range' | 'summit' | 'river' | 'sea' | 'ocean'
   longitude: number
   latitude: number
   rank: number
@@ -29,6 +30,17 @@ type RiverLabelRecord = {
   nameEs: string
   rank: number
   coordinates: [number, number]
+}
+
+type MountainPeakRecord = {
+  properties: {
+    name: string
+    nameEn: string
+    nameEs: string
+    elevation: number | null
+    rank: number
+  }
+  geometry: { coordinates: [number, number] }
 }
 
 type AppLanguage = 'fr' | 'en' | 'es'
@@ -110,6 +122,33 @@ function createRiverQuestions(
   return takeByDifficulty(uniqueRivers, difficulty, (first, second) => first.rank - second.rank)
 }
 
+function createSummitQuestions(
+  region: QuizRegion,
+  difficulty: SimpleQuizDifficulty,
+  language: AppLanguage
+): GeographicFeatureQuizQuestion[] {
+  const peaks = (mountainPeakData.features as unknown as MountainPeakRecord[])
+    .filter(({ geometry }) =>
+      pointInRegion(geometry.coordinates[0], geometry.coordinates[1], region)
+    )
+    .map((peak) => ({
+      id: `mountain:${peak.properties.name.toLocaleLowerCase()}`,
+      name:
+        language === 'fr'
+          ? peak.properties.name
+          : language === 'es'
+            ? peak.properties.nameEs
+            : peak.properties.nameEn,
+      kind: 'summit' as const,
+      longitude: peak.geometry.coordinates[0],
+      latitude: peak.geometry.coordinates[1],
+      rank: peak.properties.rank * 1_000_000 + (peak.properties.elevation ?? 0)
+    }))
+    .filter((peak) => peak.name.trim())
+  const uniquePeaks = [...new Map(peaks.map((peak) => [peak.id, peak])).values()]
+  return takeByDifficulty(uniquePeaks, difficulty, (first, second) => second.rank - first.rank)
+}
+
 function createMarineQuestions(
   region: QuizRegion,
   difficulty: SimpleQuizDifficulty,
@@ -145,6 +184,7 @@ export function createGeographicFeatureQuestions(
   language: AppLanguage
 ): GeographicFeatureQuizQuestion[] {
   if (kind === 'mountains') return createMountainQuestions(region, difficulty, language)
+  if (kind === 'summits') return createSummitQuestions(region, difficulty, language)
   if (kind === 'rivers') return createRiverQuestions(region, difficulty, language)
   return createMarineQuestions(region, difficulty, language)
 }

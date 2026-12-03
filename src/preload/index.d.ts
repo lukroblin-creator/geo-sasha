@@ -10,6 +10,7 @@ declare global {
       }
     }
     api: {
+      openShortcutPreset: () => Promise<{ canceled: true } | { canceled: false; content: string }>
       readMapTexture: (
         assetKey:
           | 'earth-day-mercator'

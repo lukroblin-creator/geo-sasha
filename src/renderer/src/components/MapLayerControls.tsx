@@ -65,6 +65,19 @@ export function MapLayerControls({
 
   return (
     <div className="map-layer-controls-list">
+      <button
+        className="map-layer-controls-clear"
+        type="button"
+        onClick={() => {
+          layers.forEach((layer) => {
+            onToggle(layer.id, false)
+            if (layer.subLayer) onToggle(layer.subLayer.id, false)
+            if (layer.adjacentToggle) onToggle(layer.adjacentToggle.id, false)
+          })
+        }}
+      >
+        {t('Tout désélectionner')}
+      </button>
       {layers.map((layer) => (
         <div
           key={layer.id}

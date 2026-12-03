@@ -95,6 +95,7 @@ import { getExplorationDetails } from './data/geography/exploration'
 import countryCatalog from './data/quiz/countryCatalog.json'
 import { world10mMap } from './data/world'
 import { getCountryEntityId } from './data/geography/entities'
+import { findSpatialFocusIndex, type SpatialDirection } from './data/spatialKeyboardNavigation'
 import {
   combineMapQuizQuestionPools,
   createTerritoryMapQuizQuestions,
@@ -108,6 +109,15 @@ import {
   saveQuizPresets,
   type QuizPreset
 } from './data/quiz/presets'
+import { getPresetSaveDecision } from './data/quiz/presetSaveDecision'
+import {
+  getAntimatterControlId,
+  getAntimatterInteractiveControlIds,
+  loadAntimatterChallengeActivity,
+  recordAntimatterControls,
+  recordAntimatterPathVisit,
+  type AntimatterChallengePath
+} from './data/quiz/antimatterChallenge'
 import { useLanguage } from './data/i18n'
 import {
   formatShortcutBinding,
@@ -316,6 +326,74 @@ function App(): React.JSX.Element {
     | 'geographic-feature-quiz'
   const [appView, setAppView] = useState<AppView>('quiz')
   const [quizExperience, setQuizExperience] = useState<QuizExperience>('curious')
+  const antimatterPath: AntimatterChallengePath =
+    appView === 'exploration'
+      ? 'exploration'
+      : appView === 'country-select'
+        ? 'country-select'
+        : appView === 'country-quiz'
+          ? 'country-study'
+          : appView === 'comparator'
+            ? 'comparator'
+            : appView === 'statistics'
+              ? 'statistics'
+              : quizExperience === 'simple'
+                ? 'quiz-simple'
+                : 'quiz-curious'
+  useEffect(() => {
+    const scanControls = (): void => {
+      recordAntimatterPathVisit(antimatterPath)
+      recordAntimatterControls(antimatterPath, getAntimatterInteractiveControlIds(document))
+      const settingsPopover = document.querySelector('.settings-menu-popover')
+      if (settingsPopover) {
+        recordAntimatterPathVisit('settings')
+        const settingsRoot = settingsPopover.closest('.settings-menu-root') ?? settingsPopover
+        recordAntimatterControls('settings', getAntimatterInteractiveControlIds(settingsRoot))
+      }
+    }
+    const scheduleScan = (): void => {
+      window.requestAnimationFrame(scanControls)
+    }
+    const handleClick = (event: MouseEvent): void => {
+      const target = event.target instanceof Element ? event.target : null
+      const interactive = target?.closest(
+        'button, input:not([type="hidden"]), select, textarea, [role="button"], [role="menuitem"]'
+      )
+      const controlId = interactive ? getAntimatterControlId(interactive) : null
+      if (controlId) {
+        recordAntimatterControls(
+          antimatterPath,
+          getAntimatterInteractiveControlIds(document),
+          controlId
+        )
+        if (target?.closest('.settings-menu-root')) {
+          recordAntimatterPathVisit('settings')
+          const settingsRoot = target.closest('.settings-menu-root')
+          if (settingsRoot)
+            recordAntimatterControls(
+              'settings',
+              getAntimatterInteractiveControlIds(settingsRoot),
+              controlId
+            )
+        }
+      }
+      scheduleScan()
+    }
+    const handlePointerOver = (event: PointerEvent): void => {
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('.settings-menu-trigger')) {
+        recordAntimatterPathVisit('settings')
+        scheduleScan()
+      }
+    }
+    scanControls()
+    document.addEventListener('click', handleClick, true)
+    document.addEventListener('pointerover', handlePointerOver, true)
+    return () => {
+      document.removeEventListener('click', handleClick, true)
+      document.removeEventListener('pointerover', handlePointerOver, true)
+    }
+  }, [antimatterPath])
   const curiousQuizSettingsRef = useRef<{
     region: QuizRegion
     questionCount: number
@@ -508,6 +586,7 @@ function App(): React.JSX.Element {
   const [isSavingPreset, setIsSavingPreset] = useState(false)
   const [presetName, setPresetName] = useState('')
   const [presetFeedback, setPresetFeedback] = useState('')
+  const [pendingPresetOverwriteId, setPendingPresetOverwriteId] = useState<string | null>(null)
   const presetQuickMenuRef = useRef<HTMLDivElement>(null)
   const defaultQuizPreset = savedQuizPresets.find((preset) => preset.id === defaultQuizPresetId)
   const lastRecordedQuestionRef = useRef<string | null>(null)
@@ -604,7 +683,8 @@ function App(): React.JSX.Element {
     snapshot: QuizRunSnapshot | null,
     questions: QuizHistoryQuestion[],
     timing: QuizHistoryEntry['timing'] = undefined,
-    comparisonKey = snapshot?.comparisonKey
+    comparisonKey = snapshot?.comparisonKey,
+    geographicFeatureKind: QuizHistoryEntry['geographicFeatureKind'] = undefined
   ): QuizHistoryEntry => ({
     id: `game-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     completedAt: new Date().toISOString(),
@@ -619,6 +699,7 @@ function App(): React.JSX.Element {
     ...(comparisonKey ? { comparisonKey } : {}),
     ...(snapshot?.simple ? { simple: snapshot.simple } : {}),
     ...(snapshot?.quizConfiguration ? { configuration: snapshot.quizConfiguration } : {}),
+    ...(geographicFeatureKind ? { geographicFeatureKind } : {}),
     ...(mode !== 'estimation' &&
     mode !== 'draw-borders' &&
     borderlessMapPrecisionRef.current.samples > 0
@@ -657,8 +738,9 @@ function App(): React.JSX.Element {
   }
 
   const appendQuizHistory = (entry: QuizHistoryEntry): void => {
+    const activity = loadAntimatterChallengeActivity()
     setNewlyUnlockedAchievements(
-      getNewlyUnlockedQuizAchievements(quizHistory, [...quizHistory, entry])
+      getNewlyUnlockedQuizAchievements(quizHistory, [...quizHistory, entry], activity, activity)
     )
     setQuizHistory(saveQuizHistoryEntry(entry))
   }
@@ -823,6 +905,19 @@ function App(): React.JSX.Element {
   }, [isPresetQuickMenuOpen])
 
   useEffect(() => {
+    if (!supplementalQuizMenuSide) return
+    const menuId = `quiz-supplemental-${supplementalQuizMenuSide}-menu`
+    const closeOnOutsidePointer = (event: PointerEvent): void => {
+      const menu = document.getElementById(menuId)
+      if (event.target instanceof Node && !menu?.parentElement?.contains(event.target)) {
+        setSupplementalQuizMenuSide(null)
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true)
+  }, [supplementalQuizMenuSide])
+
+  useEffect(() => {
     const handlePointerDown = (event: PointerEvent): void => {
       activateUndoScope(event.target)
     }
@@ -849,6 +944,54 @@ function App(): React.JSX.Element {
       document.removeEventListener('pointerdown', handlePointerDown, true)
       document.removeEventListener('keydown', handleKeyDown, true)
     }
+  }, [])
+
+  useEffect(() => {
+    const directions: Record<string, SpatialDirection> = {
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      ArrowUp: 'up',
+      ArrowDown: 'down'
+    }
+    const handleSpatialNavigation = (event: KeyboardEvent): void => {
+      const direction = directions[event.key]
+      const active = document.activeElement
+      if (
+        !direction ||
+        event.shiftKey ||
+        !(active instanceof HTMLElement) ||
+        isTextEditingTarget(active) ||
+        active instanceof HTMLSelectElement ||
+        (active instanceof HTMLInputElement && active.type === 'range') ||
+        active.getAttribute('role') === 'slider' ||
+        (active instanceof HTMLButtonElement &&
+          active.getAttribute('aria-haspopup') === 'listbox') ||
+        active.closest('[role="menu"], [role="listbox"], [role="grid"], [data-arrow-navigation]')
+      ) {
+        return
+      }
+
+      const focusable = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => {
+        if (element === active || element.closest('[aria-hidden="true"]')) return false
+        return element.getClientRects().length > 0
+      })
+      const index = findSpatialFocusIndex(
+        active.getBoundingClientRect(),
+        focusable.map((element) => element.getBoundingClientRect()),
+        direction
+      )
+      if (index < 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      focusable[index]?.focus()
+    }
+
+    document.addEventListener('keydown', handleSpatialNavigation, true)
+    return () => document.removeEventListener('keydown', handleSpatialNavigation, true)
   }, [])
 
   const enterQuizFullscreen = (): void => {
@@ -1684,9 +1827,11 @@ function App(): React.JSX.Element {
       const contentLabel =
         quizFeatureKind === 'mountains'
           ? 'Montagnes'
-          : quizFeatureKind === 'rivers'
-            ? 'Fleuves'
-            : 'Mers et océans'
+          : quizFeatureKind === 'summits'
+            ? 'Sommets'
+            : quizFeatureKind === 'rivers'
+              ? 'Fleuves'
+              : 'Mers et océans'
       const difficultyLabel =
         geographicFeatureDifficulty === 'easy'
           ? 'Facile'
@@ -2035,15 +2180,18 @@ function App(): React.JSX.Element {
     setAppView(statisticsReturnView)
   }
 
-  const saveCurrentQuizPreset = (): void => {
+  const saveCurrentQuizPreset = (confirmedPresetId: string | null = null): void => {
     const name = presetName.trim()
     if (!name) return
 
-    const existing = savedQuizPresets.find(
-      (preset) =>
-        preset.id === selectedQuizPresetId ||
-        preset.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr')
-    )
+    const decision = getPresetSaveDecision(name, savedQuizPresets, confirmedPresetId)
+    if (decision.action === 'invalid') return
+    if (decision.action === 'confirm-overwrite') {
+      setPendingPresetOverwriteId(decision.preset.id)
+      setPresetFeedback('')
+      return
+    }
+    const existing = decision.action === 'overwrite' ? decision.preset : undefined
     const preset: QuizPreset = {
       id: existing?.id ?? `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
@@ -2074,6 +2222,7 @@ function App(): React.JSX.Element {
     setSelectedQuizPresetId(preset.id)
     setIsSavingPreset(false)
     setPresetName('')
+    setPendingPresetOverwriteId(null)
     setPresetFeedback(`${t('Preset enregistré')} « ${name} »`)
   }
 
@@ -2354,7 +2503,6 @@ function App(): React.JSX.Element {
     setRecentCorrectMapAnswer(null)
     quiz.revealAnswer()
     setMapProximity(null)
-    setFullscreenAnswersOpen(false)
     setSelectedMapAnswerAlpha2s(
       question.countryAnswerGroup.length > 1
         ? question.countryAnswerGroup.map(({ alpha2 }) => alpha2)
@@ -2375,10 +2523,6 @@ function App(): React.JSX.Element {
     if (rejectLateQuestionAction()) return
     if (Object.keys(outcomes).length === 0) return
     quiz.answerItems(outcomes, JSON.stringify(outcomes))
-    const allAnswersCorrect = Object.keys(quiz.session.answerWeights).every(
-      (key) => quiz.session.answerResults[key] === true || outcomes[key] === true
-    )
-    if (isQuizFullscreen && allAnswersCorrect) setFullscreenAnswersOpen(false)
   }
 
   const submitMultiCountryQuizAnswer = (
@@ -2396,10 +2540,6 @@ function App(): React.JSX.Element {
       outcome,
       JSON.stringify({ submittedValues, foundValues })
     )
-    const allAnswersCorrect = Object.keys(quiz.session.answerWeights).every((answerKey) =>
-      answerKey === key ? outcome === 'correct' : quiz.session.answerResults[answerKey] === true
-    )
-    if (isQuizFullscreen && allAnswersCorrect) setFullscreenAnswersOpen(false)
     if (key === 'countryOnMap') {
       setSelectedMapAnswerAlpha2s([])
       setSelectedMapCountry(null)
@@ -2416,7 +2556,6 @@ function App(): React.JSX.Element {
     setMapProximity(null)
     setShowQuizRevealCard(false)
     setShowExpandedQuizCountry(false)
-    setFullscreenAnswersOpen(isQuizFullscreen && !automaticMapAdvance)
     quiz.next()
   }
 
@@ -2568,7 +2707,8 @@ function App(): React.JSX.Element {
               activeQuizHistorySnapshot,
               rows,
               undefined,
-              activeQuizHistorySnapshot?.comparisonKey
+              activeQuizHistorySnapshot?.comparisonKey,
+              geographicFeatureConfiguration.kind
             )
           )
         }}
@@ -3145,6 +3285,7 @@ function App(): React.JSX.Element {
                             >
                               <option value="countries">{t('Pays')}</option>
                               <option value="mountains">{t('Montagnes')}</option>
+                              <option value="summits">{t('Sommets')}</option>
                               <option value="rivers">{t('Fleuves')}</option>
                               <option value="marine">{t('Mers et océans')}</option>
                             </select>
@@ -3629,9 +3770,11 @@ function App(): React.JSX.Element {
                                 {t(
                                   quizFeatureKind === 'mountains'
                                     ? 'MONTAGNES'
-                                    : quizFeatureKind === 'rivers'
-                                      ? 'FLEUVES'
-                                      : 'MERS ET OCÉANS'
+                                    : quizFeatureKind === 'summits'
+                                      ? 'SOMMETS'
+                                      : quizFeatureKind === 'rivers'
+                                        ? 'FLEUVES'
+                                        : 'MERS ET OCÉANS'
                                 )}
                               </span>
                               <h3>{t('Explore les repères géographiques')}</h3>
@@ -3889,12 +4032,37 @@ function App(): React.JSX.Element {
                               saveCurrentQuizPreset()
                             }}
                           >
+                            <select
+                              className="quiz-preset-name-picker"
+                              aria-label={t('Choisir un preset existant pour reprendre son nom')}
+                              title={t('Choisir un preset existant pour reprendre son nom')}
+                              value=""
+                              onChange={(event) => {
+                                const preset = savedQuizPresets.find(
+                                  (item) => item.id === event.target.value
+                                )
+                                if (preset) {
+                                  setPresetName(preset.name)
+                                  setPendingPresetOverwriteId(null)
+                                }
+                              }}
+                            >
+                              <option value="">▾</option>
+                              {savedQuizPresets.map((preset) => (
+                                <option key={preset.id} value={preset.id}>
+                                  {preset.name}
+                                </option>
+                              ))}
+                            </select>
                             <input
                               autoFocus
                               required
                               maxLength={48}
                               value={presetName}
-                              onChange={(event) => setPresetName(event.target.value)}
+                              onChange={(event) => {
+                                setPresetName(event.target.value)
+                                setPendingPresetOverwriteId(null)
+                              }}
                               placeholder={t('Nom du preset')}
                               aria-label={t('Nom du preset')}
                             />
@@ -3906,6 +4074,7 @@ function App(): React.JSX.Element {
                                 setIsSavingPreset(false)
                                 setPresetName('')
                                 setPresetFeedback('')
+                                setPendingPresetOverwriteId(null)
                               }}
                             >
                               {t('Annuler')}
@@ -3927,6 +4096,26 @@ function App(): React.JSX.Element {
                           >
                             {t('Enregistrer comme preset')}
                           </button>
+                        )}
+                        {pendingPresetOverwriteId && (
+                          <div className="quiz-preset-overwrite-confirmation" role="alert">
+                            <span>
+                              {t('Un preset porte déjà ce nom. Confirmer son remplacement ?')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => saveCurrentQuizPreset(pendingPresetOverwriteId)}
+                            >
+                              {t('Confirmer le remplacement')}
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => setPendingPresetOverwriteId(null)}
+                            >
+                              {t('Annuler')}
+                            </button>
+                          </div>
                         )}
                         {presetFeedback && (
                           <span className="quiz-preset-feedback" role="status">
@@ -3954,7 +4143,8 @@ function App(): React.JSX.Element {
               }
               onExit={exitQuizFullscreen}
               onStop={stopQuiz}
-              onOpenAnswers={() => setFullscreenAnswersOpen(true)}
+              answersOpen={fullscreenAnswersOpen}
+              onToggleAnswers={() => setFullscreenAnswersOpen((open) => !open)}
               onRevealAnswer={revealQuizAnswer}
               onNext={nextQuizQuestion}
               onRestart={activeSimpleQuiz ? replaySimpleQuiz : startNewQuiz}
@@ -4195,16 +4385,9 @@ function App(): React.JSX.Element {
         </div>
 
         {isQuizRunning && isQuizFullscreen && fullscreenAnswersOpen && (
-          <div className="quiz-fullscreen-answer-popover">
+          <div className="quiz-fullscreen-answer-popover" id="quiz-fullscreen-answer-popover">
             <div className="quiz-fullscreen-answer-popover-heading">
               <strong>{t('TES RÉPONSES')}</strong>
-              <button
-                type="button"
-                onClick={() => setFullscreenAnswersOpen(false)}
-                aria-label={t('Fermer les réponses')}
-              >
-                ×
-              </button>
             </div>
             <CountryQuizPanel
               session={quiz.session}

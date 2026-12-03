@@ -29,6 +29,12 @@ import type {
 import { QuizRewardsPanel } from './QuizRewardsPanel'
 import { useLanguage, type AppLanguage } from '../data/i18n'
 import { AppModeSwitcher, type AppPrimaryMode } from './AppModeSwitcher'
+import { StatisticsRadarChart } from './StatisticsRadarChart'
+import {
+  buildCountryQuizStatsFromHistory,
+  filterQuizHistoryByPeriod,
+  type StatisticsPeriod
+} from '../data/quiz/statisticsPeriod'
 
 type StatisticsViewProps = {
   countryStats: CountryQuizStatsByAlpha2
@@ -133,8 +139,9 @@ export function StatisticsView({
 }: StatisticsViewProps): React.JSX.Element {
   const { language, t } = useLanguage()
   const [page, setPage] = useState<
-    'countries' | 'history' | 'preset' | 'simple' | 'best-times' | 'rewards'
+    'countries' | 'radar' | 'history' | 'preset' | 'simple' | 'best-times' | 'rewards'
   >('countries')
+  const [statisticsPeriod, setStatisticsPeriod] = useState<StatisticsPeriod>('global')
   const [selectedPresetKey, setSelectedPresetKey] = useState('')
   const [selectedAlpha2, setSelectedAlpha2] = useState<string | null>(null)
   const [selectedContinent, setSelectedContinent] = useState<QuizRegion>('world')
@@ -154,7 +161,21 @@ export function StatisticsView({
     territoryScope: 'all'
   })
 
-  const rows = useMemo(() => getCountryRows(countryStats, language), [countryStats, language])
+  const periodHistory = useMemo(
+    () => filterQuizHistoryByPeriod(quizHistory, statisticsPeriod),
+    [quizHistory, statisticsPeriod]
+  )
+  const periodCountryStats = useMemo(
+    () =>
+      statisticsPeriod === 'global'
+        ? countryStats
+        : buildCountryQuizStatsFromHistory(periodHistory),
+    [countryStats, periodHistory, statisticsPeriod]
+  )
+  const rows = useMemo(
+    () => getCountryRows(periodCountryStats, language),
+    [periodCountryStats, language]
+  )
   const scopedRows = rows.filter(
     (country) =>
       selectedContinent === 'world' ||
@@ -162,15 +183,15 @@ export function StatisticsView({
   )
   const playedRows = scopedRows.filter((country) => country.answered > 0)
   const scopedCountryStats = useMemo(
-    () => getCountryStatsForRegion(countryStats, selectedContinent),
-    [countryStats, selectedContinent]
+    () => getCountryStatsForRegion(periodCountryStats, selectedContinent),
+    [periodCountryStats, selectedContinent]
   )
   const regionalHistory = useMemo(
     () =>
       selectedContinent === 'world'
-        ? quizHistory
-        : getQuizHistoryForContinent(quizHistory, selectedContinent),
-    [quizHistory, selectedContinent]
+        ? periodHistory
+        : getQuizHistoryForContinent(periodHistory, selectedContinent),
+    [periodHistory, selectedContinent]
   )
   const regionalSessionCounts = useMemo(
     () => countHistorySessionsByMode(regionalHistory),
@@ -181,7 +202,7 @@ export function StatisticsView({
   const totalPointsEarned = playedRows.reduce((sum, country) => sum + country.pointsEarned, 0)
   const totalPointsPossible = playedRows.reduce((sum, country) => sum + country.pointsPossible, 0)
   const overallRate = totalPointsPossible ? totalPointsEarned / totalPointsPossible : null
-  const borderlessPrecision = quizHistory.reduce(
+  const borderlessPrecision = periodHistory.reduce(
     (aggregate, entry) => ({
       total: aggregate.total + (entry.borderlessMapPrecision?.total ?? 0),
       samples: aggregate.samples + (entry.borderlessMapPrecision?.samples ?? 0)
@@ -192,7 +213,7 @@ export function StatisticsView({
     ? borderlessPrecision.total / borderlessPrecision.samples / 100
     : null
   const totalCompletedSessions =
-    selectedContinent === 'world'
+    selectedContinent === 'world' && statisticsPeriod === 'global'
       ? Object.values(quizProgress).reduce((sum, mode) => sum + mode.completedSessions, 0)
       : regionalHistory.length
   const selectedCountry = selectedAlpha2
@@ -232,15 +253,15 @@ export function StatisticsView({
   const presetChoices = useMemo(() => {
     const choices = new Map<string, string>()
     savedPresets.forEach((preset) => choices.set(preset.id, preset.name))
-    quizHistory.forEach((entry) => {
+    periodHistory.forEach((entry) => {
       if (entry.presetId) choices.set(entry.presetId, entry.presetName ?? entry.presetId)
     })
     return [...choices.entries()].map(([id, name]) => ({ id, name }))
-  }, [quizHistory, savedPresets])
+  }, [periodHistory, savedPresets])
   const activePresetKey = presetChoices.some(({ id }) => id === selectedPresetKey)
     ? selectedPresetKey
     : (presetChoices[0]?.id ?? '')
-  const presetHistory = quizHistory
+  const presetHistory = periodHistory
     .filter((entry) => entry.presetId === activePresetKey)
     .sort((first, second) => first.completedAt.localeCompare(second.completedAt))
   const presetPercentages = presetHistory.map((entry) =>
@@ -251,7 +272,7 @@ export function StatisticsView({
     : null
   const presetBest = presetPercentages.length ? Math.max(...presetPercentages) : null
   const presetLatest = presetPercentages[presetPercentages.length - 1] ?? null
-  const timedPresetHistory = quizHistory.filter(
+  const timedPresetHistory = periodHistory.filter(
     (entry) =>
       entry.presetId === activePresetKey &&
       entry.timing &&
@@ -277,7 +298,7 @@ export function StatisticsView({
   const presetTimeHistory = timedPresetHistory
     .filter((entry) => entry.comparisonKey === activePresetTimingKey)
     .sort((first, second) => first.completedAt.localeCompare(second.completedAt))
-  const timedHistory = quizHistory.filter(
+  const timedHistory = periodHistory.filter(
     (entry) => entry.timing && entry.timing.settings.mode !== 'none' && entry.comparisonKey
   )
   const bestTimeCandidates = timedHistory.filter(
@@ -320,14 +341,14 @@ export function StatisticsView({
     )
 
   const simpleStatistics = useMemo(
-    () => getSimpleQuizStatistics(quizHistory, simpleFilters),
-    [quizHistory, simpleFilters]
+    () => getSimpleQuizStatistics(periodHistory, simpleFilters),
+    [periodHistory, simpleFilters]
   )
 
   const selectCountry = (alpha2: string): void => setSelectedAlpha2(alpha2)
 
   return (
-    <main className="statistics-screen">
+    <main className={`statistics-screen${page === 'radar' ? ' is-radar-view' : ''}`}>
       <AppModeSwitcher
         active={null}
         onChange={onModeChange}
@@ -359,6 +380,13 @@ export function StatisticsView({
           onClick={() => setPage('countries')}
         >
           {t('Progression par pays')}
+        </button>
+        <button
+          type="button"
+          className={page === 'radar' ? 'is-active' : ''}
+          onClick={() => setPage('radar')}
+        >
+          {t('Toile d’araignée')}
         </button>
         <button
           type="button"
@@ -397,7 +425,32 @@ export function StatisticsView({
         </button>
       </nav>
 
-      {page === 'countries' && (
+      <div
+        className="statistics-period-switch"
+        role="group"
+        aria-label={t('Période des statistiques')}
+      >
+        {(
+          [
+            ['today', 'Aujourd’hui'],
+            ['week', 'Cette semaine'],
+            ['month', 'Ce mois-ci'],
+            ['global', 'Global']
+          ] as const
+        ).map(([period, label]) => (
+          <button
+            key={period}
+            type="button"
+            aria-pressed={statisticsPeriod === period}
+            className={statisticsPeriod === period ? 'is-active' : ''}
+            onClick={() => setStatisticsPeriod(period)}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+
+      {(page === 'countries' || page === 'radar') && (
         <div className="statistics-continent-filter">
           <label htmlFor="statistics-continent">{t('Continent')}</label>
           <select
@@ -490,7 +543,7 @@ export function StatisticsView({
                     selectedContinent !== 'world' &&
                     (mode === 'estimation' || mode === 'draw-borders')
                   const modeSessionCount =
-                    selectedContinent === 'world'
+                    statisticsPeriod === 'global' && selectedContinent === 'world'
                       ? quizProgress[mode].completedSessions
                       : regionalSessionCounts[mode]
                   return (
@@ -501,9 +554,11 @@ export function StatisticsView({
                           ? percent(regionalSpecialBest)
                           : mode === 'estimation' || mode === 'draw-borders'
                             ? percent(
-                                quizProgress[mode].completedSessions
-                                  ? quizProgress[mode].bestScore / 100
-                                  : null
+                                statisticsPeriod === 'global' && selectedContinent === 'world'
+                                  ? quizProgress[mode].completedSessions
+                                    ? quizProgress[mode].bestScore / 100
+                                    : null
+                                  : regionalSpecialBest
                               )
                             : percent(
                                 modeStats.pointsPossible
@@ -514,10 +569,10 @@ export function StatisticsView({
                       <small>
                         {isRegionalSpecialMode
                           ? regionalSpecialEntries.length
-                            ? `${t('Meilleur score')} · ${regionalSpecialEntries.length} ${t('parties')}`
+                            ? `${t('Meilleur score')} · ${modeSessionCount} ${t('parties')}`
                             : t('Aucun résultat attribuable à ce continent')
                           : mode === 'estimation' || mode === 'draw-borders'
-                            ? `${t('Meilleur score')} · ${quizProgress[mode].completedSessions} ${t('parties')}`
+                            ? `${t('Meilleur score')} · ${regionalSpecialEntries.length} ${t('parties')}`
                             : `${modeStats.correct} ${t('questions entièrement réussies sur')} ${modeStats.answered} · ${modeSessionCount} ${t('parties')}`}
                       </small>
                     </article>
@@ -734,6 +789,8 @@ export function StatisticsView({
               </section>
             )}
           </>
+        ) : page === 'radar' ? (
+          <StatisticsRadarChart stats={scopedCountryStats} />
         ) : page === 'history' ? (
           <section className="quiz-history-page">
             <div className="statistics-section-heading">
@@ -742,9 +799,9 @@ export function StatisticsView({
                 <p>{t('Retrouve les réglages et les scores de tes parties terminées.')}</p>
               </div>
             </div>
-            {quizHistory.length ? (
+            {periodHistory.length ? (
               <div className="quiz-history-list">
-                {[...quizHistory]
+                {[...periodHistory]
                   .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
                   .map((entry) => (
                     <article className="quiz-history-card" key={entry.id}>

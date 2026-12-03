@@ -37,6 +37,8 @@ export type QuizHistorySimpleSettings = {
 
 export type QuizHistoryQuestion = {
   alpha2: string | null
+  /** Stable catalog ID for a non-country feature question. */
+  entityKey?: string
   countryName: string
   prompt: string
   answer: string
@@ -45,6 +47,8 @@ export type QuizHistoryQuestion = {
   revealed: boolean
   attempts: number
   points: number
+  /** Per-answer outcomes preserve category scores when statistics are filtered by date. */
+  answerResults?: { id: string; correct: boolean; pointsEarned: number }[]
   status?: QuizHistoryQuestionStatus
 }
 
@@ -66,6 +70,7 @@ export type QuizHistoryEntry = {
   simple?: QuizHistorySimpleSettings
   /** Stable, locale-independent quiz content metadata for achievement progress. */
   configuration?: QuizHistoryConfiguration
+  geographicFeatureKind?: 'mountains' | 'summits' | 'rivers' | 'marine'
 }
 
 export type QuizHistorySourceRow = {
@@ -73,6 +78,7 @@ export type QuizHistorySourceRow = {
   correct: boolean
   revealed: boolean
   selectedAnswer: string | null
+  answerResults?: Record<string, boolean | null>
   answerAttempts: Record<string, number>
   answerPoints: Record<string, number>
   timedOut?: boolean
@@ -93,6 +99,7 @@ export function summarizeQuizHistoryQuestions(
       prompt?: string
       answer?: string
       capitalName?: string
+      kind?: string
       countryAnswerGroup?: { alpha2: string; name: string }[]
     }
     const alpha2 = question.isTerritory ? null : (question.alpha2?.toUpperCase() ?? null)
@@ -116,9 +123,28 @@ export function summarizeQuizHistoryQuestions(
       revealed: row.revealed,
       attempts: Math.max(0, ...Object.values(row.answerAttempts)),
       points: Object.values(row.answerPoints).reduce((sum, points) => sum + points, 0),
+      answerResults: Object.keys({ ...row.answerAttempts, ...row.answerPoints }).map((id) => ({
+        id: getHistoryAnswerStatId(id, question.kind),
+        correct: row.answerResults?.[id] ?? (row.answerPoints[id] ?? 0) > 0,
+        pointsEarned: Math.max(0, Math.min(1, row.answerPoints[id] ?? 0))
+      })),
       status: row.notReached ? 'not-reached' : row.timedOut ? 'timed-out' : 'completed'
     }
   })
+}
+
+function getHistoryAnswerStatId(id: string, kind: unknown): string {
+  if (typeof kind === 'string' && id === 'answer') return `knowledge:${kind}`
+  const supplementalIds: Record<string, string> = {
+    officialLanguage: 'knowledge:language',
+    currency: 'knowledge:currency',
+    webDomain: 'knowledge:web-domain',
+    highestPoint: 'knowledge:summits',
+    summits: 'knowledge:summits',
+    majorCities: 'knowledge:city',
+    majorRivers: 'knowledge:majorRivers'
+  }
+  return supplementalIds[id] ?? id
 }
 
 const STORAGE_KEY = 'world-atlas:quiz-history:v1'
@@ -146,6 +172,17 @@ function isHistoryQuestion(value: unknown): value is QuizHistoryQuestion {
     typeof question.revealed === 'boolean' &&
     typeof question.attempts === 'number' &&
     typeof question.points === 'number' &&
+    (question.answerResults === undefined ||
+      (Array.isArray(question.answerResults) &&
+        question.answerResults.every(
+          (answer) =>
+            Boolean(answer) &&
+            typeof answer.id === 'string' &&
+            typeof answer.correct === 'boolean' &&
+            typeof answer.pointsEarned === 'number' &&
+            Number.isFinite(answer.pointsEarned)
+        ))) &&
+    (question.entityKey === undefined || typeof question.entityKey === 'string') &&
     (question.status === undefined ||
       ['completed', 'timed-out', 'not-reached'].includes(String(question.status)))
   )
@@ -175,7 +212,9 @@ function isHistoryEntry(value: unknown): value is QuizHistoryEntry {
       isBorderlessMapPrecision(entry.borderlessMapPrecision)) &&
     (entry.timing === undefined || isHistoryTiming(entry.timing)) &&
     (entry.simple === undefined || isSimpleQuizHistorySettings(entry.simple)) &&
-    (entry.configuration === undefined || isHistoryConfiguration(entry.configuration))
+    (entry.configuration === undefined || isHistoryConfiguration(entry.configuration)) &&
+    (entry.geographicFeatureKind === undefined ||
+      ['mountains', 'summits', 'rivers', 'marine'].includes(String(entry.geographicFeatureKind)))
   )
 }
 

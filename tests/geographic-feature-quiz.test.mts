@@ -7,8 +7,8 @@ import {
   getGeographicFeatureChoices
 } from '../src/renderer/src/data/quiz/geographicFeatureQuiz.ts'
 
-test('les quiz de relief, fleuves et étendues marines proposent des questions locales hors ligne', () => {
-  for (const kind of ['mountains', 'rivers', 'marine'] as const) {
+test('les quiz de relief, sommets, fleuves et étendues marines proposent des questions locales hors ligne', () => {
+  for (const kind of ['mountains', 'summits', 'rivers', 'marine'] as const) {
     const questions = createGeographicFeatureQuestions(kind, 'world', 'expert', 'fr')
     assert.ok(questions.length > 10, `${kind} doit avoir un vrai pool de questions`)
     assert.ok(

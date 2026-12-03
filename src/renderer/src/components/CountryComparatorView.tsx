@@ -2245,7 +2245,7 @@ export function CountryComparatorView({
       <AppModeSwitcher
         active="comparator"
         onChange={onModeChange}
-        pageTitle={t('Comparer des pays')}
+        pageTitle={t('Comparateur')}
         onOpenStatistics={onOpenStatistics}
         collapsible
       />

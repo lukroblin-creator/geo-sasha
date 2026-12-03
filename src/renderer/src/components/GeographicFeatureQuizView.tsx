@@ -34,6 +34,7 @@ type GeographicFeatureQuizViewProps = {
 
 const kindLabels: Record<GeographicFeatureQuizKind, string> = {
   mountains: 'Montagnes',
+  summits: 'Sommets',
   rivers: 'Fleuves',
   marine: 'Mers et océans'
 }
@@ -90,6 +91,7 @@ export function GeographicFeatureQuizView({
     setScore(nextScore)
     questionRows.current.set(question.id, {
       alpha2: null,
+      entityKey: question.id,
       countryName: question.name,
       prompt:
         answerStyle === 'map'
@@ -136,6 +138,7 @@ export function GeographicFeatureQuizView({
     setFeedback(`${t('Réponse')} : ${question.name}`)
     questionRows.current.set(question.id, {
       alpha2: null,
+      entityKey: question.id,
       countryName: question.name,
       prompt:
         answerStyle === 'map'
@@ -217,6 +220,7 @@ export function GeographicFeatureQuizView({
             showMarineBorders={kind === 'marine'}
             showRivers={kind === 'rivers'}
             showMountains={kind === 'mountains'}
+            showSummits={kind === 'summits'}
             globeMode={globeMode}
             onToggleGlobeMode={onToggleGlobeMode}
             marineQuizActive={kind === 'marine' && answerStyle === 'map' && !completed && !settled}

@@ -13,6 +13,13 @@ import {
 } from '../data/keyboardShortcuts'
 import type { KeyboardShortcutActionId, ShortcutModifier } from '../data/keyboardShortcuts'
 import {
+  parseShortcutPreset,
+  readShortcutPresets,
+  shortcutPresetsStorageKey,
+  type ShortcutPreset
+} from '../data/shortcutPresets'
+import type { KeyboardShortcutBinding } from '../data/shortcutKeys'
+import {
   getMapMagnifierScrollPreference,
   mapMagnifierScrollPreferenceEvent,
   saveMapMagnifierScrollPreference
@@ -28,18 +35,37 @@ export function SettingsMenu({
     getMapMagnifierScrollPreference
   )
   const [open, setOpen] = useState(false)
+  const [menuPinned, setMenuPinned] = useState(false)
   const [activePanel, setActivePanel] = useState<'general' | 'shortcuts'>('general')
   const [shortcutSearch, setShortcutSearch] = useState('')
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const keyboardTrigger = useRef<HTMLButtonElement>(null)
   const [recordingAction, setRecordingAction] = useState<KeyboardShortcutActionId | null>(null)
   const [shortcutMessage, setShortcutMessage] = useState('')
+  const [shortcutPresets, setShortcutPresets] = useState(() =>
+    readShortcutPresets(keyboardShortcutActions.map(({ id }) => id))
+  )
+  const [presetName, setPresetName] = useState('')
+  const [isNamingShortcutPreset, setIsNamingShortcutPreset] = useState(false)
+  const presetNameInput = useRef<HTMLInputElement>(null)
+  const [selectedPresetName, setSelectedPresetName] = useState('')
+  const [isPresetDragOver, setIsPresetDragOver] = useState(false)
+  const presetDragDepthRef = useRef(0)
   const [sourcesExpanded, setSourcesExpanded] = useState(false)
   const [sourceSearch, setSourceSearch] = useState('')
   const [profileSources, setProfileSources] = useState<SourceCatalogEntry[]>([])
   const menuRef = useRef<HTMLDivElement>(null)
   const pendingModifiersRef = useRef<ShortcutModifier[]>([])
-  const { bindings, assignBinding, resetBindings, setCaptureMode } = useKeyboardShortcuts()
+  const {
+    bindings,
+    assignBinding,
+    resetBindings,
+    setCaptureMode,
+    buttonBindings,
+    clearButtonBinding,
+    resetButtonBindings,
+    applyShortcutPreset
+  } = useKeyboardShortcuts()
 
   useEffect(() => {
     const syncPreference = (): void => {
@@ -49,17 +75,30 @@ export function SettingsMenu({
     return () => window.removeEventListener(mapMagnifierScrollPreferenceEvent, syncPreference)
   }, [])
 
+  useEffect(() => {
+    const openShortcutSettings = (): void => {
+      setOpen(true)
+      setActivePanel('shortcuts')
+      setKeyboardVisible(false)
+    }
+    window.addEventListener('world-atlas:open-shortcut-settings', openShortcutSettings)
+    return () =>
+      window.removeEventListener('world-atlas:open-shortcut-settings', openShortcutSettings)
+  }, [])
+
   const closeMenu = (): void => {
     setOpen(false)
+    setMenuPinned(false)
     setRecordingAction(null)
     setCaptureMode(false)
   }
 
   const toggleMenu = (): void => {
-    if (open) {
+    if (open && menuPinned) {
       closeMenu()
     } else {
       setOpen(true)
+      setMenuPinned(true)
     }
   }
 
@@ -170,6 +209,92 @@ export function SettingsMenu({
       .toLocaleLowerCase()
       .includes(normalizedShortcutSearch)
   )
+  const filteredButtonBindings = buttonBindings.filter((entry) =>
+    `${entry.label} ${formatShortcutBinding(entry.binding)}`
+      .toLocaleLowerCase()
+      .includes(normalizedShortcutSearch)
+  )
+  const selectedPreset = shortcutPresets.find((preset) => preset.name === selectedPresetName)
+  const persistPresets = (next: ShortcutPreset[]): boolean => {
+    setShortcutPresets(next)
+    try {
+      localStorage.setItem(shortcutPresetsStorageKey, JSON.stringify(next))
+      return true
+    } catch {
+      setShortcutMessage(t('Impossible d’enregistrer les presets dans le stockage local.'))
+      return false
+    }
+  }
+  const saveCurrentShortcutPreset = (): void => {
+    const name = presetName.trim()
+    if (!name) {
+      setShortcutMessage(t('Donne un nom au preset avant de l’enregistrer.'))
+      return
+    }
+    const preset: ShortcutPreset = {
+      version: 1,
+      name,
+      bindings: Object.fromEntries(keyboardShortcutActions.map(({ id }) => [id, bindings[id]])),
+      buttonBindings: buttonBindings.map((entry) => ({ ...entry }))
+    }
+    const next = [...shortcutPresets.filter((saved) => saved.name !== name), preset]
+    if (!persistPresets(next)) return
+    setPresetName('')
+    setSelectedPresetName(name)
+    setIsNamingShortcutPreset(false)
+    setShortcutMessage(t('Preset de raccourcis enregistré.'))
+  }
+  const exportShortcutPreset = (): void => {
+    if (!selectedPreset) return
+    const blob = new Blob([JSON.stringify(selectedPreset, null, 2)], {
+      type: 'application/json'
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `world-atlas-raccourcis-${selectedPreset.name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')}.json`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    setShortcutMessage(t('Preset exporté.'))
+  }
+  const importShortcutPresetContent = (content: string): void => {
+    try {
+      const imported = parseShortcutPreset(
+        JSON.parse(content) as unknown,
+        keyboardShortcutActions.map(({ id }) => id)
+      )
+      if (!imported) {
+        setShortcutMessage(t('Fichier de preset invalide ou incompatible.'))
+        return
+      }
+      const next = [...shortcutPresets.filter((saved) => saved.name !== imported.name), imported]
+      if (!persistPresets(next)) return
+      setSelectedPresetName(imported.name)
+      setPresetName(imported.name)
+      setShortcutMessage(t('Preset importé.'))
+    } catch {
+      setShortcutMessage(t('Fichier de preset invalide ou incompatible.'))
+    }
+  }
+  const importShortcutPreset = async (file: File | undefined): Promise<void> => {
+    if (!file) return
+    try {
+      importShortcutPresetContent(await file.text())
+    } catch {
+      setShortcutMessage(t('Impossible de lire ce fichier de preset.'))
+    }
+  }
+  const openShortcutPresetPicker = async (): Promise<void> => {
+    try {
+      const result = await window.api.openShortcutPreset()
+      if (!result.canceled) importShortcutPresetContent(result.content)
+    } catch {
+      setShortcutMessage(t('Impossible d’ouvrir le sélecteur de fichiers.'))
+    }
+  }
   const allSources = [
     ...new Map([...sourceCatalog, ...profileSources].map((source) => [source.url, source])).values()
   ]
@@ -196,7 +321,13 @@ export function SettingsMenu({
   if (typeof document === 'undefined') return null
 
   const menu = (
-    <div className={`settings-menu-root${floating ? ' is-floating' : ''}`} ref={menuRef}>
+    <div
+      className={`settings-menu-root${floating ? ' is-floating' : ''}`}
+      ref={menuRef}
+      onMouseLeave={() => {
+        if (!menuPinned) setOpen(false)
+      }}
+    >
       {floating && (
         <div className="settings-menu-status" role="status">
           <span className="status-dot" aria-hidden="true" />
@@ -211,6 +342,9 @@ export function SettingsMenu({
         aria-expanded={open}
         aria-controls="global-settings-menu"
         title={t('Paramètres')}
+        onMouseEnter={() => {
+          if (!menuPinned) setOpen(true)
+        }}
         onClick={toggleMenu}
       >
         <svg viewBox="0 0 24 24" fillRule="evenodd" aria-hidden="true">
@@ -362,6 +496,143 @@ export function SettingsMenu({
                   'Sélectionne un raccourci au clavier, puis presse une touche ou une combinaison. Maj seule fonctionne aussi ; Tabulation permet d’annuler une capture.'
                 )}
               </p>
+              <section
+                className="settings-shortcut-presets"
+                aria-label={t('Presets de raccourcis')}
+              >
+                <h3>{t('Presets de raccourcis')}</h3>
+                {isNamingShortcutPreset ? (
+                  <form
+                    className="settings-shortcut-presets-save"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      saveCurrentShortcutPreset()
+                    }}
+                  >
+                    <input
+                      ref={presetNameInput}
+                      type="text"
+                      maxLength={80}
+                      value={presetName}
+                      onChange={(event) => setPresetName(event.target.value)}
+                      placeholder={t('Nom du preset')}
+                      aria-label={t('Nom du preset')}
+                    />
+                    <button type="submit">{t('Enregistrer')}</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNamingShortcutPreset(false)
+                        setPresetName('')
+                      }}
+                    >
+                      {t('Annuler')}
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresetName('')
+                      setIsNamingShortcutPreset(true)
+                      window.requestAnimationFrame(() => presetNameInput.current?.focus())
+                    }}
+                  >
+                    {t('Enregistrer la configuration actuelle')}
+                  </button>
+                )}
+                <div className="settings-shortcut-presets-manage">
+                  <select
+                    value={selectedPresetName}
+                    onChange={(event) => setSelectedPresetName(event.target.value)}
+                    aria-label={t('Preset enregistré')}
+                  >
+                    <option value="">{t('Choisir un preset')}</option>
+                    {shortcutPresets.map((preset) => (
+                      <option key={preset.name} value={preset.name}>
+                        {preset.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!selectedPreset}
+                    onClick={() => {
+                      if (!selectedPreset) return
+                      applyShortcutPreset(
+                        selectedPreset.bindings as Record<
+                          KeyboardShortcutActionId,
+                          KeyboardShortcutBinding | null
+                        >,
+                        selectedPreset.buttonBindings
+                      )
+                      setShortcutMessage(t('Preset appliqué.'))
+                    }}
+                  >
+                    {t('Appliquer')}
+                  </button>
+                  <button type="button" disabled={!selectedPreset} onClick={exportShortcutPreset}>
+                    {t('Exporter')}
+                  </button>
+                  <div
+                    className={`settings-shortcut-import-drop${isPresetDragOver ? ' is-drag-over' : ''}`}
+                    onDragEnter={(event) => {
+                      if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                      event.preventDefault()
+                      presetDragDepthRef.current += 1
+                      setIsPresetDragOver(true)
+                    }}
+                    onDragOver={(event) => {
+                      if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = 'copy'
+                    }}
+                    onDragLeave={(event) => {
+                      if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                      presetDragDepthRef.current = Math.max(0, presetDragDepthRef.current - 1)
+                      if (presetDragDepthRef.current === 0) {
+                        setIsPresetDragOver(false)
+                      }
+                    }}
+                    onDrop={(event) => {
+                      if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                      event.preventDefault()
+                      presetDragDepthRef.current = 0
+                      setIsPresetDragOver(false)
+                      void importShortcutPreset(event.dataTransfer.files[0])
+                    }}
+                  >
+                    <button
+                      className="settings-shortcut-import-button"
+                      type="button"
+                      onClick={() => void openShortcutPresetPicker()}
+                    >
+                      {t('Importer')}
+                    </button>
+                    <span className="settings-shortcut-import-status" aria-live="polite">
+                      <span aria-hidden={isPresetDragOver}>
+                        {t('Dépose ici un preset JSON, ou clique pour parcourir les fichiers.')}
+                      </span>
+                      <span aria-hidden={!isPresetDragOver}>{t('Relâcher')}</span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!selectedPreset}
+                    onClick={() => {
+                      if (!selectedPreset) return
+                      const next = shortcutPresets.filter(
+                        (preset) => preset.name !== selectedPreset.name
+                      )
+                      if (!persistPresets(next)) return
+                      setSelectedPresetName('')
+                      setShortcutMessage(t('Preset supprimé.'))
+                    }}
+                  >
+                    {t('Supprimer')}
+                  </button>
+                </div>
+              </section>
               <button
                 type="button"
                 className="settings-shortcut-board-trigger"
@@ -431,7 +702,32 @@ export function SettingsMenu({
                     </div>
                   )
                 })}
-                {filteredShortcutActions.length === 0 && (
+                {filteredButtonBindings.length > 0 && (
+                  <div className="settings-shortcut-entry" key="custom-button-shortcuts">
+                    <h3>{t('Boutons personnalisés')}</h3>
+                    {filteredButtonBindings.map((entry) => (
+                      <div className="settings-shortcut-row" key={entry.signature}>
+                        <span>{entry.label}</span>
+                        <span className="settings-shortcut-binding is-static">
+                          {formatShortcutBinding(entry.binding)}
+                        </span>
+                        <button
+                          className="settings-shortcut-action is-clear"
+                          type="button"
+                          aria-label={`${t('Effacer le raccourci')} ${entry.label}`}
+                          title={t('Effacer le raccourci')}
+                          onClick={() => {
+                            clearButtonBinding(entry.signature)
+                            setShortcutMessage(t('Raccourci supprimé.'))
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {filteredShortcutActions.length === 0 && filteredButtonBindings.length === 0 && (
                   <p className="settings-shortcuts-empty">{t('Aucune commande correspondante.')}</p>
                 )}
               </div>
@@ -441,6 +737,7 @@ export function SettingsMenu({
                   type="button"
                   onClick={() => {
                     resetBindings()
+                    resetButtonBindings()
                     setRecordingAction(null)
                     setCaptureMode(false)
                     setShortcutMessage(t('Raccourcis par défaut restaurés.'))

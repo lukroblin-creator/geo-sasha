@@ -836,6 +836,11 @@ function CountryQuizAnswerForm({
     () => getCapitalAutocompleteMatches(capital, capitalAutocompleteOptions).slice(0, 8),
     [capital, capitalAutocompleteOptions]
   )
+  const capitalCorrectionSuggestion = getCapitalAnswerCorrection(
+    capital,
+    question.acceptedCapitalNames,
+    question.capitalName
+  )
 
   const countryNameMatchesValue = (value: string): boolean =>
     [
@@ -846,17 +851,6 @@ function CountryQuizAnswerForm({
         : localizedCountryNames.of(question.alpha2)) ?? '',
       ...(question.alpha2 === 'CZ' ? ['République tchèque'] : [])
     ].some((name) => normalizeQuizAnswer(value) === normalizeQuizAnswer(name))
-  const capitalCorrectionSuggestion = getCapitalAnswerCorrection(
-    capital,
-    question.acceptedCapitalNames,
-    question.capitalName
-  )
-  const capitalMatches =
-    !answers.capital ||
-    question.acceptedCapitalNames.some(
-      (name) => normalizeQuizAnswer(capital) === normalizeQuizAnswer(name)
-    ) ||
-    capitalCorrectionSuggestion !== null
   const countryNameIsCorrect = session.answerResults.countryName === true
   const capitalIsCorrect = session.answerResults.capital === true
   const flagIsCorrect = session.answerResults.flag === true
@@ -883,7 +877,8 @@ function CountryQuizAnswerForm({
     showFeedback = true,
     onlyKey?: string,
     selectedFlagAlpha2 = flagAlpha2,
-    submittedCountryName = countryName
+    submittedCountryName = countryName,
+    submittedCapital = capital
   ): void => {
     if (showFeedback) setShowMultiAnswerFeedback(true)
     const outcomes: Record<string, boolean> = {}
@@ -938,8 +933,21 @@ function CountryQuizAnswerForm({
           question.countryAnswerGroup.find((country) => country.alpha2 === alpha2)?.name ?? alpha2
       )
     }
-    if (shouldSubmit('capital') && answers.capital && capital.trim() && !capitalIsCorrect) {
-      outcomes.capital = capitalMatches
+    if (
+      shouldSubmit('capital') &&
+      answers.capital &&
+      submittedCapital.trim() &&
+      !capitalIsCorrect
+    ) {
+      outcomes.capital =
+        question.acceptedCapitalNames.some(
+          (name) => normalizeQuizAnswer(submittedCapital) === normalizeQuizAnswer(name)
+        ) ||
+        getCapitalAnswerCorrection(
+          submittedCapital,
+          question.acceptedCapitalNames,
+          question.capitalName
+        ) !== null
     }
     if (shouldSubmit('flag') && answers.flag && selectedFlagAlpha2 && !flagIsCorrect) {
       outcomes.flag = selectedFlagAlpha2 === question.alpha2
@@ -983,7 +991,16 @@ function CountryQuizAnswerForm({
     const key = event.currentTarget.dataset.quizAnswerKey
     if (!key) return
     event.preventDefault()
-    if (key === 'countryName') {
+    if (key === 'capital') {
+      const selectedSuggestion = capitalSuggestionsOpen ? capitalSuggestions[0] : undefined
+      if (selectedSuggestion) {
+        setCapital(selectedSuggestion)
+        setCapitalSuggestionsOpen(false)
+        submitAnswers(true, key, flagAlpha2, countryName, selectedSuggestion)
+      } else {
+        submitAnswers(true, key)
+      }
+    } else if (key === 'countryName') {
       const selectedSuggestion = countryNameSuggestionsOpen ? countryNameSuggestions[0] : undefined
       if (selectedSuggestion) {
         setCountryName(selectedSuggestion.name)
@@ -1289,7 +1306,8 @@ type QuizFullscreenBarProps = {
   regionLabel: string
   onExit: () => void
   onStop: () => void
-  onOpenAnswers: () => void
+  answersOpen: boolean
+  onToggleAnswers: () => void
   onRevealAnswer: () => void
   onNext: () => void
   onRestart: () => void
@@ -1306,7 +1324,8 @@ export function QuizFullscreenBar({
   regionLabel,
   onExit,
   onStop,
-  onOpenAnswers,
+  answersOpen,
+  onToggleAnswers,
   onRevealAnswer,
   onNext,
   onRestart,
@@ -1463,7 +1482,14 @@ export function QuizFullscreenBar({
         ) : (
           <>
             {hasAnswerFields && (
-              <button className="quiz-fullscreen-primary" type="button" onClick={onOpenAnswers}>
+              <button
+                className="quiz-fullscreen-primary"
+                type="button"
+                aria-controls="quiz-fullscreen-answer-popover"
+                aria-expanded={answersOpen}
+                aria-pressed={answersOpen}
+                onClick={onToggleAnswers}
+              >
                 {t('Répondre')}
               </button>
             )}

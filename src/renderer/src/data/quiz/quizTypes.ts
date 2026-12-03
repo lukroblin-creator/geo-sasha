@@ -17,6 +17,7 @@ export const supplementalQuizFactOptions = [
   { id: 'currency', label: 'Devise' },
   { id: 'webDomain', label: 'Extension web' },
   { id: 'highestPoint', label: 'Point culminant' },
+  { id: 'summits', label: 'Sommets' },
   { id: 'majorCities', label: 'Grandes villes recensées' },
   { id: 'majorRivers', label: 'Fleuves majeurs' }
 ] as const

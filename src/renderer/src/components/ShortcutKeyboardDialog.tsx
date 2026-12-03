@@ -7,6 +7,7 @@ import {
   useKeyboardShortcuts
 } from '../data/keyboardShortcuts'
 import type { KeyboardShortcutActionId, ShortcutModifier } from '../data/keyboardShortcuts'
+import type { ButtonShortcutBinding } from '../data/buttonShortcutBindings'
 import { shortcutMatchesKey } from '../data/shortcutKeys'
 import {
   keyboardKeyPair,
@@ -45,11 +46,12 @@ type InspectedKey = {
   key: string
   layer: ShortcutModifier[]
   actions: (typeof keyboardShortcutActions)[number][]
+  buttonActions: ButtonShortcutBinding[]
 }
 
 export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { t, language } = useLanguage()
-  const { bindings, assignBinding, setCaptureMode } = useKeyboardShortcuts()
+  const { bindings, assignBinding, setCaptureMode, buttonBindings } = useKeyboardShortcuts()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [layout, setLayout] = useState<KeyboardLayoutName>(() => initialLayout(language))
@@ -113,7 +115,10 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
       const binding = bindings[id]
       return binding && shortcutMatchesKey(binding, code, eventKey, layer, base)
     })
-    return { base, shifted, label, key, layer, actions }
+    const buttonActions = buttonBindings.filter(({ binding }) =>
+      shortcutMatchesKey(binding, code, eventKey, layer, base)
+    )
+    return { base, shifted, label, key, layer, actions, buttonActions }
   }
   const selected = inspect(selectedCode)
   const selectedBinding = formatShortcutBinding({ key: selected.key, modifiers: selected.layer })
@@ -121,6 +126,9 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
     const binding = bindings[id]
     return binding && sameLayer(binding.modifiers, modifiers)
   })
+  const layerButtonActions = buttonBindings.filter(({ binding }) =>
+    sameLayer(binding.modifiers, modifiers)
+  )
 
   const navigateKeys = (event: React.KeyboardEvent<HTMLButtonElement>, code: string): void => {
     const directions: Record<string, [number, number]> = {
@@ -161,8 +169,9 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
         {row
           .filter((code) => code !== 'IntlBackslash' || layout === 'AZERTY')
           .map((code) => {
-            const { actions, label, base, shifted } = inspect(code)
-            const status = actions.length ? t('Touche attribuée') : t('Touche libre')
+            const { actions, buttonActions, label, base, shifted } = inspect(code)
+            const assigned = actions.length + buttonActions.length > 0
+            const status = assigned ? t('Touche attribuée') : t('Touche libre')
             const other = label === shifted.toLocaleUpperCase() ? base : shifted
             const sublabel =
               base !== shifted && base.toLocaleUpperCase() !== shifted.toLocaleUpperCase()
@@ -175,12 +184,17 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
                 className="shortcut-board-key"
                 key={code}
                 data-key-code={code}
-                data-assigned={actions.length > 0}
+                data-assigned={assigned}
                 tabIndex={code === focusCode ? 0 : -1}
                 aria-pressed={code === selectedCode}
                 aria-label={keyName + ' · ' + status}
                 title={
-                  keyName + ' · ' + (actions.map((action) => t(action.label)).join(' / ') || status)
+                  keyName +
+                  ' · ' +
+                  ([
+                    ...actions.map((action) => t(action.label)),
+                    ...buttonActions.map((action) => action.label)
+                  ].join(' / ') || status)
                 }
                 onFocus={() => {
                   setFocusCode(code)
@@ -194,7 +208,7 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
               >
                 <span>{label}</span>
                 {sublabel && <small aria-hidden="true">{sublabel}</small>}
-                {actions.length > 0 && <i aria-hidden="true" />}
+                {assigned && <i aria-hidden="true" />}
               </button>
             )
           })}
@@ -366,7 +380,7 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
                 {t('Appuie sur la nouvelle touche ou combinaison. Échap annule.')}
               </p>
             )}
-            {selected.actions.length > 0 ? (
+            {selected.actions.length > 0 || selected.buttonActions.length > 0 ? (
               <ul>
                 {selected.actions.map((action) => (
                   <li key={action.id}>
@@ -385,6 +399,12 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
                     </button>
                   </li>
                 ))}
+                {selected.buttonActions.map((entry) => (
+                  <li key={entry.signature}>
+                    <span>{entry.label}</span>
+                    <kbd>{formatShortcutBinding(entry.binding)}</kbd>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p>{t('Touche libre')}</p>
@@ -392,7 +412,8 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
           </section>
           <section>
             <h3>
-              {t('Combinaisons attribuées')} <span>{layerActions.length}</span>
+              {t('Combinaisons attribuées')}{' '}
+              <span>{layerActions.length + layerButtonActions.length}</span>
             </h3>
             <ul className="shortcut-board-commands">
               {layerActions.map((action) => (
@@ -409,6 +430,12 @@ export function ShortcutKeyboardDialog({ onClose }: { onClose: () => void }): Re
                   >
                     {t(recordingAction === action.id ? 'Écoute…' : 'Modifier')}
                   </button>
+                </li>
+              ))}
+              {layerButtonActions.map((entry) => (
+                <li key={entry.signature}>
+                  <span>{entry.label}</span>
+                  <kbd>{formatShortcutBinding(entry.binding)}</kbd>
                 </li>
               ))}
             </ul>

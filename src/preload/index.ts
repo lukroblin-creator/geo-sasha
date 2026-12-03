@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
+  openShortcutPreset: () =>
+    ipcRenderer.invoke('open-shortcut-preset') as Promise<
+      { canceled: true } | { canceled: false; content: string }
+    >,
   readMapTexture: (
     assetKey:
       | 'earth-day-mercator'

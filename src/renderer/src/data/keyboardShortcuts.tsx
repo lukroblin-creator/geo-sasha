@@ -12,6 +12,15 @@ import {
   type KeyboardShortcutBinding,
   type ShortcutModifier
 } from './shortcutKeys'
+import {
+  buttonShortcutSignature,
+  buttonShortcutStorageKey,
+  checkboxShortcutSignature,
+  isStandaloneShiftBinding,
+  legacyCheckboxShortcutSignature,
+  readButtonShortcutBindings
+} from './buttonShortcutBindings'
+import type { ButtonShortcutBinding } from './buttonShortcutBindings'
 
 export type { KeyboardShortcutBinding, ShortcutModifier } from './shortcutKeys'
 
@@ -277,6 +286,14 @@ type KeyboardShortcutContextValue = {
   ) => () => void
   hasActiveBinding: (event: KeyboardEvent) => boolean
   setCaptureMode: (active: boolean) => void
+  buttonBindings: ButtonShortcutBinding[]
+  assignButtonBinding: (entry: ButtonShortcutBinding) => boolean
+  clearButtonBinding: (signature: string) => void
+  resetButtonBindings: () => void
+  applyShortcutPreset: (
+    bindings: Record<KeyboardShortcutActionId, KeyboardShortcutBinding | null>,
+    buttonBindings: ButtonShortcutBinding[]
+  ) => void
 }
 
 const STORAGE_KEY = 'world-atlas:keyboard-shortcuts:v1'
@@ -446,6 +463,7 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 export function KeyboardShortcutProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [bindings, setBindings] = useState(readStoredBindings)
   const [captureMode, setCaptureModeState] = useState(false)
+  const [buttonBindings, setButtonBindings] = useState(readButtonShortcutBindings)
   const bindingsRef = useRef(bindings)
   const captureModeRef = useRef(captureMode)
   const handlersRef = useRef(
@@ -466,6 +484,47 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
       // Keep the current bindings active until the application closes.
     }
   }, [bindings])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(buttonShortcutStorageKey, JSON.stringify(buttonBindings))
+    } catch {
+      // Keep button shortcuts active in memory when local storage is unavailable.
+    }
+  }, [buttonBindings])
+
+  const assignButtonBinding = useCallback(
+    (entry: ButtonShortcutBinding): boolean => {
+      if (isStandaloneShiftBinding(entry.binding)) return false
+      const conflicts = [
+        ...Object.values(bindingsRef.current),
+        ...buttonBindings.map(({ binding }) => binding)
+      ].some((current) => equivalentShortcuts(current, entry.binding))
+      if (conflicts) return false
+      setButtonBindings((current) => [
+        ...current.filter((saved) => saved.signature !== entry.signature),
+        entry
+      ])
+      return true
+    },
+    [buttonBindings]
+  )
+  const clearButtonBinding = useCallback((signature: string) => {
+    setButtonBindings((current) => current.filter((entry) => entry.signature !== signature))
+  }, [])
+  const resetButtonBindings = useCallback(() => setButtonBindings([]), [])
+  const applyShortcutPreset = useCallback(
+    (
+      nextBindings: Record<KeyboardShortcutActionId, KeyboardShortcutBinding | null>,
+      nextButtonBindings: ButtonShortcutBinding[]
+    ) => {
+      const copiedBindings = { ...nextBindings }
+      bindingsRef.current = copiedBindings
+      setBindings(copiedBindings)
+      setButtonBindings(nextButtonBindings)
+    },
+    []
+  )
 
   const registerHandler = useCallback(
     (
@@ -594,6 +653,42 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
       if (phase === 'release') callback?.onRelease?.(event)
       else callback?.handler(event)
     }
+    const dispatchButtonShortcut = (event: KeyboardEvent): boolean => {
+      if (captureModeRef.current || event.isComposing || isTextEditingTarget(event.target))
+        return false
+      const modifiers = eventModifiers(event)
+      if (isStandaloneShiftBinding({ key: event.key, modifiers })) return false
+      const match = buttonBindings.find(({ binding }) =>
+        shortcutMatchesKey(
+          binding,
+          event.code,
+          event.key,
+          modifiers,
+          keyboardLayout?.get(event.code)
+        )
+      )
+      if (!match) return false
+      const isCheckbox = match.targetType === 'checkbox' || match.signature.startsWith('checkbox|')
+      const target = isCheckbox
+        ? [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(
+            (candidate) =>
+              (checkboxShortcutSignature(candidate) === match.signature ||
+                legacyCheckboxShortcutSignature(candidate) === match.signature) &&
+              !candidate.disabled &&
+              candidate.getClientRects().length > 0
+          )
+        : [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+            (candidate) =>
+              buttonShortcutSignature(candidate) === match.signature &&
+              !candidate.disabled &&
+              candidate.getClientRects().length > 0
+          )
+      if (!target) return false
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      target.click()
+      return true
+    }
     const keyDown = (event: KeyboardEvent): void => {
       if (event.repeat) return
       cancelModifier()
@@ -604,10 +699,18 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
           heldAction = { actionId: action.id, key: event.key, code: event.code }
           return
         }
-        if (hasActiveBinding(event)) pendingModifier = event.key
+        if (event.key === 'Shift' && !event.metaKey && !event.ctrlKey && !event.altKey) return
+        if (
+          hasActiveBinding(event) ||
+          buttonBindings.some(
+            ({ binding }) => binding.key === event.key && binding.modifiers.length === 0
+          )
+        )
+          pendingModifier = event.key
         return
       }
       const action = findActiveAction(event)
+      if (!action && dispatchButtonShortcut(event)) return
       if (action && 'trigger' in action && action.trigger === 'hold') {
         dispatchShortcut(event, action.id)
         heldAction = { actionId: action.id, key: event.key, code: event.code }
@@ -623,7 +726,7 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
         cancelModifier()
         return
       }
-      if (event.key === pendingModifier) dispatchShortcut(event)
+      if (event.key === pendingModifier && !dispatchButtonShortcut(event)) dispatchShortcut(event)
       cancelModifier()
     }
     const blur = (): void => {
@@ -650,7 +753,7 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
       window.removeEventListener('wheel', cancelModifier, true)
       window.removeEventListener('blur', blur)
     }
-  }, [findActiveAction, hasActiveBinding])
+  }, [findActiveAction, hasActiveBinding, buttonBindings])
 
   const value = useMemo(
     () => ({
@@ -659,9 +762,26 @@ export function KeyboardShortcutProvider({ children }: { children: ReactNode }):
       resetBindings,
       registerHandler,
       setCaptureMode,
-      hasActiveBinding
+      hasActiveBinding,
+      buttonBindings,
+      assignButtonBinding,
+      clearButtonBinding,
+      resetButtonBindings,
+      applyShortcutPreset
     }),
-    [bindings, assignBinding, resetBindings, registerHandler, setCaptureMode, hasActiveBinding]
+    [
+      bindings,
+      assignBinding,
+      resetBindings,
+      registerHandler,
+      setCaptureMode,
+      hasActiveBinding,
+      buttonBindings,
+      assignButtonBinding,
+      clearButtonBinding,
+      resetButtonBindings,
+      applyShortcutPreset
+    ]
   )
   return (
     <KeyboardShortcutContext.Provider value={value}>{children}</KeyboardShortcutContext.Provider>

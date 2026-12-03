@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { QuizAchievementProgress } from '../data/quiz/quizRewards'
-import { calculateQuizAchievements } from '../data/quiz/quizRewards'
+import { calculateQuizAchievements, quizAchievementTierColors } from '../data/quiz/quizRewards'
+import { loadAntimatterChallengeActivity } from '../data/quiz/antimatterChallenge'
 import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
 import { useLanguage } from '../data/i18n'
 
@@ -21,6 +22,12 @@ function AchievementLine({
   return (
     <article
       className={`quiz-achievement-spotlight-item${animate ? ' is-celebrating' : ''}`}
+      data-tier={achievement.tier}
+      style={
+        {
+          '--achievement-tier-color': quizAchievementTierColors[achievement.tier]
+        } as React.CSSProperties
+      }
       key={achievement.id}
       tabIndex={0}
       title={hint}
@@ -32,6 +39,7 @@ function AchievementLine({
       <div className="quiz-achievement-spotlight-copy">
         <span aria-hidden="true">{achievement.unlocked ? '✦' : '◇'}</span>
         <strong>{t(achievement.titleKey)}</strong>
+        {achievement.scopeLabel && <strong>{t(achievement.scopeLabel)}</strong>}
         <small>
           {achievement.unlocked
             ? t('Succès débloqué')
@@ -91,6 +99,8 @@ function getAchievementHint(
         return t('Quiz pays')
       case 'quick-and-accurate':
         return t('Quiz chronométré')
+      case 'antimatter':
+        return t('Tous les parcours et modes')
       case 'first-game':
       case 'ten-games':
         return t('Tous les modes de quiz')
@@ -100,6 +110,12 @@ function getAchievementHint(
       case 'personal-best':
         return t('Tous les quiz')
       default:
+        if (achievement.id.startsWith('flags-continent-'))
+          return `${t('Quizz monde')} · ${t('Drapeaux')}`
+        if (achievement.id.startsWith('capitals-continent-'))
+          return `${t('Quizz monde')} · ${t('Capitales')}`
+        if (achievement.id.startsWith('map-continent-'))
+          return `${t('Quizz monde')} · ${t('Réponse sur la carte')}`
         return t('Quizz monde')
     }
   })()
@@ -114,7 +130,11 @@ export function QuizAchievementSpotlight({
   newlyUnlocked: readonly QuizAchievementProgress[]
 }): React.JSX.Element {
   const { t } = useLanguage()
-  const achievements = useMemo(() => calculateQuizAchievements(history), [history])
+  const activity = loadAntimatterChallengeActivity()
+  const achievements = useMemo(
+    () => calculateQuizAchievements(history, activity),
+    [history, activity]
+  )
   const [hoveredHint, setHoveredHint] = useState<string | null>(null)
   const [celebrationState, setCelebrationState] = useState<{
     key: string
@@ -202,8 +222,17 @@ export function QuizAchievementWins({
       </h3>
       <div>
         {achievements.map((achievement) => (
-          <article key={achievement.id}>
+          <article
+            key={achievement.id}
+            data-tier={achievement.tier}
+            style={
+              {
+                '--achievement-tier-color': quizAchievementTierColors[achievement.tier]
+              } as React.CSSProperties
+            }
+          >
             <strong>{t(achievement.titleKey)}</strong>
+            {achievement.scopeLabel && <strong>{t(achievement.scopeLabel)}</strong>}
             <p>{t(achievement.descriptionKey)}</p>
           </article>
         ))}

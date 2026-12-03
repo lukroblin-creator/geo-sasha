@@ -3,12 +3,14 @@ import countryCapitals from './countryCapitals.json'
 import flagMetadata from './flagMetadata.json'
 import countryProfileFacts from './countryProfileFacts.json'
 import countryExplorationData from './countryExplorationData.json'
+import countryKnowledgeData from './countryKnowledgeData.json'
 import countryCultureData from '../geography/countryCultureData.json'
 import { getAcceptedCapitalNames, getLocalizedCapitalName } from './capitalNames'
 import type { AppLanguage } from '../i18n'
 import { shuffleItems } from './useQuizSession'
 import type { SupplementalQuizFactId } from './quizTypes'
 import { normalizeQuizAnswer } from './quizAnswerMatching.ts'
+import { getCountrySummitFacts } from './countrySummitFacts.ts'
 export { getCapitalAnswerCorrection, normalizeQuizAnswer } from './quizAnswerMatching.ts'
 export { supplementalQuizFactOptions } from './quizTypes'
 export type {
@@ -60,6 +62,9 @@ type SupplementalCountryFactSources = {
     highestPoint?: { name: { en: string; fr: string }; elevationMeters: number | null }
     rivers?: { en: string; fr: string; rank?: number }[]
   }
+  knowledge: {
+    mountains: { name: string; elevationMeters: number | null }[]
+  }
 }
 
 const supplementalFactSources = {
@@ -78,7 +83,15 @@ const supplementalFactSources = {
   ),
   profile: (
     countryProfileFacts as { byAlpha2: Record<string, SupplementalCountryFactSources['profile']> }
-  ).byAlpha2
+  ).byAlpha2,
+  knowledge: Object.fromEntries(
+    (
+      countryKnowledgeData as {
+        alpha2: string
+        mountains: SupplementalCountryFactSources['knowledge']['mountains']
+      }[]
+    ).map((country) => [country.alpha2, country])
+  )
 }
 
 function getSupplementalCountryFacts(
@@ -92,6 +105,7 @@ function getSupplementalCountryFacts(
   const culture = supplementalFactSources.culture[alpha2]
   const exploration = supplementalFactSources.exploration.get(alpha2)
   const profile = supplementalFactSources.profile[alpha2]
+  const knowledge = supplementalFactSources.knowledge[alpha2]
   const languageNames = new Intl.DisplayNames([language], { type: 'language' })
   const currencyNames = new Intl.DisplayNames([language], { type: 'currency' })
   const officialLanguages =
@@ -113,6 +127,7 @@ function getSupplementalCountryFacts(
     .map((river) => river[language === 'fr' ? 'fr' : 'en'])
     .filter((name, index, all) => Boolean(name) && all.indexOf(name) === index)
     .slice(0, 5)
+  const summits = getCountrySummitFacts(knowledge?.mountains ?? [], language)
   let localizedLanguages = officialLanguages.map((item) => item.name)
   let localizedCurrencies = currencies.map((item) => item.name)
   try {
@@ -135,6 +150,7 @@ function getSupplementalCountryFacts(
       : {}),
     ...(domains.length ? { webDomain: domains } : {}),
     ...(highestPoint ? { highestPoint: [highestPoint] } : {}),
+    ...(summits.answerValues.length ? { summits: summits.answerValues } : {}),
     ...(cities?.length ? { majorCities: cities } : {}),
     ...(rivers?.length ? { majorRivers: rivers } : {})
   }
@@ -145,12 +161,14 @@ function getSupplementalCountryFacts(
     ...(currencies.length ? { currency: currencies.map((item) => item.code.toUpperCase()) } : {}),
     ...(domains.length ? { webDomain: domains.map((item) => item.toLowerCase()) } : {}),
     ...(highestPoint ? { highestPoint: [normalizeQuizAnswer(highestPointName ?? '')] } : {}),
+    ...(summits.factKeys.length ? { summits: summits.factKeys } : {}),
     ...(cities?.length ? { majorCities: cities.map(normalizeQuizAnswer) } : {}),
     ...(rivers?.length ? { majorRivers: rivers.map(normalizeQuizAnswer) } : {})
   }
   const facts = Object.fromEntries(
     Object.entries(answerValues).map(([id, values]) => [id, values.join(', ')])
   ) as Partial<Record<SupplementalQuizFactId, string>>
+  if (summits.displayValues.length) facts.summits = summits.displayValues.join(', ')
   return { facts, answerValues, factKeys }
 }
 

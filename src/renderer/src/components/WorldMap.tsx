@@ -70,9 +70,11 @@ import {
 } from '../data/geography/mapMeasurement'
 import { defaultMapLayerOpacities, defaultMapLayerOrder } from '../data/geography/mapLayerManager'
 import type { MapProximityResult } from '../data/quiz/mapProximity'
+import { isPrimaryMapClick } from '../data/mapClickGesture'
 import { MapFlagOverlay } from './MapFlagOverlay'
 import { MapMagnifier } from './MapMagnifier'
 import { MapMeasurementPanel } from './MapMeasurementPanel'
+import { MapCoordinateEdgeMarkers } from './MapCoordinateEdgeMarkers'
 import {
   MarineWaterDetails,
   RiverWaterDetails,
@@ -214,6 +216,7 @@ type WorldMapProps = {
   showTimeZones?: boolean
   showTimeZoneLabels?: boolean
   showCoordinates?: boolean
+  showCoordinateMarkers?: boolean
   showReferenceParallels?: boolean
   quizCountriesOnly?: boolean
   quizSelectableEntityIds?: string[]
@@ -809,6 +812,7 @@ function WorldMap({
   showTimeZones = false,
   showTimeZoneLabels = false,
   showCoordinates = false,
+  showCoordinateMarkers = false,
   showReferenceParallels = false,
   quizCountriesOnly = false,
   quizSelectableEntityIds = [],
@@ -2717,10 +2721,8 @@ function WorldMap({
     )
 
     return [...matchingCountries, ...matchingCapitals].sort((first, second) => {
-      const nameOrder = first.displayName.localeCompare(second.displayName, language)
-      if (nameOrder !== 0) return nameOrder
-      if (first.kind === second.kind) return 0
-      return first.kind === 'country' ? -1 : 1
+      if (first.kind !== second.kind) return first.kind === 'country' ? -1 : 1
+      return first.displayName.localeCompare(second.displayName, language)
     })
   }, [language, searchQuery, searchableCapitals])
 
@@ -4230,6 +4232,79 @@ function WorldMap({
     countryClickHandlerRef.current = handleCountryClick
   })
 
+  const worldMapClickHandlerRef = useRef<(event: MapLayerMouseEvent) => void>(() => undefined)
+  const worldMapCanvasClickCleanupRef = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    worldMapClickHandlerRef.current = handleWorldMapClick
+  })
+  const setWorldMapRef = useCallback((reference: MapRef | null): void => {
+    worldMapCanvasClickCleanupRef.current?.()
+    worldMapCanvasClickCleanupRef.current = null
+    mapRef.current = reference
+    if (!reference) return
+
+    const map = reference.getMap()
+    const canvas = map.getCanvas()
+    let pointerStart: { pointerId: number; x: number; y: number } | null = null
+    const handlePointerDown = (event: PointerEvent): void => {
+      pointerStart =
+        event.button === 0
+          ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+          : null
+    }
+    const handlePointerUp = (originalEvent: PointerEvent): void => {
+      const start = pointerStart
+      pointerStart = null
+      if (
+        !isPrimaryMapClick(start, {
+          pointerId: originalEvent.pointerId,
+          button: originalEvent.button,
+          x: originalEvent.clientX,
+          y: originalEvent.clientY
+        })
+      ) {
+        return
+      }
+      const bounds = canvas.getBoundingClientRect()
+      const point = new MapLibrePoint(
+        originalEvent.clientX - bounds.left,
+        originalEvent.clientY - bounds.top
+      )
+      if (
+        point.x < 0 ||
+        point.y < 0 ||
+        point.x > canvas.clientWidth ||
+        point.y > canvas.clientHeight
+      ) {
+        return
+      }
+      const coordinate = map.unproject(point)
+      worldMapClickHandlerRef.current({
+        type: 'click',
+        target: map,
+        point,
+        lngLat: coordinate,
+        originalEvent,
+        features: map.queryRenderedFeatures(point),
+        preventDefault: () => originalEvent.preventDefault(),
+        stopPropagation: () => originalEvent.stopPropagation()
+      } as unknown as MapLayerMouseEvent)
+    }
+    canvas.addEventListener('pointerdown', handlePointerDown)
+    canvas.addEventListener('pointerup', handlePointerUp)
+    worldMapCanvasClickCleanupRef.current = () => {
+      canvas.removeEventListener('pointerdown', handlePointerDown)
+      canvas.removeEventListener('pointerup', handlePointerUp)
+    }
+  }, [])
+  useEffect(
+    () => () => {
+      worldMapCanvasClickCleanupRef.current?.()
+      worldMapCanvasClickCleanupRef.current = null
+    },
+    []
+  )
+
   const selectedFeatureExpressions: unknown[] = []
   if (selectedAlpha2SourceFeatureIds.length > 0) {
     selectedFeatureExpressions.push([
@@ -4970,7 +5045,8 @@ function WorldMap({
       className={`world-map-shell${mapMagnifier ? ' has-map-magnifier' : ''}${isMeasurementActive ? ' has-map-measurement' : ''}${perspectiveCorrectionEnabled ? ' perspective-correction-active' : ''}${cameraOrbitMode ? ' camera-orbit-mode' : ''}${cameraOrbitMode && cameraPanMode ? ' camera-pan-mode' : ''}${perspectiveAdjusting ? ' is-adjusting-perspective' : ''}${drawingTool ? ' has-drawing-tool' : ''}${opacityMaskPlacement ? ` is-placing-opacity-mask mask-placement-${opacityMaskPlacementKind ?? 'circle'}` : ''}${opacityMaskPlacementPreview ? ' has-opacity-mask-preview' : ''}${hoveredCountry && !drawingTool && !perspectiveCorrectionEnabled && !opacityMaskPlacement ? ' has-country-hover' : ''}`}
     >
       <Map
-        ref={mapRef}
+        ref={setWorldMapRef}
+        attributionControl={false}
         onLoad={(event) => {
           event.target.setPaintProperty('background', 'background-color', mapBackgroundColor)
           setMapInstance(event.target)
@@ -5123,7 +5199,6 @@ function WorldMap({
           ...(showRivers ? physicalRiverLayerIds : []),
           ...(showMarineLabels ? ['marine-place-labels'] : [])
         ]}
-        onClick={handleWorldMapClick}
         style={{
           width: '100%',
           height: '100%'
@@ -7131,6 +7206,9 @@ function WorldMap({
         />
       )}
       {quizRevealCard && <div className="quiz-reveal-card-anchor">{quizRevealCard}</div>}
+      {showCoordinateMarkers && mapInstance && (
+        <MapCoordinateEdgeMarkers map={mapInstance} language={language} translate={t} />
+      )}
       {(pointerCoordinates || isMatrixSkin || mapLoaded) && (
         <div
           className={`map-coordinate-readout${isMatrixSkin ? ' matrix-map-readout' : ''}`}

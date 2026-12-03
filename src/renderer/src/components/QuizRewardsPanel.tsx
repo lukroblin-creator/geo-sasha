@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 import type { QuizHistoryEntry } from '../data/quiz/quizHistory'
-import { calculateQuizAchievements, type QuizAchievementProgress } from '../data/quiz/quizRewards'
+import {
+  calculateQuizAchievements,
+  quizAchievementTierColors,
+  quizAchievementTierOrder,
+  type QuizAchievementProgress
+} from '../data/quiz/quizRewards'
+import { loadAntimatterChallengeActivity } from '../data/quiz/antimatterChallenge'
 import { useLanguage } from '../data/i18n'
 
 type QuizRewardsPanelProps = {
@@ -43,6 +49,12 @@ function AchievementCard({
   return (
     <article
       className={`quiz-achievement-card${achievement.unlocked ? ' is-unlocked' : ''}`}
+      data-tier={achievement.tier}
+      style={
+        {
+          '--achievement-tier-color': quizAchievementTierColors[achievement.tier]
+        } as React.CSSProperties
+      }
       aria-label={`${t(achievement.titleKey)} · ${formatAchievementProgress(achievement, language, t)}`}
     >
       <div className="quiz-achievement-card-topline">
@@ -50,8 +62,12 @@ function AchievementCard({
           {achievement.unlocked ? '✦' : '◇'}
         </span>
         <span className="quiz-achievement-category">{t(achievement.categoryKey)}</span>
+        <span className="quiz-achievement-material">{t(achievement.tier)}</span>
       </div>
-      <h3>{t(achievement.titleKey)}</h3>
+      <h3>
+        {t(achievement.titleKey)}
+        {achievement.scopeLabel && ` · ${t(achievement.scopeLabel)}`}
+      </h3>
       <p>{t(achievement.descriptionKey)}</p>
       <div
         className="quiz-achievement-progress-track"
@@ -79,9 +95,12 @@ function AchievementCard({
 
 export function QuizRewardsPanel({ history }: QuizRewardsPanelProps): React.JSX.Element {
   const { language, t } = useLanguage()
-  const achievements = useMemo(() => calculateQuizAchievements(history), [history])
+  const achievements = useMemo(
+    () => calculateQuizAchievements(history, loadAntimatterChallengeActivity()),
+    [history]
+  )
   const unlocked = achievements.filter(({ unlocked }) => unlocked)
-  const tiers = ['Débutant', 'Amateur', 'Expert'] as const
+  const tiers = quizAchievementTierOrder
 
   return (
     <section className="quiz-history-page quiz-rewards-page">
@@ -112,6 +131,12 @@ export function QuizRewardsPanel({ history }: QuizRewardsPanelProps): React.JSX.
             return (
               <section
                 className="quiz-achievement-section"
+                data-tier={tier}
+                style={
+                  {
+                    '--achievement-tier-color': quizAchievementTierColors[tier]
+                  } as React.CSSProperties
+                }
                 aria-labelledby={`quiz-rewards-${tier}`}
                 key={tier}
               >

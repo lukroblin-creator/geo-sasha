@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import WorldMap from './WorldMapLoader'
 import {
   getExplorationDetails,
@@ -54,6 +54,7 @@ type SavedExplorationView = {
   showTimeZones?: boolean
   showTimeZoneLabels?: boolean
   showCoordinates?: boolean
+  showCoordinateMarkers?: boolean
   showReferenceParallels?: boolean
   showMarineLabels?: boolean
   showMarineBorders?: boolean
@@ -162,6 +163,7 @@ export function ExplorationView({
   const [showTimeZones, setShowTimeZones] = useState(false)
   const [showTimeZoneLabels, setShowTimeZoneLabels] = useState(false)
   const [showCoordinates, setShowCoordinates] = useState(false)
+  const [showCoordinateMarkers, setShowCoordinateMarkers] = useState(false)
   const [showReferenceParallels, setShowReferenceParallels] = useState(false)
   const [showMarineLabels, setShowMarineLabels] = useState(false)
   const [showMarineBorders, setShowMarineBorders] = useState(false)
@@ -192,12 +194,11 @@ export function ExplorationView({
   const [selectedPlaceIdentity, setSelectedPlaceIdentity] =
     useState<SavedExplorationView['selectedPlace']>(null)
   const [savedViews, setSavedViews] = useState<SavedExplorationView[]>(readSavedExplorationViews)
-  const [savedViewName, setSavedViewName] = useState('Global')
-  const [savedViewSuggestionsOpen, setSavedViewSuggestionsOpen] = useState(false)
-  const [activeSavedViewSuggestionIndex, setActiveSavedViewSuggestionIndex] = useState(-1)
+  const [selectedSavedViewId, setSelectedSavedViewId] = useState('builtin-global')
+  const [savedViewName, setSavedViewName] = useState('')
+  const [isNamingSavedView, setIsNamingSavedView] = useState(false)
   const [savedViewMessage, setSavedViewMessage] = useState('')
   const [comparedCountries, setComparedCountries] = useState<string[]>([])
-  const normalizedSavedViewName = savedViewName.trim().toLocaleLowerCase()
   const globalView: SavedExplorationView = {
     id: 'builtin-global',
     name: t('Global'),
@@ -208,6 +209,7 @@ export function ExplorationView({
     showTimeZones: false,
     showTimeZoneLabels: false,
     showCoordinates: false,
+    showCoordinateMarkers: false,
     showReferenceParallels: false,
     showMarineLabels: false,
     showMarineBorders: false,
@@ -238,19 +240,7 @@ export function ExplorationView({
     }
   }
   const allSavedViews = listExplorationViews(globalView, savedViews)
-  const selectedSavedView =
-    allSavedViews.find(
-      (view) => view.name.trim().toLocaleLowerCase() === normalizedSavedViewName
-    ) ?? null
-  const matchingSavedViews = allSavedViews.filter((view) =>
-    view.name.toLocaleLowerCase().includes(normalizedSavedViewName)
-  )
-
-  const chooseSavedView = (view: SavedExplorationView): void => {
-    setSavedViewName(view.name)
-    setSavedViewSuggestionsOpen(false)
-    setActiveSavedViewSuggestionIndex(-1)
-  }
+  const selectedSavedView = allSavedViews.find((view) => view.id === selectedSavedViewId) ?? null
 
   useEffect(() => {
     if (!pendingMaskDraft) return
@@ -273,7 +263,11 @@ export function ExplorationView({
   const [cameraViewRequest, setCameraViewRequest] = useState<
     (typeof cameraView & { sequence: number }) | null
   >(null)
-  const explorationPanelsCollapsed = mapIntroCollapsed && layerControlsCollapsed && detailsCollapsed
+  const isMapIntroCollapsed = !isFullscreen && mapIntroCollapsed
+  const areLayerControlsCollapsed = !isFullscreen && layerControlsCollapsed
+  const areDetailsCollapsed = !isFullscreen && detailsCollapsed
+  const explorationPanelsCollapsed =
+    isMapIntroCollapsed && areLayerControlsCollapsed && areDetailsCollapsed
   const [focusEntityRequest, setFocusEntityRequest] = useState<{
     entityId: string
     sequence: number
@@ -292,7 +286,8 @@ export function ExplorationView({
   }
 
   const saveCurrentView = (): void => {
-    const name = savedViewName.trim() || `${t('Vue')} ${new Date().toLocaleDateString()}`
+    const name = savedViewName.trim()
+    if (!name) return
     const view: SavedExplorationView = {
       ...createSavedViewMetadata(),
       name,
@@ -302,6 +297,7 @@ export function ExplorationView({
       showTimeZones,
       showTimeZoneLabels,
       showCoordinates,
+      showCoordinateMarkers,
       showReferenceParallels,
       showMarineLabels,
       showMarineBorders,
@@ -324,9 +320,9 @@ export function ExplorationView({
     }
     const nextViews = [view, ...savedViews.filter((entry) => entry.id !== globalView.id)]
     persistSavedViews(nextViews, t('Vue enregistrée.'))
+    setSelectedSavedViewId(view.id)
     setSavedViewName('')
-    setSavedViewSuggestionsOpen(false)
-    setActiveSavedViewSuggestionIndex(-1)
+    setIsNamingSavedView(false)
   }
 
   const loadSavedView = (): void => {
@@ -338,6 +334,7 @@ export function ExplorationView({
     setShowTimeZones(view.showTimeZones ?? false)
     setShowTimeZoneLabels(view.showTimeZoneLabels ?? false)
     setShowCoordinates(view.showCoordinates ?? false)
+    setShowCoordinateMarkers(view.showCoordinateMarkers ?? false)
     setShowReferenceParallels(view.showReferenceParallels ?? false)
     setShowMarineLabels(view.showMarineLabels ?? false)
     setShowMarineBorders(view.showMarineBorders ?? false)
@@ -380,49 +377,8 @@ export function ExplorationView({
     const view = savedViews.find((item) => item.id === viewId)
     if (!view) return
     const nextViews = savedViews.filter((item) => item.id !== viewId)
-    if (selectedSavedView?.id === viewId) setSavedViewName('')
-    setActiveSavedViewSuggestionIndex(-1)
+    if (selectedSavedView?.id === viewId) setSelectedSavedViewId(globalView.id)
     persistSavedViews(nextViews, t('Vue supprimée.'))
-  }
-
-  const handleSavedViewPickerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (
-      event.target instanceof HTMLButtonElement &&
-      event.key !== 'ArrowDown' &&
-      event.key !== 'ArrowUp'
-    ) {
-      return
-    }
-    if (event.key === 'ArrowDown' && allSavedViews.length > 0) {
-      event.preventDefault()
-      setSavedViewSuggestionsOpen(true)
-      setActiveSavedViewSuggestionIndex((index) =>
-        matchingSavedViews.length === 0 ? -1 : Math.min(index + 1, matchingSavedViews.length - 1)
-      )
-    } else if (event.key === 'ArrowUp' && allSavedViews.length > 0) {
-      event.preventDefault()
-      setSavedViewSuggestionsOpen(true)
-      setActiveSavedViewSuggestionIndex((index) =>
-        matchingSavedViews.length === 0
-          ? -1
-          : index <= 0
-            ? matchingSavedViews.length - 1
-            : index - 1
-      )
-    } else if (event.key === 'Escape') {
-      setSavedViewSuggestionsOpen(false)
-      setActiveSavedViewSuggestionIndex(-1)
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      const activeSuggestion = matchingSavedViews[activeSavedViewSuggestionIndex]
-      if (savedViewSuggestionsOpen && activeSuggestion) {
-        chooseSavedView(activeSuggestion)
-      } else if (selectedSavedView) {
-        loadSavedView()
-      } else {
-        saveCurrentView()
-      }
-    }
   }
 
   const handlePlaceSelected = (
@@ -454,6 +410,10 @@ export function ExplorationView({
     }
     if (id === 'coordinates') {
       setShowCoordinates(enabled)
+      return
+    }
+    if (id === 'coordinateMarkers') {
+      setShowCoordinateMarkers(enabled)
       return
     }
     if (id === 'referenceParallels') {
@@ -728,7 +688,14 @@ export function ExplorationView({
             enabled: showCoordinates,
             density: 0,
             maximum: 0,
-            border: true,
+            subLayer: {
+              id: 'coordinateMarkers',
+              label: 'Repères',
+              enabled: showCoordinateMarkers,
+              density: 0,
+              maximum: 0,
+              showDensity: false
+            },
             title: 'Afficher une grille géographique tous les 15 degrés'
           },
           {
@@ -804,7 +771,7 @@ export function ExplorationView({
       <MapLayerManager
         layers={managerLayers}
         masks={opacityMasks}
-        controlsCollapsed={layerControlsCollapsed}
+        controlsCollapsed={areLayerControlsCollapsed}
         onRevealControls={() => setLayerControlsCollapsed(false)}
         order={managerOrder}
         isPlacingMask={pendingMaskDraft !== null}
@@ -850,7 +817,7 @@ export function ExplorationView({
         <AppModeSwitcher
           active="exploration"
           onChange={onModeChange}
-          pageTitle={t('Explorer le monde')}
+          pageTitle={t('Exploration')}
           onOpenStatistics={onOpenStatistics}
           onToggleFullscreen={onToggleFullscreen}
           collapsible
@@ -859,8 +826,8 @@ export function ExplorationView({
 
       <main className="exploration-workspace">
         <section className="exploration-map-panel" aria-label={t('Carte interactive')}>
-          <div className={`exploration-map-toolbar${mapIntroCollapsed ? ' is-collapsed' : ''}`}>
-            {!mapIntroCollapsed && (
+          <div className={`exploration-map-toolbar${isMapIntroCollapsed ? ' is-collapsed' : ''}`}>
+            {!isMapIntroCollapsed && (
               <div>
                 <div className="map-title">{t('Carte mondiale')}</div>
                 <div className="map-subtitle">
@@ -868,113 +835,68 @@ export function ExplorationView({
                 </div>
               </div>
             )}
-            {!mapIntroCollapsed && (
+            {!isMapIntroCollapsed && (
               <div className="exploration-saved-views">
                 <div className="exploration-saved-views-actions">
-                  <div
-                    className="exploration-saved-view-combobox"
-                    onKeyDown={handleSavedViewPickerKeyDown}
-                    onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                        setSavedViewSuggestionsOpen(false)
-                        setActiveSavedViewSuggestionIndex(-1)
-                      }
-                    }}
+                  <select
+                    aria-label={t('Vues enregistrées')}
+                    value={selectedSavedViewId}
+                    onChange={(event) => setSelectedSavedViewId(event.target.value)}
                   >
-                    <input
-                      value={savedViewName}
-                      onChange={(event) => {
-                        setSavedViewName(event.target.value)
-                        setSavedViewSuggestionsOpen(true)
-                        setActiveSavedViewSuggestionIndex(-1)
+                    {allSavedViews.map((view) => (
+                      <option key={view.id} value={view.id}>
+                        {view.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={loadSavedView} disabled={!selectedSavedView}>
+                    {t('Charger')}
+                  </button>
+                  {selectedSavedView?.id !== globalView.id && selectedSavedView && (
+                    <button
+                      type="button"
+                      className="exploration-saved-view-delete"
+                      aria-label={`${t('Supprimer la vue sélectionnée')} : ${selectedSavedView.name}`}
+                      title={`${t('Supprimer la vue sélectionnée')} : ${selectedSavedView.name}`}
+                      onClick={() => deleteSavedView(selectedSavedView.id)}
+                    >
+                      {t('Supprimer la vue sélectionnée')}
+                    </button>
+                  )}
+                  {!isNamingSavedView ? (
+                    <button type="button" onClick={() => setIsNamingSavedView(true)}>
+                      {t('Enregistrer la vue actuelle')}
+                    </button>
+                  ) : (
+                    <form
+                      className="exploration-save-view-form"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        saveCurrentView()
                       }}
-                      onFocus={() => {
-                        if (allSavedViews.length > 0) setSavedViewSuggestionsOpen(true)
-                      }}
-                      placeholder={t('Nom de la vue')}
-                      aria-label={t('Nom de la vue à enregistrer')}
-                      role="combobox"
-                      aria-autocomplete="list"
-                      aria-expanded={savedViewSuggestionsOpen && allSavedViews.length > 0}
-                      aria-controls="exploration-saved-view-list"
-                      aria-activedescendant={
-                        activeSavedViewSuggestionIndex >= 0
-                          ? `exploration-saved-view-option-${matchingSavedViews[activeSavedViewSuggestionIndex]?.id}`
-                          : undefined
-                      }
-                      autoComplete="off"
-                    />
-                    {allSavedViews.length > 0 && (
+                    >
+                      <input
+                        autoFocus
+                        value={savedViewName}
+                        onChange={(event) => setSavedViewName(event.target.value)}
+                        placeholder={t('Nom de la vue')}
+                        aria-label={t('Nom de la vue à enregistrer')}
+                        required
+                      />
+                      <button type="submit" disabled={!savedViewName.trim()}>
+                        {t('Enregistrer la vue')}
+                      </button>
                       <button
                         type="button"
-                        className="exploration-saved-view-toggle"
-                        aria-label={t('Vues enregistrées')}
-                        title={t('Vues enregistrées')}
-                        aria-expanded={savedViewSuggestionsOpen}
-                        aria-controls="exploration-saved-view-list"
                         onClick={() => {
-                          setSavedViewSuggestionsOpen((open) => !open)
-                          setActiveSavedViewSuggestionIndex(-1)
+                          setSavedViewName('')
+                          setIsNamingSavedView(false)
                         }}
                       >
-                        <span aria-hidden="true">⌄</span>
+                        {t('Annuler')}
                       </button>
-                    )}
-                    {savedViewSuggestionsOpen && allSavedViews.length > 0 && (
-                      <ul
-                        className="exploration-saved-view-suggestions"
-                        id="exploration-saved-view-list"
-                        role="listbox"
-                        aria-label={t('Vues enregistrées')}
-                      >
-                        {matchingSavedViews.length > 0 ? (
-                          matchingSavedViews.map((view, index) => (
-                            <li className="exploration-saved-view-suggestion" key={view.id}>
-                              <button
-                                type="button"
-                                role="option"
-                                id={`exploration-saved-view-option-${view.id}`}
-                                aria-selected={selectedSavedView?.id === view.id}
-                                className={`exploration-saved-view-option${index === activeSavedViewSuggestionIndex ? ' is-active' : ''}`}
-                                onMouseDown={(event) => event.preventDefault()}
-                                onMouseEnter={() => setActiveSavedViewSuggestionIndex(index)}
-                                onClick={() => chooseSavedView(view)}
-                              >
-                                {view.name}
-                              </button>
-                              {view.id !== globalView.id && (
-                                <button
-                                  type="button"
-                                  className="exploration-saved-view-delete"
-                                  aria-label={`${t('Supprimer la vue sélectionnée')} : ${view.name}`}
-                                  title={`${t('Supprimer la vue sélectionnée')} : ${view.name}`}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() => deleteSavedView(view.id)}
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </li>
-                          ))
-                        ) : (
-                          <li className="exploration-saved-view-empty">
-                            {t('Aucune vue correspondante.')}
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={selectedSavedView ? loadSavedView : saveCurrentView}
-                    title={
-                      selectedSavedView
-                        ? t('Charger')
-                        : t('Enregistrer les calques, masques et la vue caméra')
-                    }
-                  >
-                    {selectedSavedView ? t('Charger') : t('Enregistrer la vue')}
-                  </button>
+                    </form>
+                  )}
                 </div>
                 {savedViewMessage && (
                   <span className="exploration-saved-view-status" role="status">
@@ -983,7 +905,7 @@ export function ExplorationView({
                 )}
               </div>
             )}
-            {!mapIntroCollapsed && (
+            {!isMapIntroCollapsed && (
               <details className="exploration-map-help">
                 <summary>{t('Commandes caméra')}</summary>
                 <div>
@@ -1002,29 +924,29 @@ export function ExplorationView({
                 </div>
               </details>
             )}
-            {!mapIntroCollapsed && (
+            {!isMapIntroCollapsed && (
               <div
                 className="perspective-comparison-toolbar-slot"
                 ref={setPerspectiveComparisonPortal}
               />
             )}
             <button
-              className={`exploration-panel-toggle exploration-zone-collapse${mapIntroCollapsed ? ' exploration-hover-reveal' : ''}`}
+              className={`exploration-panel-toggle exploration-zone-collapse${isMapIntroCollapsed ? ' exploration-hover-reveal' : ''}`}
               type="button"
               aria-label={t(
-                mapIntroCollapsed
+                isMapIntroCollapsed
                   ? 'Afficher le titre et l’aide de la carte'
                   : 'Masquer le titre et l’aide de la carte'
               )}
               title={t(
-                mapIntroCollapsed
+                isMapIntroCollapsed
                   ? 'Afficher le titre et l’aide de la carte'
                   : 'Masquer le titre et l’aide de la carte'
               )}
-              aria-expanded={!mapIntroCollapsed}
+              aria-expanded={!isMapIntroCollapsed}
               onClick={() => setMapIntroCollapsed((collapsed) => !collapsed)}
             >
-              <span aria-hidden="true">{mapIntroCollapsed ? '⌄' : '⌃'}</span>
+              <span aria-hidden="true">{isMapIntroCollapsed ? '⌄' : '⌃'}</span>
             </button>
           </div>
 
@@ -1036,6 +958,7 @@ export function ExplorationView({
               showTimeZones={showTimeZones}
               showTimeZoneLabels={showTimeZoneLabels}
               showCoordinates={showCoordinates}
+              showCoordinateMarkers={showCoordinateMarkers}
               showReferenceParallels={showReferenceParallels}
               showMarineLabels={showMarineLabels}
               showMarineBorders={showMarineBorders}
@@ -1073,7 +996,7 @@ export function ExplorationView({
               onOpacityMaskPlace={handlePlaceOpacityMask}
               onOpacityMaskSelectionConfirm={handleConfirmOpacityMaskSelection}
               perspectiveComparisonPortal={
-                isFullscreen || mapIntroCollapsed || explorationPanelsCollapsed
+                isFullscreen || isMapIntroCollapsed || explorationPanelsCollapsed
                   ? null
                   : perspectiveComparisonPortal
               }
@@ -1086,57 +1009,57 @@ export function ExplorationView({
               }}
             />
             <button
-              className={`exploration-panel-toggle exploration-details-toggle${detailsCollapsed ? ' is-collapsed exploration-hover-reveal' : ''}`}
+              className={`exploration-panel-toggle exploration-details-toggle${areDetailsCollapsed ? ' is-collapsed exploration-hover-reveal' : ''}`}
               type="button"
               aria-label={t(
-                detailsCollapsed
+                areDetailsCollapsed
                   ? 'Afficher la fiche du territoire'
                   : 'Masquer la fiche du territoire'
               )}
               title={t(
-                detailsCollapsed
+                areDetailsCollapsed
                   ? 'Afficher la fiche du territoire'
                   : 'Masquer la fiche du territoire'
               )}
-              aria-expanded={!detailsCollapsed}
+              aria-expanded={!areDetailsCollapsed}
               onClick={() => setDetailsCollapsed((collapsed) => !collapsed)}
             >
-              <span aria-hidden="true">{detailsCollapsed ? '›' : '‹'}</span>
+              <span aria-hidden="true">{areDetailsCollapsed ? '›' : '‹'}</span>
             </button>
           </div>
 
-          {!mapIntroCollapsed && (
+          {!isMapIntroCollapsed && (
             <div className="map-comparison-hint">
               {t('cmd + clic pour sélectionner des pays et les comparer')}
             </div>
           )}
 
           <div
-            className={`exploration-layer-controls-region${layerControlsCollapsed ? ' is-collapsed' : ''}`}
+            className={`exploration-layer-controls-region${areLayerControlsCollapsed ? ' is-collapsed' : ''}`}
           >
             <button
-              className={`exploration-panel-toggle exploration-zone-collapse${layerControlsCollapsed ? ' exploration-hover-reveal' : ''}`}
+              className={`exploration-panel-toggle exploration-zone-collapse${areLayerControlsCollapsed ? ' exploration-hover-reveal' : ''}`}
               type="button"
               data-shortcut-action="map.toggleLayerControls"
               aria-label={t(
-                layerControlsCollapsed
+                areLayerControlsCollapsed
                   ? 'Afficher les options cartographiques'
                   : 'Masquer les options cartographiques'
               )}
               title={t(
-                layerControlsCollapsed
+                areLayerControlsCollapsed
                   ? 'Afficher les options cartographiques'
                   : 'Masquer les options cartographiques'
               )}
-              aria-expanded={!layerControlsCollapsed}
+              aria-expanded={!areLayerControlsCollapsed}
               onClick={() => setLayerControlsCollapsed((collapsed) => !collapsed)}
             >
-              <span aria-hidden="true">{layerControlsCollapsed ? '⌃' : '⌄'}</span>
+              <span aria-hidden="true">{areLayerControlsCollapsed ? '⌃' : '⌄'}</span>
             </button>
             {skin === 'minimal' ? (
               <details
                 className="exploration-layer-controls minimal-layer-disclosure"
-                style={layerControlsCollapsed ? { display: 'none' } : undefined}
+                style={areLayerControlsCollapsed ? { display: 'none' } : undefined}
                 aria-label={t('Affichage de la carte')}
               >
                 <summary>{t('AFFICHAGE CARTOGRAPHIQUE')}</summary>
@@ -1145,7 +1068,7 @@ export function ExplorationView({
             ) : (
               <div
                 className="exploration-layer-controls"
-                style={layerControlsCollapsed ? { display: 'none' } : undefined}
+                style={areLayerControlsCollapsed ? { display: 'none' } : undefined}
                 aria-label={t('Affichage de la carte')}
               >
                 <span className="settings-heading">{t('AFFICHAGE CARTOGRAPHIQUE')}</span>
@@ -1155,7 +1078,7 @@ export function ExplorationView({
           </div>
         </section>
 
-        {!detailsCollapsed && (
+        {!areDetailsCollapsed && (
           <aside
             className={`exploration-details-panel${selectedPlace ? ' has-selection' : ''}`}
             aria-live="polite"

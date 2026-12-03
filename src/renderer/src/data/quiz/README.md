@@ -1,7 +1,14 @@
 # Quiz reference data
 
 `quizRewards.ts` derives the achievement catalog from retained quiz history and
-groups learning milestones into Débutant, Amateur, and Expert. It tracks valid
+labels increasing difficulty with the materials Eau, Granite, Bois, Cuivre,
+Argent, Or, Platine, Diamant, and Glace X. Country mastery cards are tracked
+separately for each continent and scale their material to the number of catalog
+countries to cover (up to 15: Or; 16–25: Platine; 26–45: Diamant; above 45:
+Glace X). The single personal-record card is Bois because it requires only
+beating a prior score on the same configuration. Progressive achievements count
+distinct correct entities and omit milestones beyond each catalog's coverage.
+It tracks valid
 games, exploration of quiz modes and answer formats, clue/answer variety,
 accuracy, streaks, personal records, timed play, and correctly identified
 country sets by continent or across the full 195-country catalog. New history
@@ -24,18 +31,26 @@ separately; they reflect the history entries currently retained by
 `quizHistory.ts` (up to 500). The history module also keeps entries in memory
 for the current app session when `localStorage` is unavailable.
 
+`antimatterChallenge.ts` separately records visited application paths and the
+interactive controls discovered and used within them. It combines that local
+activity with completed quiz history to calculate the single Antimatière
+challenge; it does not add a second geographic score.
+
 `regionalStatistics.ts` filters saved country results by the continent catalog.
 It attributes Estimation and Draw Borders sessions regionally only when their
 stored configuration identifies one continent or a set of countries contained
 entirely within it.
 
-The Curious Base setup also offers offline quizzes for mountain ranges, rivers,
-and seas/oceans. `geographicFeatureQuiz.ts` owns their regional pools, difficulty
-selection, multiple-choice distractors, and typed-answer matching. Text answers
-share the 75% normalized-spelling tolerance used by the capital quiz. Map answers
-use the existing physical and marine markers rather than a second geometry set.
-`GeographicFeatureQuizView.tsx` handles the question display and appends the
-completed result to the ordinary quiz history.
+The Curious Base setup also offers offline quizzes for mountain ranges, summits,
+rivers, and seas/oceans. Summit questions use the bundled Natural Earth 10m
+elevation-point catalogue in `geography/physical/mountainPeaks.json`; the point
+geometry and source rank stay local. `geographicFeatureQuiz.ts` owns their
+regional pools, difficulty selection, multiple-choice distractors, and
+typed-answer matching. Text answers share the 75% normalized-spelling tolerance
+used by the capital quiz. Map answers use the existing physical and marine
+markers rather than a second geometry set. `GeographicFeatureQuizView.tsx`
+handles the question display and appends the completed result to the ordinary
+quiz history.
 
 `territoryQuiz.ts` builds the optional map-answer pool from geographic entities
 that have local map geometry. It assigns quiz regions from the territory's own
@@ -55,6 +70,15 @@ Quiz history may include an optional aggregate of map-click proximity scores
 recorded while borders were hidden. The statistics screen derives its global
 “Sans frontières” average from these samples; older entries without the field
 remain valid and are not assigned a fabricated score.
+
+The Statistics screen also offers a radar chart of answer-category scores. It
+aggregates earned and possible points from the existing per-country answer
+metrics and follows the selected continent filter. A separate red-to-green
+branch color represents the number of recorded answers, not the score rate.
+Categories without recorded metrics display `ND` and are omitted from the score
+polygon; they are not treated as zero. Marine quiz history does not yet retain
+category-level answer metrics, so that branch remains `ND` until its history
+records can support a reliable score.
 
 `countryCatalog.json` is the offline 195-country catalog used by quiz modes. Its
 numeric identifiers match the bundled Natural Earth country features.
@@ -159,3 +183,11 @@ Environment, and the bundled Natural Earth peak record. Zambia's highest-point
 elevation is 2,339 m, corroborated by Mafinga Town Council and an African Union
 country profile. A duplicate World Bank river entry for Colombia was removed
 because it was a misspelling of the same Magdalena River already in the list.
+
+## Time-scoped statistics
+
+The Statistics view offers Today, This week, This month, and Global periods.
+Short periods use local calendar boundaries, with weeks beginning on Monday.
+Per-country and per-category results are rebuilt from dated quiz history. New
+history records preserve per-answer outcomes for accurate category filtering;
+older records without that detail are not guessed across multiple categories.

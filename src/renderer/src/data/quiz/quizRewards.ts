@@ -2,10 +2,47 @@ import type { QuizHistoryEntry } from './quizHistory'
 import type { QuizMode } from './progress'
 import { getContinentIdForCountry, quizRegions } from './countryContinents.ts'
 import countryCatalog from './countryCatalog.json' with { type: 'json' }
+import {
+  calculateAntimatterChallengeProgress,
+  createEmptyAntimatterChallengeActivity,
+  type AntimatterChallengeActivity
+} from './antimatterChallenge.ts'
 
-export type QuizAchievementTier = 'Débutant' | 'Amateur' | 'Expert'
+export const quizAchievementTierOrder = [
+  'Eau',
+  'Granite',
+  'Bois',
+  'Cuivre',
+  'Argent',
+  'Or',
+  'Platine',
+  'Diamant',
+  'Glace X',
+  'Antimatière'
+] as const
 
-export const quizAchievementDefinitions = [
+export type QuizAchievementTier = (typeof quizAchievementTierOrder)[number]
+
+export const quizAchievementTierColors: Record<QuizAchievementTier, string> = {
+  Eau: '#35a9d6',
+  Granite: '#90999e',
+  Bois: '#806044',
+  Cuivre: '#bd783e',
+  Argent: '#9eabb0',
+  Or: '#d8ac35',
+  Platine: '#66e9ff',
+  Diamant: '#61cde9',
+  'Glace X': '#ff5b32',
+  Antimatière: '#f5f7fa'
+}
+
+const legacyTierToMaterial = {
+  Débutant: 'Eau',
+  Amateur: 'Argent',
+  Expert: 'Glace X'
+} as const
+
+const baseQuizAchievementDefinitions = [
   {
     id: 'first-game',
     titleKey: 'Premier pas',
@@ -160,33 +197,6 @@ export const quizAchievementDefinitions = [
     unit: 'questions'
   },
   {
-    id: 'map-continent',
-    titleKey: 'Un continent sur la carte',
-    descriptionKey: 'Identifie tous les pays d’un même continent sur la carte.',
-    categoryKey: 'Maîtrise régionale',
-    tier: 'Expert',
-    target: 1,
-    unit: 'count'
-  },
-  {
-    id: 'flags-continent',
-    titleKey: 'Les drapeaux d’un continent',
-    descriptionKey: 'Retrouve le drapeau de chaque pays d’un même continent.',
-    categoryKey: 'Maîtrise régionale',
-    tier: 'Expert',
-    target: 1,
-    unit: 'count'
-  },
-  {
-    id: 'capitals-continent',
-    titleKey: 'Les capitales d’un continent',
-    descriptionKey: 'Retrouve la capitale de chaque pays d’un même continent.',
-    categoryKey: 'Maîtrise régionale',
-    tier: 'Expert',
-    target: 1,
-    unit: 'count'
-  },
-  {
     id: 'map-world',
     titleKey: 'Le monde en mémoire',
     descriptionKey: 'Identifie sur la carte tous les pays du catalogue.',
@@ -218,7 +228,7 @@ export const quizAchievementDefinitions = [
     titleKey: 'Nouveau record',
     descriptionKey: 'Améliore ton score sur une configuration déjà jouée.',
     categoryKey: 'Progression',
-    tier: 'Expert',
+    tier: 'Débutant',
     target: 1,
     unit: 'count'
   },
@@ -234,19 +244,133 @@ export const quizAchievementDefinitions = [
   }
 ] as const
 
-export type QuizAchievementId = (typeof quizAchievementDefinitions)[number]['id']
+const entityMilestones = [1, 3, 5, 10, 15, 20, 30, 50, 75, 100, 195] as const
+const progressiveEntityCategories = [
+  { id: 'countries', singular: 'pays', plural: 'pays', maximum: 195 },
+  { id: 'flags', singular: 'drapeau', plural: 'drapeaux', maximum: 195 },
+  { id: 'capitals', singular: 'capitale', plural: 'capitales', maximum: 195 },
+  {
+    id: 'map',
+    singular: 'pays sur la carte',
+    plural: 'pays sur la carte',
+    maximum: 195
+  },
+  {
+    id: 'mountains',
+    singular: 'chaîne de montagnes',
+    plural: 'chaînes de montagnes',
+    maximum: 28
+  },
+  { id: 'summits', singular: 'sommet', plural: 'sommets', maximum: 195 },
+  { id: 'rivers', singular: 'fleuve', plural: 'fleuves', maximum: 195 },
+  {
+    id: 'marine',
+    singular: 'mer ou océan',
+    plural: 'mers ou océans',
+    maximum: 78
+  }
+] as const
+
+function getEntityMilestoneTier(target: number): QuizAchievementTier {
+  if (target === 1) return 'Eau'
+  if (target === 3) return 'Granite'
+  if (target === 5) return 'Bois'
+  if (target === 10) return 'Cuivre'
+  if (target === 15) return 'Argent'
+  if (target <= 30) return 'Or'
+  if (target === 50) return 'Platine'
+  if (target <= 100) return 'Diamant'
+  return 'Glace X'
+}
+
+export const quizAchievementDefinitions = [
+  ...baseQuizAchievementDefinitions.map((definition) => ({
+    ...definition,
+    tier:
+      definition.id === 'personal-best' ? ('Bois' as const) : legacyTierToMaterial[definition.tier]
+  })),
+  ...(
+    [
+      {
+        id: 'map-continent',
+        titleKey: 'Un continent sur la carte',
+        descriptionKey: 'Identifie tous les pays d’un même continent sur la carte.'
+      },
+      {
+        id: 'flags-continent',
+        titleKey: 'Les drapeaux d’un continent',
+        descriptionKey: 'Retrouve le drapeau de chaque pays d’un même continent.'
+      },
+      {
+        id: 'capitals-continent',
+        titleKey: 'Les capitales d’un continent',
+        descriptionKey: 'Retrouve la capitale de chaque pays d’un même continent.'
+      }
+    ] as const
+  ).flatMap((base) =>
+    quizRegions
+      .filter(({ id }) => id !== 'world')
+      .map(({ id: region, label }) => {
+        const target = countryCatalog.filter(
+          ({ alpha2 }) => getContinentIdForCountry(alpha2) === region
+        ).length
+        return {
+          ...base,
+          id: `${base.id}-${region}`,
+          scopeLabel: label,
+          categoryKey: 'Maîtrise régionale',
+          tier: getContinentMasteryTier(target),
+          target,
+          unit: 'questions' as const
+        }
+      })
+  ),
+  {
+    id: 'antimatter',
+    titleKey: 'Antimatière',
+    descriptionKey:
+      'Parcours chaque espace, utilise ses commandes et termine les modes de quiz requis pour chaque pays.',
+    categoryKey: 'Défi ultime',
+    tier: 'Antimatière' as const,
+    target: 1,
+    unit: 'count' as const
+  },
+  ...progressiveEntityCategories.flatMap(({ id, singular, plural, maximum }) =>
+    entityMilestones
+      .filter((target) => target <= maximum)
+      .map((target) => ({
+        id: `progress-${id}-${target}`,
+        titleKey: `${target} ${target === 1 ? singular : plural}`,
+        descriptionKey: `Réponds correctement à ${target} ${target === 1 ? singular : plural}.`,
+        categoryKey: 'Progression par élément',
+        tier: getEntityMilestoneTier(target),
+        target,
+        unit: 'questions' as const
+      }))
+  )
+]
+
+export type QuizAchievementId = string
 export type QuizAchievementUnit = 'count' | 'percent' | 'questions'
 export type QuizAchievementProgress = {
   id: QuizAchievementId
   titleKey: string
   descriptionKey: string
   categoryKey: string
+  scopeLabel?: string
   tier: QuizAchievementTier
   current: number
   target: number
   unit: QuizAchievementUnit
   unlocked: boolean
   unlockedAt: string | null
+}
+
+export function getContinentMasteryTier(countryCount: number): QuizAchievementTier {
+  if (countryCount <= 15) return 'Or'
+  if (countryCount <= 25) return 'Platine'
+  if (countryCount <= 45) return 'Diamant'
+  return 'Glace X'
 }
 
 type State = { current: number; target?: number; unlocked: boolean; unlockedAt: string | null }
@@ -309,7 +433,11 @@ function makeProgress(states: Record<QuizAchievementId, State>): QuizAchievement
 }
 
 function isAnswerType(entry: QuizHistoryEntry, kind: string): boolean {
-  return entry.configuration?.answers.includes(kind) ?? false
+  return (
+    (entry.configuration?.answers.includes(kind) ?? false) ||
+    entry.mode === kind ||
+    entry.simple?.category === kind
+  )
 }
 
 function isClueType(entry: QuizHistoryEntry, kind: string): boolean {
@@ -317,14 +445,15 @@ function isClueType(entry: QuizHistoryEntry, kind: string): boolean {
 }
 
 export function calculateQuizAchievements(
-  history: readonly QuizHistoryEntry[]
+  history: readonly QuizHistoryEntry[],
+  antimatterActivity: AntimatterChallengeActivity = createEmptyAntimatterChallengeActivity()
 ): QuizAchievementProgress[] {
   const ordered = chronologicalHistory(history)
   const valid = ordered.filter(isEligible)
   const ids = quizAchievementDefinitions.map(({ id }) => id)
   const states = Object.fromEntries(
     ids.map((id) => [id, { current: 0, unlocked: false, unlockedAt: null }])
-  ) as Record<QuizAchievementId, State>
+  ) as Record<string, State>
   const unlockAtFirstMatch = (
     id: QuizAchievementId,
     entry: QuizHistoryEntry,
@@ -339,6 +468,9 @@ export function calculateQuizAchievements(
   const answerKinds = new Set<string>()
   const progressByAnswer = new Map<string, Set<string>>(
     [...validAnswerKinds].map((kind) => [kind, new Set<string>()])
+  )
+  const progressByEntity = new Map<string, Set<string>>(
+    progressiveEntityCategories.map(({ id }) => [id, new Set<string>()])
   )
   const bestScores = new Map<string, number>()
   let streak = 0
@@ -425,38 +557,48 @@ export function calculateQuizAchievements(
           if (isAnswerType(entry, kind) || (kind === 'flag' && isClueType(entry, 'flag')))
             progressByAnswer.get(kind)!.add(question.alpha2.toUpperCase())
         }
+        const alpha2 = question.alpha2.toUpperCase()
+        if (
+          isAnswerType(entry, 'countryName') ||
+          isAnswerType(entry, 'countryOnMap') ||
+          entry.simple?.category === 'country'
+        )
+          progressByEntity.get('countries')!.add(alpha2)
+        if (isAnswerType(entry, 'countryOnMap')) progressByEntity.get('map')!.add(alpha2)
+        if (isAnswerType(entry, 'capital')) progressByEntity.get('capitals')!.add(alpha2)
+        if (isAnswerType(entry, 'flag') || isClueType(entry, 'flag'))
+          progressByEntity.get('flags')!.add(alpha2)
+      }
+      if (question.correct && question.entityKey && entry.geographicFeatureKind) {
+        progressByEntity.get(entry.geographicFeatureKind)!.add(question.entityKey)
+      }
+    }
+    for (const { id, maximum } of progressiveEntityCategories) {
+      const current = progressByEntity.get(id)!.size
+      for (const target of entityMilestones.filter((milestone) => milestone <= maximum)) {
+        const achievementId = `progress-${id}-${target}`
+        states[achievementId].current = Math.min(target, current)
+        if (current >= target) setUnlocked(states[achievementId], entry)
       }
     }
   }
   states['clean-streak'].current = Math.min(cleanStreakTarget, longestStreak)
 
-  for (const [id, kind] of [
+  for (const [baseId, kind] of [
     ['map-continent', 'countryOnMap'],
     ['flags-continent', 'flag'],
     ['capitals-continent', 'capital']
   ] as const) {
-    const regions = quizRegions
-      .filter(({ id: region }) => region !== 'world')
-      .map(({ id: region }) => {
-        const countries = countryCatalog.filter(
-          ({ alpha2 }) => getContinentIdForCountry(alpha2) === region
-        )
-        const found = progressByAnswer.get(kind)!
-        const count = countries.filter(({ alpha2 }) => found.has(alpha2)).length
-        return {
-          count,
-          total: countries.length,
-          complete: countries.length > 0 && count === countries.length
-        }
-      })
-    const bestRegion = regions.sort((a, b) => b.count / b.total - a.count / a.total)[0]
-    if (bestRegion) {
-      states[id].current = bestRegion.count
-      states[id].target = bestRegion.total
-    }
-    if (regions.some(({ complete }) => complete) && valid.length) {
-      states[id].current = states[id].target ?? 0
-      setUnlocked(states[id], valid.at(-1)!)
+    for (const { id: region } of quizRegions.filter(({ id }) => id !== 'world')) {
+      const countries = countryCatalog.filter(
+        ({ alpha2 }) => getContinentIdForCountry(alpha2) === region
+      )
+      const found = progressByAnswer.get(kind)!
+      const achievementId = `${baseId}-${region}`
+      const current = countries.filter(({ alpha2 }) => found.has(alpha2)).length
+      states[achievementId].current = current
+      if (countries.length > 0 && current === countries.length && valid.length)
+        setUnlocked(states[achievementId], valid.at(-1)!)
     }
   }
   for (const [id, kind] of [
@@ -468,19 +610,28 @@ export function calculateQuizAchievements(
     if (states[id].current >= countryCatalog.length && valid.length)
       setUnlocked(states[id], valid.at(-1)!)
   }
+  const antimatter = calculateAntimatterChallengeProgress(history, antimatterActivity)
+  states.antimatter.current = antimatter.current
+  states.antimatter.target = antimatter.target
+  if (antimatter.unlocked) {
+    states.antimatter.unlocked = true
+    states.antimatter.unlockedAt = antimatterActivity.updatedAt
+  }
   return makeProgress(states)
 }
 
 export function getNewlyUnlockedQuizAchievements(
   previousHistory: readonly QuizHistoryEntry[],
-  nextHistory: readonly QuizHistoryEntry[]
+  nextHistory: readonly QuizHistoryEntry[],
+  previousAntimatterActivity: AntimatterChallengeActivity = createEmptyAntimatterChallengeActivity(),
+  nextAntimatterActivity: AntimatterChallengeActivity = previousAntimatterActivity
 ): QuizAchievementProgress[] {
   const previouslyUnlocked = new Set(
-    calculateQuizAchievements(previousHistory)
+    calculateQuizAchievements(previousHistory, previousAntimatterActivity)
       .filter(({ unlocked }) => unlocked)
       .map(({ id }) => id)
   )
-  return calculateQuizAchievements(nextHistory).filter(
+  return calculateQuizAchievements(nextHistory, nextAntimatterActivity).filter(
     ({ unlocked, id }) => unlocked && !previouslyUnlocked.has(id)
   )
 }

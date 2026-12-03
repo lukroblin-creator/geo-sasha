@@ -1,5 +1,6 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { readdir, readFile } from 'node:fs/promises'
+import { app, shell, BrowserWindow, dialog, ipcMain } from 'electron'
+import type { OpenDialogOptions } from 'electron'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -33,6 +34,23 @@ ipcMain.handle('read-map-texture', async (_event, assetKey: unknown): Promise<Ui
 
   const bytes = await readFile(join(assetsDirectory, fileName))
   return Uint8Array.from(bytes)
+})
+
+ipcMain.handle('open-shortcut-preset', async (event) => {
+  const owner = BrowserWindow.fromWebContents(event.sender)
+  const options: OpenDialogOptions = {
+    title: 'Importer un preset de raccourcis',
+    properties: ['openFile'],
+    filters: [{ name: 'Preset de raccourcis JSON', extensions: ['json'] }]
+  }
+  const result = owner
+    ? await dialog.showOpenDialog(owner, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return { canceled: true as const }
+  const filePath = result.filePaths[0]
+  const fileInfo = await stat(filePath)
+  if (fileInfo.size > 1_000_000) throw new Error('Le fichier de preset dépasse 1 Mo.')
+  return { canceled: false as const, content: await readFile(filePath, 'utf8') }
 })
 
 function createWindow(): void {
